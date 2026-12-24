@@ -48,7 +48,7 @@ function soundMix(){
  if(!opts.sound||mode!=='play')quietEffects();
  else if(begun&&ac){
   for(const fx of ['urge','caw0','caw1','wings','bray','peep','chirrup','saddle','bridle','huff0','huff1','snort',
-                   'bear-growl','bear-grumble','bear-chuff','bear-pleased','paddle0','paddle1','hearth','giggle','treasure'])warmEffect(fx)
+                   'bear-growl','bear-grumble','bear-chuff','bear-pleased','paddle0','paddle1',...oarSamples,'hearth','giggle','treasure'])warmEffect(fx)
  }
  if(mode!=='play')for(let list of Object.values(soundPool))for(let a of list)if(!a.paused)a.pause();
  if(!opts.sound){stopAmbient();for(let list of Object.values(soundPool))for(let a of list)a.pause()}

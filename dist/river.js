@@ -153,6 +153,7 @@ const riverTour=(()=>{
   b.x=center(b.s);b.level=level(b.s);
   b.yaw=pi+Math.atan((center(b.s+2)-center(b.s-2))*.25);
   b.trim=Math.atan((level(b.s-1)-level(b.s+1))*.5/Math.hypot(1,slope));
+  const prior=b.stroke;
   b.stroke+=dt*(1.7+.23*b.speed);b.pull=back?0:Math.min(1,b.speed/3);
   if(back){if(b.s>=start.s)reset();return}
   Object.assign(voyage,{s:b.s,x:b.x});heading=b.yaw;
@@ -161,7 +162,7 @@ const riverTour=(()=>{
   if(b.s<=end){
    b.state='landed';b.speed=b.pull=b.timer=0;
    $('leaveBoat').style.display='';$('leaveBoat').textContent=L('E · Step ashore','E · ნაპირზე გადასვლა')
-  }
+  }else oarSound(b,prior,voyage.crew)
  }
  function draw(){
   const b=boat,v=voyage;

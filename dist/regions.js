@@ -1625,7 +1625,7 @@ function embark(i){
  haltCall(horseState);player.whistle=0;
  if(companionMount&&!saba?.mounted&&!companionMount.transition)haltCall(companionMount);
  skiff??=makeRiverBoat();
- voyage={i,dir:i?-1:1,s:landings[i].s,side:0,speed:0,stroke:0,look:0};
+ voyage={i,dir:i?-1:1,s:landings[i].s,side:0,speed:0,pull:0,stroke:0,look:0};
  keys={};player.speed=0;checkpoint();$('hud').classList.toggle('boating',true);
  $('bark').hidden=true;$('toast').textContent='';$('damage').style.opacity=0;
  $('leaveBoat').textContent=L('T · Return to shore','T · ნაპირზე დაბრუნება')
@@ -1642,12 +1642,31 @@ function landBoat(finish){
  lastHud=-100;lastDraw=now;stillKey='';
  announce(L('Martvili landing','მარტვილის ნავმისადგომი'))
 }
+// Both blades share a stroke. Start the wooden lock just before the
+// splash at the waterline (roughly 0.8 radians into the downstroke).
+// Use the animation clock, including when the oars run in reverse.
+const oarSamples=['oar0','oar1','oar2'];
+function oarSound(boat,previous,crew){
+ const phase=boat.stroke;
+ if(boat.pull<.22||phase===previous||boat.turtle)return;
+ const entry=phase>previous?.46:pi-.46;
+ if(Math.floor((previous-entry)/(2*pi))===Math.floor((phase-entry)/(2*pi)))return;
+ if(!opts.sound||!begun||mode!=='play'||now<boat.nextSplash)return;
+ boat.nextSplash=now+.32;
+ const n=boat.oarTake=((boat.oarTake??-1)+1+(Math.random()<.5?1:0))%oarSamples.length;
+ const pace=clamp(Math.abs(boat.speed)/fastRowSpeed,0,1);
+ const weight=(.32+.18*pace)*boat.pull*(crew?1.08:1);
+ effect(oarSamples[n],weight,.91+.19*pace+.045*(Math.random()-.5))
+}
 function paddle(v,dt,forward,steer){
  let target=forward<0?forward*2.7:.77+4.9*forward;
  v.speed+=(target-v.speed)*(1-Math.exp(-2.6*dt));
  v.s=clamp(v.s+v.dir*dt*v.speed,351,390);
  v.side=clamp(v.side+dt*(steer*2.7-.13*v.side+.22*sin(v.s*1.2)),-3.35,3.35);
- v.stroke+=dt*(1.1+.87*Math.abs(v.speed));
+ // The current can carry the skiff while the oars rest.
+ const effort=Math.min(1,Math.abs(forward)+.62*Math.abs(steer));
+ v.pull+=(effort-v.pull)*(1-Math.exp(-6*dt));
+ v.stroke+=dt*(1.1+.87*Math.abs(v.speed))*v.pull*(forward<0?-1:1);
  v.x=riverX(v.s)+v.dir*v.side;
  v.yaw=(v.dir<0?pi:0)+Math.atan((riverX(v.s+1)-riverX(v.s-1))*.5)+steer*.108;
  return v.dir>0?v.s>=390:v.s<=351
@@ -1655,9 +1674,9 @@ function paddle(v,dt,forward,steer){
 function riverTick(dt,draw){
  let v=voyage,forward=clamp(+(keys.KeyW||keys.ArrowUp||0)-+(keys.KeyS||keys.ArrowDown||0)+stickY,-1,1),
  steer=clamp(+(keys.KeyD||keys.ArrowRight||0)-+(keys.KeyA||keys.ArrowLeft||0)+stickX,-1,1);
- let before=sin(v.stroke);
+ const before=v.stroke;
  if(paddle(v,dt,forward,steer)){landBoat(true);return}
- if(before<0&&sin(v.stroke)>=0)noise(.38,.19,1140);
+ if(forward||steer)oarSound(v,before,false);
  if(!draw)return;
  updateAmbient();
  const {g,oars}=skiff,bob=.041*sin(now*2.1);
@@ -1665,7 +1684,7 @@ function riverTick(dt,draw){
  g.position.set(v.x,surface+bob,-v.s);g.rotation.set(0,-v.yaw,.023*sin(now*1.67)-.021*steer,'YXZ');
  for(let i=0;i<2;i++){
   let sign=i?1:-1;
-  oars[i].rotation.set(0,sign*.51*cos(v.stroke),sign*(.073-.17*sin(v.stroke)),'YXZ')
+  oars[i].rotation.set(0,sign*.51*cos(v.stroke)*v.pull,sign*(.073-.17*sin(v.stroke)*v.pull),'YXZ')
  }
  g.updateMatrixWorld();
  frameWorld(v.x,v.s,v.yaw+v.look,.28,0,surface+1.37+bob-floorLevel(v.x,v.s),.418,0);
@@ -1984,7 +2003,9 @@ function rowSea(v,dt){
  const prior=b.stroke;
  if(b.turtle)b.stroke+=dt*(1.32+2*b.pull+.14*Math.abs(b.speed))*(forward<0?-1:1);
  else b.stroke+=dt*(2.9+.51*Math.abs(b.speed))*b.pull*(forward<0?-1:1);
- if(sin(prior)*sin(b.stroke)<=0&&cos(b.stroke)>0&&b.pull>.3)noise(.36,.12,860);
+ if(b.turtle){
+  if(sin(prior)*sin(b.stroke)<=0&&cos(b.stroke)>0&&b.pull>.3)noise(.36,.12,860)
+ }else if(effort)oarSound(b,prior,v.crew);
  if(keys.KeyQ||keys.KeyC)v.look+=dt*((keys.KeyC?1:0)-(keys.KeyQ?1:0))*1.8;
  else if(!drag&&effort)v.look*=Math.exp(-dt*1.45);
  heading=b.yaw+v.look;seaPosition(player,b);player.speed=Math.abs(b.speed);
