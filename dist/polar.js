@@ -284,7 +284,7 @@ function lakeFloes(l){
  l.floes=[];
  for(let j=0;j<57;j++){
   const a=j*2.399+l.i*.81;
-  if(cos(a-l.bank)>.82)continue;
+  if(cos(a-l.bank)>.82||l.i===5&&sin(a)>.94)continue;
   const r=.79+.18*sin(j*5.7),q=lakePoint(l,a,r);
   const width=.34+1.86*(.5+.5*cos(j*43)),h=.06+.093*(1+cos(j*19));
   l.floes.push({j,a,q,width,h})
@@ -310,7 +310,7 @@ function lakeMesh(l){
  const slate=paint(0x4f6575),seam=paint(0x488699,.15);
  for(let i=0;i<77;i++){
   const a=l.bank+pi+(i<24?(i-11.5)*.037:2.399*i);
-  if(cos(a-l.bank)>.83)continue;
+  if(cos(a-l.bank)>.83||l.i===5&&sin(a)>.94)continue;
   const q=i<24?l.rocks[i]:lakePoint(l,a,1.004+.06*cos(i*13));
   const cliff=i<24;
   const w=cliff?q.w*.62:.37+.21*sin(i*29);

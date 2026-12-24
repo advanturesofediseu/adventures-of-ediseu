@@ -3,6 +3,7 @@ const inventoryRules = Object.freeze({
   baseCapacity: 50,
   startingCoins: 2,
   woodPrice: 2,
+  foodPrice: 2,
   speedBonus: .25,
   speedSeconds: 30,
   stackElixirs: false, // When enabled each fruit has its own refreshable timer.
@@ -15,6 +16,7 @@ const inventoryItems = {
   redTulip: {name:['Red Tulip','წითელი ტიტა'], cost:1, brew:'tulipPotion', respawn:30},
   pearElixir: {name:['Pear Elixir','მსხლის ელექსირი'], cost:1, effect:'speed'},
   pomegranateElixir: {name:['Pomegranate Elixir','ბროწეულის ელექსირი'], cost:1, effect:'speed'},
+  smokedChar: {name:['Smoked char','შებოლილი თევზი'], cost:1, effect:'heal',fraction:.20},
   char: {name:['Arctic char','არქტიკული თევზი'], cost:1, effect:'heal',fraction:.10},
   tulipPotion: {name:['Tulip Health Potion','ტიტის სამკურნალო წამალი'], cost:1, effect:'heal'}
 };
@@ -86,6 +88,12 @@ class Inventory {
     this.slots[source]=this.slots[target];
     this.slots[target]=id;
     return true;
+  }
+  buyFish(){
+    if(this.coins<this.rules.foodPrice)return 'poor';
+    if(!this.add('smokedChar'))return 'full';
+    this.coins-=this.rules.foodPrice;
+    return 'bought';
   }
   buyWood(yard){
     if(yard.stock<1)return 'empty';

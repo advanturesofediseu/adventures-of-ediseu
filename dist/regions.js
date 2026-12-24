@@ -98,6 +98,12 @@ function polarBed(x,s,base,bank){
   const bed=l.y-.58+1.26*seaSmooth((r-.79)/.39)+.12*drift*seaSmooth((r-1)/.35);
   y=bed+(y-bed)*seaSmooth((r-1.24)/.99)
  }
+ // Level compact banks beneath the new homes, easing out before the water.
+ if(s>1766&&s<1791&&x>3&&x<27){
+  y+=(polarLakes[5].y+.65-y)*seaSmooth((11.8-Math.hypot(x-14.81,s-1778.67))/5)
+ }else if(s>1954&&s<1973&&x>154&&x<187){
+  y+=(polarLakes[6].y+.96-y)*seaSmooth((10-Math.hypot(Math.abs(x-170.5)-5.9,s-1962.05))/4.5)*seaSmooth((s-1954)/3)
+ }
  return base+(y-base)*mix
 }
 function newHeight(x,s){
@@ -1282,7 +1288,7 @@ function steerYaw(a,angle,limit){
 const palaceDoors=[];
 function floorLevel(x,s){
  const ground=terrainLevel(x,s);
- return s>1419&&s<1468&&typeof snowVillage!=='undefined'?snowVillage.level(x,s,ground):ground
+ return s>1419&&s<1969&&typeof snowVillage!=='undefined'?snowVillage.level(x,s,ground):ground
 }
 function terrainLevel(x,s){
  if(typeof riverTour!=='undefined'&&x>104&&x<131){

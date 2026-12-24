@@ -58,6 +58,12 @@
   <g stroke="#a36332" fill="none"><ellipse cx="15" cy="21" rx="3" ry="5"/><ellipse cx="14" cy="42" rx="3" ry="5"/></g>
  </g>
 </symbol>
+<symbol id="art-smokedChar" viewBox="0 0 64 64">
+ <path stroke="#40261a" stroke-width="2" fill="#d07b35" d="M3 38Q16 15 45 33L60 24L57 36L61 47L46 41Q23 58 3 38Z"/>
+ <path fill="#8b3d1c" d="M5 37Q20 15 46 34Q23 27 5 37M23 44L29 31L31 33L26 44M33 43L38 32L40 34L36 43"/>
+ <circle cx="13" cy="36" r="2.4" fill="#35221a"/>
+ <path fill="none" stroke="#ffdfa2" stroke-width="2.5" d="M21 42L26 31M31 43L36 32M18 21C26 16 13 13 21 7M31 20C39 15 26 12 34 5M42 23C50 18 37 15 45 9"/>
+</symbol>
 <symbol id="art-char" viewBox="0 0 64 64">
  <path fill="#ce703d" stroke="#542e22" stroke-width="1.5" d="M25 24L38 12L41 25M28 39L39 51L38 36M46 32L59 20L57 32L60 44Z"/>
  <path fill="#b3dbd3" stroke="#293e43" stroke-width="2" d="M4 32Q22 10 49 30L49 34Q21 54 4 32Z"/>

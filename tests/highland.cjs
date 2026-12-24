@@ -61,7 +61,7 @@ for(const a of snowVillage.people){
  jump({x:a.x-1,s:a.s});action('KeyE');assert($('bark').textContent.includes(a.name))
  viewX=player.x-2;viewS=a.s;U=0;V=1;snowVillage.draw()
 }
-assert.equal(snowVillage.homes.length,4)
+assert.equal(snowVillage.homes.length,7)
 console.info("Liza and Dachi greetings and render transforms passed")
 for(const point of [player,...positions,...snowVillage.people]){
  const label=mapPosition(point)
@@ -128,7 +128,7 @@ for(const r of snowVillage.rooms){
  assert(distance(entry,player)<.07)
 }
 jump({x:65,s:1448})
-console.info('Four entrances, family passage, three sleeping children and dawn exit passed')
+console.info('Seven entrances, family passage, three sleeping children and dawn exit passed')
 checkpoint();start(save);assert(household.arrived)
 nightMix=0;now=86
 assert(household.snow()>.9)
@@ -137,6 +137,49 @@ for(const a of all)assert(distance(a,household.fire)<2.6,a.name+' away in snow '
 console.info('F actions, return visit, 90s arrival, family animation, fire clearance, retrieval, night and reload passed')
 Math.random=oldRandom;nightMix=0;now=0;household.reset()
 
+const [bibi,marina,gates,megi]=snowVillage.neighbors
+const [bay,court]=snowVillage.coves
+assert.equal(mapPosition(bay).lat.slice(0,9),'42.015978')
+assert.equal(mapPosition(court).lat.slice(0,9),'42.017549')
+assert.equal(mapPosition(bay).lon.slice(0,9),'42.000179')
+assert.equal(mapPosition(court).lon.slice(0,9),'42.002061')
+jump({x:marina.x-.45,s:marina.s-.28})
+const money=satchel.coins
+action('KeyF')
+assert.equal(satchel.coins,money-2);assert.equal(save.inventory.counts.smokedChar,1)
+start(save)
+const testBag=new Inventory()
+testBag.restore(satchel.snapshot())
+assert.equal(testBag.use('smokedChar',40,100).hp,60)
+testBag.coins=1;assert.equal(testBag.buyFish(),'poor')
+testBag.coins=2;while(testBag.add('pear')){}
+assert.equal(testBag.buyFish(),'full');assert.equal(testBag.coins,2)
+assert.equal(bibi.task,'fish')
+const advance=seconds=>{
+ for(let t=0;t<seconds*20;t++){
+  now+=.05;for(const b of penguins)if(b.mode==='swim')movePenguin(b,now)
+  household.tick(.05)
+ }
+}
+advance(42)
+assert.equal(bibi.task,'swim');assert.equal(bibi.swim,1)
+assert.equal(polarPool(bibi.x,bibi.s),polarLakes[5])
+assert(bibi.partner&&distance(bibi,bibi.partner)<3)
+for(const a of snowVillage.neighbors){
+ viewS=a.s;viewX=a.x-3;U=0;V=1;snowVillage.draw();household.draw()
+}
+nightMix=1;advance(42)
+for(const a of snowVillage.neighbors){
+ assert.equal(a.task,'sleep',a.name)
+ assert.equal(snowVillage.inside(a),snowVillage.rooms[a.home])
+ assert.equal(a.rest,1)
+ viewS=a.s;viewX=a.x-2;snowVillage.draw()
+}
+assert.notEqual(gates.home,megi.home);assert.equal(bibi.home,marina.home)
+nightMix=0;advance(16)
+for(const a of snowVillage.neighbors)assert(!snowVillage.inside(a))
+console.info('New households, pins, smoked char purchase and save, swim partner, night return and dawn passed')
+now=0;household.reset()
 viewX=118;viewS=981;U=1;V=0
 headwaters.draw()
 assert(sector(115,1061)===5)

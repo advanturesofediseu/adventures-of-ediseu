@@ -254,6 +254,8 @@ function populatePenguins(){
 }
 function swimPoint(b,t){
  const l=b.l,a=t*(b.inlet?.24:.167)+b.phase;
+ // A shallow circuit alongside Bibi's fishing ledge.
+ if(l.i===5&&!b.inlet)return {x:l.x+27+5*cos(a),s:l.s+3.8*sin(a)};
  if(b.inlet)return lakePoint(l,l.bank+.32*sin(a),.664+.157*cos(a));
  return lakePoint(l,a,.36+.052*sin(2*a))
 }

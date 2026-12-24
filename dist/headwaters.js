@@ -166,4 +166,4 @@ const headwaters=(()=>{
  }
  return {pin,springs,pool,grade,at,wet,canRest,toggle,tick,draw,drawActor}
 })();
-landmarks.push(headwaters.pin,snowVillage.pin);
+landmarks.push(headwaters.pin,snowVillage.pin,...snowVillage.coves);

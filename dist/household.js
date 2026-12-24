@@ -20,7 +20,7 @@ const household=(()=>{
  let elapsed=0,clock=0,arrived=false,shelter=false,broth=0,nextHum=0,nextLaugh=0,storyEnd=0,flute=false;
  // A short squall every two minutes, driven by the same clock as the flakes.
  const snow=()=>seaSmooth((Math.cos(now*pi/60+1.75)-.48)/.3);
- const observing=p=>Math.abs(p.s-fire.s)<23&&Math.abs(p.x-fire.x)<23&&distance(p,fire)<13;
+ const observing=p=>p.s>1740&&snowVillage.coves.some(c=>distance(p,c)<40)||Math.abs(p.s-fire.s)<23&&Math.abs(p.x-fire.x)<23&&distance(p,fire)<13;
  const obstacles=[[fire,1.14],[pos(69.75,1451.32),.74],[pos(69.96,1443.57),.75],[pos(64,1439),.36]];
  // The mapped courtyard is between the four entrance tunnels. Route around the
  // stove and racks on a visibility graph instead of steering into their centres.
@@ -126,9 +126,11 @@ const household=(()=>{
   bedtime='';shelter=false;flute=false;broth=nextLaugh=nextHum=storyEnd=0;
   init(adults[0],0,pos(68.6,1449.5));init(adults[1],1,pos(68.8,1446.6));
   assign(adults[0],'cook');assign(adults[1],'fish');
+  resetCoves();
   if(elapsed>=90)arrive(false)
  }
  function interact(a){
+  if(a.home){a.greet=2;snowVillage.speak(a);return}
   if(a.woman&&broth>0){announce(L('The next pot is simmering…','ბულიონი ჯერ იხარშება…'),2);return}
   a.greet=a.rescue?0:2.6;
   if(a.woman){
@@ -162,7 +164,7 @@ const household=(()=>{
  function walk(a,dt){
   let b=a.path[0],moving=b&&a.greet<=0;
   const escort=a.escort||a.rescue;
-  const speed=bedtime?(a.baby?1.03:1.34):escort?(a.rescue&&!a.rescue.back?1.98:.97):a.baby?.75:1.23;
+  const speed=a.home?1.28+1.14*a.swim:bedtime?(a.baby?1.03:1.34):escort?(a.rescue&&!a.rescue.back?1.98:.97):a.baby?.75:1.23;
   if(a.rescue?.back&&distance(a,a.rescue.k)>1.1&&a.rescue.k.path.length)moving=false;
   const face=moving?b:a.greet>0?player:a.escort||a.rescue?.k||a.look;
   if(face){
@@ -287,8 +289,111 @@ const household=(()=>{
   return true
  }
 
+ // Shores have separate workspaces. Routes pass through each home's actual
+ // entrance transform, including the west-facing double room.
+ const visitors=snowVillage.neighbors;
+ const shifts=[
+  [['fish',-2.84,1779,-5,1779],['swim',-9,1779],['wood',4.4,1776,4.4,1775],['patrol',.3,1784,-4,1787],['watch',2,1778,-8,1779]],
+  [['cook',4.7,1780.8,4.7,1781.7],['hides',5.95,1780.9,5.95,1781.8],['sweep',6.1,1778.4,7.2,1778.7],['warm',3.9,1781.16,4.7,1781.75],['story',3.1,1779,1,1779]],
+  [['wood',166.4,1955,166.5,1956],['watch',162,1953.3,161,1948],['fish',165,1952.35,165,1949],['patrol',168.7,1954,175,1954],['sweep',164.2,1955.6,164,1957]],
+  [['hides',174,1954.9,174,1956],['cook',172.8,1955,172.8,1956],['sweep',176.38,1955.4,176,1957],['story',171.7,1954,169,1954],['warm',172,1955.4,172.8,1956]]
+ ];
+ const shore=pos(-2.84,1779);
+ function shift(a){
+  const jobs=shifts[a.index],i=a.job=(a.job+1)%jobs.length;
+  const [task,x,s,fx,fs]=jobs[i];
+  a.task=task;a.time=0;a.left=task==='swim'?25:15+Math.random()*12;
+  a.alerted=task==='wood';a.look=pos(fx??x,fs??s);
+  a.path=[pos(x,s)];
+  if(a.x< -3.1)a.path.unshift(shore);
+  if(task==='swim'){
+   a.partner=penguins.find(b=>b.mode==='swim'&&b.l===polarLakes[5]&&!b.inlet);
+   a.follow=pos(-12,1779)
+  }
+ }
+ function resetCoves(){
+  visitors.forEach((a,index)=>{
+   const [,x,s]=shifts[index][0];
+   init(a,+!a.woman,pos(x,s));
+   Object.assign(a,{index,lag:0,job:-1,angle:0,swim:0,rest:0,partner:null,follow:null});
+   shift(a);a.angle=aim(a,a.look)
+  })
+ }
+ function cottageRoute(a,room,inside){
+  const u=room.beds.length>1?(a.woman?.76:-.76):0;
+  const way=[room.point(.42*u,5.52),room.point(.42*u,1.35),room.point(u,-.43)];
+  if(inside){
+   if(a.x< -3.1)way.unshift(shore);
+   a.task='home';a.look=room.point(u,.6)
+  }else{
+   way.reverse();a.task='leave'
+  }
+  a.path=way;a.time=0;a.alerted=false;a.greet=0
+ }
+ function moveNeighbor(a,dt,night){
+  const room=snowVillage.rooms[a.home];
+  if(!room)return;
+  a.greet=Math.max(0,a.greet-dt);
+  if(a.task==='sleep'){
+   a.rest=clamp(a.rest+dt*(night?.8:-1.08),0,1);
+   if(a.rest===0)cottageRoute(a,room,false);
+   else return
+  }
+  if(night&&a.task!=='home'&&a.task!=='leave')cottageRoute(a,room,true);
+  if(a.task==='swim'&&(!a.path.length||a.path[0]===a.follow)){
+   const b=a.partner;
+   // Keep a small gap rather than intersecting the swimming bird.
+   a.follow.x=b?b.x+1.48:-15+4*cos(clock*.3);
+   a.follow.s=b?b.s+.36:1779+3*sin(clock*.3);
+   if(a.path.length||distance(a,a.follow)>.32)a.path[0]=a.follow;
+   a.left-=dt;
+   if(a.left<=0)shift(a)
+  }
+  walk(a,dt);
+  if(!a.index)a.swim=seaSmooth((-a.x-4)/4.8);
+  if(a.path.length)return;
+  if(a.task==='home'){
+   a.task='sleep';a.walk=0;a.angle=room.a;
+  }else if(a.task==='leave'||(a.task!=='swim'&&a.time>=a.left))shift(a)
+ }
+ const outposts=[];
+ function stalls(){
+  for(const [x,s] of [[4.7,1781.83],[172.8,1956]]){
+   const g=joint(null,'Fish smokehouse',x,floorLevel(x,s),-s);
+   for(const k of [-1,1])rod(g,'Post',wood3,[k*.71,-.18,0],[k*.71,1.56,.02],.055,.039);
+   rod(g,'Rail',wood3,[-.91,1.41,0],[1.93,1.41,0],.052);
+   rod(g,'Post',wood3,[1.78,-.18,.02],[1.78,1.56,0],.047);
+   grid(g,'Stretched hide',hide,9,6,(u,v)=>[.76+u-.06*sin(pi*v),1.37-v*(.96+.036*cos(15*u)),.05+.04*sin(u*12)]);
+   for(let j=0;j<6;j++){
+    const u=(j-2.5)*.21;
+    rod(g,'Cord',fur,[u,1.43,0],[u,1.13,0],.006);
+    oval3(g,'Smoked char',j%2?fish:hide,u,.94+.04*sin(j),.02,.068,.232,.045,9,5);
+    rod(g,'Fin',red,[u,1.11,.02],[u,1.23,.02],.011,.062)
+   }
+   for(let j=0;j<7;j++)rod(g,'Embers',j%2?red:coal,[-.37,.085+.055*(j%2),.09*j-.25],[.39,.116,.09*j-.22],.058);
+   rod(g,'Kettle',blackIron,[0,.22,0],[0,.49,0],.21,.243,14);
+   rod(g,'Soup',paint(0xe79449),[0,.49,0],[0,.5,0],.218);
+   boundary(x+.49,s,2.56,.56,1.53);
+   outposts.push({x,s,g:bakeScenery(g)})
+  }
+  for(const [x,s] of [[4.4,1775],[166.5,1956.16]]){
+   const g=joint(null,'Wood stack',x,floorLevel(x,s),-s);
+   for(let i=0;i<3;i++)for(let j=0;j<4-i;j++){
+    const y=.105+.193*i,z=(j-1.5+i*.5)*.214;
+    rod(g,'Log',wood3,[-.67,y,z],[.64+.09*sin(j+i),y,z],.114,.101,9)
+   }
+   boundary(x,s,1.39,.86,.62);
+   outposts.push({x,s,g:bakeScenery(g)})
+  }
+ }
  function tick(dt){
   if(!player||sector(player.x,player.s)!==5||player.hp<=0||offshore||voyage)return;
+  for(const a of visitors){
+   a.lag+=dt;
+   if(a.lag>=.05||Math.abs(player.s-a.s)<55){
+    moveNeighbor(a,a.lag,nightMix>.43);a.lag=0
+   }
+  }
   clock+=dt;broth=Math.max(0,broth-dt);
   const gather=snow()>.03||nightMix>.43;
   if(gather!==shelter&&!bedtime){
@@ -312,7 +417,7 @@ const household=(()=>{
  const fur=paint(0xf1dec2),hide=paint(0x93603d),coal=paint(0x362731),ice=paint(0xd0e5f4),red=paint(0xb74f43),fish=paint(0x79aec1);
  let stage,ball;
  function build(){
-  makePaths();
+  makePaths();stalls();
   // Static camp props are batched once, separately from articulated actors.
   const g=joint(null,'Snow camp');
   function here({x,s},extra=0){return joint(g,'Station',x,floorLevel(x,s)+extra,-s)}
@@ -404,21 +509,54 @@ const household=(()=>{
    pivot.rotation.z=side*(-inward*q+.32*greeting*sin(a.greet*9));
    if(k==='carry'){pivot.rotation.x=-1.17+.044*sin(a.phase);pivot.rotation.z=-side*.39}
    if(props.bundle.visible&&i===0)pivot.rotation.x=-.11;
+   const {bend,hold,grip}=limbs[i],flex=r.knees[i];
+   const tool=hold&&(spear.visible||props.bowl.visible||props.pole.visible||props.broom.visible||props.bundle.visible);
+   const elbow=(tool?-1.12:-.21-.26*w*Math.max(0,side*s))*(1-(a.rest||0))*(1-(a.swim||0));
+   if(tool)pivot.rotation.x*=.64;
+   bend.rotation.x=elbow;grip.rotation.x=-elbow-pivot.rotation.x;
+   if(flex)flex.rotation.x=low*1.14+w*Math.max(0,-side*cos(a.phase))*.61;
+   if(a.swim>0){
+    const u=a.swim,stroke=clock*4.1+pi*i;
+    pivot.rotation.x*=1-u;
+    pivot.rotation.z=side*u*(1.45+1.3*sin(stroke));
+    pivot.rotation.y=u*.53*cos(stroke)*side;
+    boots[i].rotation.x=u*side*.22*sin(7.3*clock)
+   }else pivot.rotation.y=0
+  }
+  if(a.swim>0){
+   const u=a.swim,pitch=u*1.36,reach=1.46*sin(pitch);
+   body.rotation.x=pitch;body.rotation.z=u*.16*sin(clock*4.1);
+   body.position.set(a.x-sin(a.angle)*reach,a.y+(polarLakes[5].y-.306+.038*sin(8.2*clock)-a.y)*u,-a.s-cos(a.angle)*reach);
+   face.rotation.x-=pitch*.8
+  }else if(a.rest>0){
+   const r=snowVillage.rooms[a.home],u=seaSmooth(a.rest),offset=(1.68*r.size-.91-.43*r.size)*u;
+   body.rotation.x=-pi*.5*u;
+   body.position.set(a.x-sin(r.a)*offset,a.y+u*(.45*r.size+.175+.008*sin(1.92*clock)),-a.s-cos(r.a)*offset);
+   face.rotation.y*=1-u
   }
  }
  function infant(k){
   const body=joint(null,k.name),g=joint(null,'Bunting');
   const cloth=paint([0xa54d32,0x468583,0xbb7e38][k.index]),ink=paint(0x271e22);
-  oval3(g,'Swaddle',cloth,0,.284,0,.2,.225,.167,10,6);
+  form(g,'Bunting',cloth,[[.48,.084,.081],[.422,.155,.136],[.316,.164,.141],[.206,.179,.145],[.129,.149,.117],[.101,.082,.069]],16);
+  form(g,'Facing',hide,[[.237,.185,.148],[.209,.184,.149]],16);
+  for(let i=0;i<4;i++)oval3(g,'Button',fur,.011,.396-.05*i,.141,.009,.01,.007,7,5);
   for(let side of [-1,1])rod(g,'Wrap',fur,[side*.166,.365,.079],[-side*.106,.19,.129],.025);
   oval3(g,'Hood',cloth,0,.544,-.049,.218,.215,.19,12,8);
-  for(let i=0;i<15;i++)oval3(g,'Ruff',fur,.175*sin(i*.419),.531+.178*cos(i*.419),.044,.054,.054,.061,6,4);
+  grid(g,'Hood lining',fur,36,7,(u,v,i)=>{
+   const a=2*pi*u,r=.173+.042*cos(pi*v)+.006*cos(15*a);
+   return [r*sin(a),.531+.99*r*cos(a),.025+.092*sin(pi*v)+.009*(i%2)]
+  },false,true);
   oval3(g,'Face',paint(0xe6ac81),0,.53,.08,.158,.154,.125,12,8);
   for(const side of [-1,1]){
    oval3(g,'Cheek',paint(0xdf8a6e),side*.092,.491,.172,.033,.021,.011,7,4);
    oval3(g,'Fringe',ink,side*.07,.64,.147,.074,.034,.028,7,4)
   }
-  oval3(g,'Smile',ink,0,.471,.194,.028,.008,.008,7,4);
+  oval3(g,'Nose',paint(0xe0a478),0,.507,.202,.019,.015,.014,10,6);
+  for(const k of [-1,1]){
+   rod(g,'Smile',hide,[0,.47,.195],[.028*k,.477,.193],.004,.002);
+   rod(g,'Brow',hide,[k*.041,.577,.191],[k*.078,.574,.18],.004,.003)
+  }
   body.add(bakeScenery(g));
   const limbs=[-1,1].map(side=>{
    const arm=joint(body,'Arm',side*.139,.363,0);
@@ -456,6 +594,11 @@ const household=(()=>{
  }
 
  function draw(){
+  if(viewS>1700){
+   for(const p of outposts)if(Math.abs(viewS-p.s)<60&&Math.abs(viewX-p.x)<60)drawTree(p.g);
+   const b=visitors[0];
+   if(b.swim>.5&&distance(player,b)<35)drawWake(b.x,polarLakes[5].y,b.s,(clock%.94)/.94,.77)
+  }
   if(!stage||Math.abs(viewS-fire.s)>69||Math.abs(viewX-fire.x)>69)return;
   drawTree(stage);
   if(!arrived||distance(player,fire)>46)return;
@@ -468,6 +611,10 @@ const household=(()=>{
   }
  }
  function overlay(){
+  if(viewS>1750&&typeof hearthLight==='function'){
+   const r=snowVillage.inside(player);
+   if(r?.owner)hearthLight({...r.fire,time:8,fire:.6,motion:clock})
+  }
   if(Math.abs(viewS-fire.s)>35||Math.abs(viewX-fire.x)>35)return;
   const room=snowVillage.inside(player);
   if(typeof hearthLight==='function'){

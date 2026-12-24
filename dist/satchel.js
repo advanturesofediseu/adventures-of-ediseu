@@ -244,7 +244,8 @@ function installSatchel(){
     const button=typeof padHint==='function'?padHint('□','X','F'):'F';
     if(n?.arcticAdult){
       displayed=n;prompt.hidden=false;
-      const label=n.woman?L('Liza · Warm broth','ლიზა · ცხელი ბულიონი'):L('Dachi · Local tip','დაჩი · რჩევა');
+      const label=n.seller?L('Marina · Buy smoked char','მარინა · იყიდე შებოლილი თევზი')+' · '+bag.rules.foodPrice+L(' coins',' მონეტა'):
+        n.home?L(n.name,n.ka)+L(' · Local tip',' · რჩევა'):n.woman?L('Liza · Warm broth','ლიზა · ცხელი ბულიონი'):L('Dachi · Local tip','დაჩი · რჩევა');
       const text=(touch?'':'['+button+'] ')+label;
       if(prompt.textContent!==text)prompt.textContent=text;
       return
@@ -272,6 +273,14 @@ function installSatchel(){
   function gather(){
     const n=nearbyNode();
     if(!n){showNode(null);return}
+    if(n.seller){
+      const result=bag.buyFish();
+      if(result==='poor')return announce(L('Not enough coins','მონეტები არ გყოფნის'),2);
+      if(result==='full')return announce(L('Inventory full','ინვენტარი სავსეა'),2);
+      n.greet=2;capacity();showNode(n);checkpoint();
+      announce('+1 '+name('smokedChar')+'  ·  −'+bag.rules.foodPrice+L(' coins',' მონეტა'),2);
+      return
+    }
     if(n.arcticAdult){household.interact(n);return}
     if(n.isYard){
       const result=bag.buyWood(n);
