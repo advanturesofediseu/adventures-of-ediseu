@@ -9,7 +9,7 @@ assert.equal(lines.length,20)
 for(let i=0;i<31;i++)for(let lang of ['','en/'])assert(fs.statSync('audio/'+lang+i+'.mp3').size>3000)
 for(let surface of ['water','forest','stone','snow','gravel','grass','wood'])for(let i=0;i<5;i++)assert(fs.statSync('audio/fx/hp-'+surface+i+'.mp3').size>250)
 for(const fx of ['caw0','caw1','wings','bray','peep','chirrup','huff0','huff1','snort','saddle','bridle','urge','fish-splash',
- 'bear-growl','bear-grumble','bear-chuff','bear-pleased','paddle0','paddle1']){
+ 'bear-growl','bear-grumble','bear-chuff','bear-pleased','paddle0','paddle1','sword-cut','sword-point','sword-mail','sword-block','sword-parry']){
  assert(fs.statSync('audio/fx/'+fx+'.mp3').size>1000,fx)
 }
 const checklist=JSON.parse(fs.readFileSync('update-9.html','utf8').split('const rows=')[1].split('];')[0]+']').filter(r=>r[0]!=='#')

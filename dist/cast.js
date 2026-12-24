@@ -25,7 +25,7 @@ async function readCast(key,bytes,decode=async blob=>{
  g.nodes.forEach((n,i)=>{for(let child of n.children||[])nodes[i].add(nodes[child])});
  const root=nodes[g.scenes[g.scene||0].nodes[0]],skin=g.skins[0],inv=get(skin.inverseBindMatrices);
  const bones=skin.joints.map((j,k)=>({node:nodes[j],bind:new T.Matrix4().fromArray(inv,16*k),base:nodes[j].quaternion.clone()}));
- const palette=new Float32Array(16*bones.length),anim=g.animations[0];
+ const anim=g.animations[0];
  const tracks=anim.channels.map(({target,sampler})=>{
   let s=anim.samplers[sampler];return {b:nodes[target.node],path:target.path,time:get(s.input),value:get(s.output)}
  });
@@ -37,7 +37,55 @@ async function readCast(key,bytes,decode=async blob=>{
   const info={source:t?source(g.textures[t.index].source):'solid',tint,shine:(1-base.roughnessFactor)*.52};
   chunks.push({name:n.name,info,pos:get(a.POSITION),nor:get(a.NORMAL),uv:get(a.TEXCOORD_0),idx:get(p.indices),j:get(a.JOINTS_0),w:get(a.WEIGHTS_0)})
  }
+ if(key==='stranger')bindCaptain(root,bones,chunks);
+ const palette=new Float32Array(16*bones.length);
  return {key,root,bones,tracks,palette,chunks,tiers:[],duration:Math.max(...tracks.map(t=>t.time.at(-1)))}
+}
+// Add a small jaw hinge to the captain's rigid head. Feather its weights
+// over the lower lip and beard, retaining the original mesh and textures.
+function bindCaptain(root,bones,chunks){
+ const head=bones.find(b=>b.node.name==='Head').node;
+ const jaw=joint(head,'Jaw',0,.079,.026);
+ root.updateMatrixWorld(true);
+ const id=bones.length;
+ bones.push({node:jaw,base:jaw.quaternion.clone(),bind:jaw.matrixWorld.clone().invert()});
+ const {pos,j,w}=chunks.find(c=>c.name==='01 Face');
+ for(let i=0,k=0;i<pos.length;i+=3,k+=4){
+  const y=pos[i+1],z=pos[i+2];
+  if(y<1.65||y>=1.742||z<.045||Math.abs(pos[i])>.085)continue;
+  const weight=clamp((1.742-y)/.027,0,1)*clamp((z-.045)/.054,0,1);
+  j[k+1]=id;w[k]=1-weight;w[k+1]=weight;w[k+2]=w[k+3]=0
+ }
+}
+// 50 ms amplitude samples from each shipped line. Silence leaves the jaw at rest.
+const captainSpeech=['0000001bfffaadfeccb82015eecd999766403ec42fc611edcc6b955c96cdccb9755300000bfffeb60001a7ddc97045cbba97543200000000000000','357ff99e943ac6af74324c969956211127fd799434cffb64200000008ffab56ca68fd7a734ce8b68a56bfa57c57a7d75899420000000016fd7632559a559d744ba538c735cb5469a5310000000000'];
+function captainPose(b,a){
+ const t=a.lineTime,breath=sin(3.2*t+.27*sin(t)),look=seaSmooth((t+.55)/.97);
+ const f=a.lineFraction,offer=seaSmooth((f-.25)/.12)*(1-seaSmooth((f-.54)/.14));
+ const point=seaSmooth((f-.64)/.15)*(1-seaSmooth((f-.89)/.18));
+ const sag=seaSmooth((f-.9)/.16);
+ if(b.name==='Chest'){
+  b.rotateX(.16-.095*look+.019*breath+.092*sag+.053*offer);
+  b.rotateZ(-.089+.026*breath);b.rotateY(.12*offer-.08*point)
+ }else if(b.name==='Head'){
+  b.rotateX(.21-.34*look+.17*offer+.18*sag+.053*a.speech+.021*breath);
+  b.rotateY(-.24*look+.51*point+.028*sin(2.15*t));
+  b.rotateZ(.086-.061*offer)
+ }else if(b.name==='Jaw')b.rotateX(.105*a.speech)
+}
+function captainPendant(m){
+ const g=joint(null,'Guardian seal');
+ const aged=paint(0x956129,.3);
+ for(const s of [-1,1]){
+  rod(g,'Cord',aged,[.115*s,.34,.148],[.066*s,.27,.237],.003);
+  rod(g,'Cord',aged,[.066*s,.27,.237],[0,.203,.263],.003)
+ }
+ button3(g,'Seal',aged,0,.177,.264,.044);
+ oval3(g,'Garnet',paint(0x811a14,.86),0,.177,.29,.016,.02,.007);
+ for(let i=0;i<8;i++)oval3(g,'Stud',gold,.033*sin(i*pi/4),.177+.033*cos(i*pi/4),.284,.005,.005,.004,6,4);
+ g.matrixAutoUpdate=false;
+ g.carrier=m.bones.find(b=>b.node.name==='Chest').node;
+ return g
 }
 function loadCast(key){
  return fetch(castFiles[key]).then(r=>{if(!r.ok)throw Error(key+' '+r.status);return r.arrayBuffer()}).then(bytes=>readCast(key,bytes)).then(model=>castModels[key]=model)
@@ -146,6 +194,7 @@ function castPose(m,a,t,seat=a.mounted?saddleMotion(a,m.ride??={}):null){
  let bow=a.shot>release?clamp((a.shot-release)/.38,0,1):a.drawing?clamp(1-a.shot/.68,0,1):0;
  for(let {node:b} of m.bones){
   let side=b.name.endsWith('.L')?1:-1,swing=side*sin(phase)*walking;
+  if(a.name==='stranger'&&a.lineTime!=null){captainPose(b,a);continue}
   if(a.royal){
    // Keep hips aligned to the cushion and rotate only the upper body to listen.
    const speak=a.talking>0||mode==='story',look=a.gaze||0;
@@ -377,6 +426,11 @@ function drawCast(a,dt,distance){
    actorTier=gpu?(distance>10?1:0):2;
    drawTree(m.mount.g,true,0);drawSteed(m.mount,distance>14?2:0);actorTier=0
   }
+ }
+ if(a.name==='stranger'&&a.lineTime!=null){
+  const g=m.seal??=captainPendant(m);
+  g.matrix.multiplyMatrices(pose.matrixWorld,g.carrier.matrixWorld);
+  g.updateMatrixWorld(true);drawTree(g,true,0)
  }
  for(let {o} of parts){o.matrixWorld.copy(pose.matrixWorld);drawGeometry(o,true,a.hurt||0)}
 }

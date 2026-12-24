@@ -672,7 +672,10 @@ function characterPass(cast,dt,show=null){
   drawEagle(player);
   if(saba?.eagle)drawEagle(saba)
  }
- if(typeof descent!=='undefined'&&descent&&!player.mounted)drawParkedHorse(horseState);
+ if(mode==='story'&&!player.mounted&&(
+  typeof descent!=='undefined'&&descent||
+  typeof encounter!=='undefined'&&encounter?.tower&&distance(horseState,player)<25&&locationOf(horseState,viewRealm2).s>.4
+ ))drawParkedHorse(horseState);
  if(mode==='play'){drawFleet();if(typeof satchel!=='undefined')satchel?.draw();drawLife(dt);if(player?.spirit)drawThorns(player.spirit)}if(typeof gpu!=='undefined'&&gpu)gpu.flush();else ctx.putImageData(frame,0,0);
  if(mode==='play'&&typeof treasure!=='undefined'&&!concert&&!player.tavern&&!offshore&&!player.eagle)treasure.glow();
  if(mode==='play'&&typeof household!=='undefined')household.overlay();
@@ -818,7 +821,6 @@ function cinema(dt){
    zoom=2.05;eye=1.53
   }
  }
- if(scene===1){hero=stranger;face=-.018;zoom=1.77;eye=1.405;sky=.42}
  if(scene===3||scene===4||scene===5||scene===8){
  let close=scene===5?1:scene===4?-1:0;
  zoom=close?1.93:3.34;eye=1.4;side=close*.75;
@@ -831,7 +833,7 @@ function cinema(dt){
  cast[0]=hero;
  hero.x=x;hero.s=s;hero.angle=face-pi;hero.mounted=inspect&&(studioAction===3||studioAction===5);
  hero.attack=inspect&&studioAction===2?Math.max(0,.49-(d%1.55)):0;
- hero.combo=Math.floor(d/1.55)%3;hero.speed=inspect?inspectSpeeds[studioAction]:0;
+ hero.combo=Math.floor(d/1.55)%7;hero.speed=inspect?inspectSpeeds[studioAction]:0;
  if(hero===studioHero){
   const elapsed=d%1.55;
   hero.stow=inspect&&studioAction===2?Math.max(drawBlade(elapsed),clamp((elapsed-.86)*1.37,0,.64)):.64

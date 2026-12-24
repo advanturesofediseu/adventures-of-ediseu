@@ -237,7 +237,7 @@ opts.difficulty=difficulty;
 start({camp:0,x:0,s:0,found:[],potions:3,hp:100})
 for(let j=0;j<13000;j++){
 assert.equal(Boolean(saba),camp>=3);if(camp<3)assert.equal(shot,null);
-if(mode==='story')assert.ok(camp>=3||lines[sceneID][0]!=='Saba');
+if(mode==='story')assert.ok(camp>=3||sceneID===watchScene||lines[sceneID][0]!=='Saba');
  if(mode==='story'){
  const interrupted=sceneID;
  assert.equal(save.pendingScene,interrupted);
@@ -246,7 +246,8 @@ if(mode==='story')assert.ok(camp>=3||lines[sceneID][0]!=='Saba');
  assert.equal(sceneID,interrupted);
  assert.equal(Boolean(saba),camp>=3);
  nextScene();
- if(mode==='play')assert.equal(save.pendingScene,null);
+ // A retry starts just before the watchtower fight.
+ if(mode==='play')assert.equal(save.pendingScene,combat&&interrupted===watchScene?watchScene:null);
  continue
  }
  if(mode!=='play')throw Error(mode)

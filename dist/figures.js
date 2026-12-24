@@ -610,7 +610,13 @@ const cuts=[
  [[0,0,0,0,0,0],[.23,.79,-1.42,.56,-.68,-.81],[.48,.18,-1.36,-.06,-.18,-.16],[.75,-.83,-1.1,-1.01,-.12,.38],[1,0,0,0,0,0]],
  [[0,0,0,0,0,0],[.28,-.48,-2.27,-.46,-.81,-.98],[.5,.1,-1.44,-.12,-.17,-.09],[.73,.51,-.84,.24,-.14,.05],[1,0,0,0,0,0]],
  // Point in line, draw elbow back, extend, withdraw. The blade axis is -Y.
- [[0,0,0,0,0,0],[.26,-.37,-.22,-.24,-1.44,.09],[.47,.18,-1.43,-.05,-.19,.045],[.65,.21,-1.39,-.04,-.22,.05],[1,0,0,0,0,0]]
+ [[0,0,0,0,0,0],[.26,-.37,-.22,-.24,-1.44,.09],[.47,.18,-1.43,-.05,-.19,.045],[.65,.21,-1.39,-.04,-.22,.05],[1,0,0,0,0,0]],
+ // Rising diagonal from the outside hip. Carry the tip up past the far shoulder.
+ [[0,0,0,0,0,0],[.22,-.71,-.37,-.83,-.37,.28],[.49,.09,-1.16,-.17,-.29,.09],[.76,.86,-1.93,.54,-.67,-.39],[1,0,0,0,0,0]],
+ // Flat, returning waist cut with a low shoulder.
+ [[0,0,0,0,0,0],[.24,.87,-1.02,.82,-.94,-.56],[.46,-.06,-1.14,-.06,-.25,-.24],[.69,-.97,-1.21,-1.27,-.18,.28],[1,0,0,0,0,0]],
+ // Short counter from high guard, elbow leading.
+ [[0,0,0,0,0,0],[.18,-.24,-1.48,-.43,-1.15,-.47],[.46,.32,-1.59,-.04,-.12,.16],[.61,.39,-1.47,.06,-.12,.11],[1,0,0,0,0,0]]
 ];
 function slashPose(combo,t,out=[]){
  let a=cuts[combo||0],i=1;while(i<4&&a[i][0]<t)i++;
@@ -622,8 +628,8 @@ function pose(r,a,t){
  const mounted=!!a.mounted,move=clamp((a.gait??a.speed)/1.68,0,1),phase=a.phase,step=sin(phase)*move,lift=cos(phase)*move;
  const seat=mounted?saddleMotion(a,r.ride??={}):null;
  const cycle=a.name==='ediseu'&&onFoot(a)?walkCycle(a,walkerBuild.ediseu,poseCycle):null;
- const run=cycle?cycle.run:clamp(((a.gait??a.speed)-2.35)/3,0,1),attack=clamp(1-a.attack/.49,0,1),poseKey=slashPose(a.combo,attack,bladeSample);
- const lunge=a.combo===3&&a.attack>0?seaSmooth((attack-.21)/.24)*(1-seaSmooth((attack-.62)/.36)):0;
+ const run=cycle?cycle.run:clamp(((a.gait??a.speed)-2.35)/3,0,1),attack=clamp(1-a.attack/(a.cutDuration||.49),0,1),poseKey=slashPose(a.combo,attack,bladeSample);
+ const lunge=(a.combo===3||a.combo===6)&&a.attack>0?seaSmooth((attack-.21)/.24)*(1-seaSmooth((attack-.62)/.36)):0;
  let strike=a.attack>0?sin(pi*attack):0,wind=a.wind>0?1:0,guard=a.guard?1:0;
  let duck=a.dodge>0?sin(pi*a.dodge/.42):0,hurt=clamp(a.hurt*3,0,1);
  let bounce=mounted?seat.rise:move*(-.055-.039*cos(phase*2)+.031*run*sin(phase*2));
@@ -670,6 +676,11 @@ function pose(r,a,t){
    r.torso.rotation.z+=strike*(a.combo===1?.08:-.041);
   }
  }
+ if(a.combo===4&&cut){
+  const lift=sin(2*pi*attack)*strike;
+  r.torso.rotation.x+=.24*lift;r.body.position.y-=.13*Math.max(0,lift)
+ }
+ if(a.combo===5&&cut){r.torso.rotation.z+=.19*strike;r.body.position.y-=.09*strike}
  if(r.giant)r.torso.rotation.x+=.123;
  for(let i=0;i<2;i++){
  const s=i?1:-1,{hip,knee,ankle}=r.legs[i],{shoulder,elbow,hand,sword}=r.arms[i];
@@ -1249,6 +1260,11 @@ function animateFigure(a,dt){
  if(a.petFox){
   const f=a.petFox.fox;
   crouchForPet(r,a,strokeMix(a.petFox.stroke),floorLevel(f.x,f.s)+(f.kind===2?.644:.726))
+ }
+ if(a.listenBeat){
+  r.head.rotation.x+=.22*a.listenBeat;
+  r.head.rotation.y-=.09*a.listenBeat;
+  r.torso.rotation.x+=.044*a.listenBeat
  }
  if(a.petPenguin)crouchForPenguin(r,a);
  if(a.fishing||a.reeling)anglerPose(r,a.fishing||a.reeling);

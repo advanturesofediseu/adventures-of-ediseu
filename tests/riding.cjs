@@ -22,9 +22,11 @@ for(let key of ['Onyx','Tusheti']){
 let base={region:2,x:pathX(10),s:10,mounted:false,camp:3,hp:100,found:[],potions:3,heading:0}
 start({...base,camp:2});action('KeyE');assert(!saba&&!companionMount)
 let step=(n=1)=>{for(let i=0;i<n;i++)update(1/30,false)}
-start(base);assert(saba&&!saba.mounted);action('KeyE')
+start(base);assert(saba&&!saba.mounted)
 let p=player,a=saba,states=new Set(),blends=[],sounds=[]
 effect=(name)=>sounds.push(name)
+// A whistle is emitted synchronously and only when calling from a distance.
+horseState.s-=9;action('KeyE')
 for(let j=0;j<280&&(!a.mounted||!p.mounted);j++){
  step();states.add(companionMount.state)
  if(a.mountBlend>0&&a.mountBlend<1)blends.push(a.mountBlend)

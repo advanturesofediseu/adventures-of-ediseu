@@ -211,7 +211,6 @@ body.title #grain{opacity:.18}
  .classic :is(#stage,#shade,#hud,#grain,#damage,#embers,#scene){
   width:133.333333vh;left:50%;right:auto;transform:translateX(-50%)
  }
- .classic #scene{--outer:var(--window)}
  .classic #chart{left:calc(50vw - 48vh)}
 }
 body.prologue #embers,body.prologue #grain{display:none}
@@ -227,7 +226,7 @@ body.prologue #scene{
 }
 .prologue #scene::before{
  border-block:calc(var(--pad)*var(--matte)) solid #000;
- border-inline:calc((var(--outer,100vw) - var(--window))*.5*var(--matte)) solid #000;
+
  background:linear-gradient(0deg,rgba(0,0,0,.38),transparent 29%);
 }
 .prologue #scene::after{background:#000;opacity:var(--black)}

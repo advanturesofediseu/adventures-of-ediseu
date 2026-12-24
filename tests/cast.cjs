@@ -7,7 +7,7 @@ const pi=Math.PI,cos=Math.cos,sin=Math.sin,clamp=(x,l,h)=>Math.min(h,Math.max(l,
 (async()=>{
  for(let key in castFiles){
  let m=await readCast(key,read(castFiles[key]),async blob=>{assert.ok(blob.size>512);return {}})
- assert.equal(m.bones.length,key==='stranger'?4:20)
+ assert.equal(m.bones.length,key==='stranger'?5:20)
  if(key==='King'){
   const jointPos=name=>new T.Vector3().setFromMatrixPosition(m.bones.find(b=>b.node.name===name).node.matrixWorld)
   for(let t of [0,1.2,2.7]){
@@ -19,6 +19,8 @@ const pi=Math.PI,cos=Math.cos,sin=Math.sin,clamp=(x,l,h)=>Math.min(h,Math.max(l,
  }
  if(key==='stranger'){
   assert.equal(m.duration,Math.fround(5.1))
+  assert(m.bones.some(b=>b.node.name==='Jaw'))
+  assert(m.chunks[0].j.includes(4))
   assert(m.chunks.some(p=>p.name==='Boar shield'))
   assert(m.chunks.some(p=>p.name==='Leaf spearhead'))
   assert(m.chunks.every(p=>p.uv.every(t=>t>=0&&t<=1)))

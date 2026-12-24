@@ -67,4 +67,52 @@ for(const skip of [.3,4.9,10,19]){
  assert.equal(horseState.state,'ridden')
 }
 console.info('New game, skip, mount, handoff and Continue passed')
+// Both directions into the watchtower share the same checkpoint and live combatants.
+frameWorld=()=>{};characterPass=()=>{}
+const towerData={region:2,found:[],camp:1,x:pathX(188),s:188,heading:roadBearing(188),potions:3,hp:100}
+for(const mounted of [true,false])for(const skipAt of [0,1.15,10]){
+ start({...towerData,mounted});player.speed=mounted?12:0;
+ story(watchScene);assert.equal(save.pendingScene,watchScene)
+ const prev=save,actors=encounter.raiders;
+ let off=false
+ for(let i=0;encounter&&i<400;i++){
+  assert.equal(save,prev);assert(!combat)
+  if(rideTransition)off=true
+  if(encounter.time>=skipAt)nextScene()
+  else encounterFrame(1/60)
+ }
+ assert(!encounter&&combat&&!rideTransition&&!player.mounted)
+ assert.equal(enemies,actors);assert.equal(player.hp,100)
+ if(skipAt>0)assert.equal(off,mounted)
+ if(mounted){
+  assert(distance(player,horseState)<2)
+  assert.equal(horseState.state,'waiting')
+  assert(horseState.s>towerData.s)
+ }
+}
+for(const dub of [0,1]){
+ opts.dub=dub
+ start({...towerData,s:54,x:pathX(54),mounted:true});story(1)
+ let mouth=0,nod=0
+ for(let i=0;encounter&&i<700;i++){
+  encounterFrame(1/60);mouth=Math.max(mouth,stranger.speech);nod=Math.max(nod,studioHero.listenBeat)
+ }
+ assert(mouth>.45&&nod>.85);assert.equal(mode,'play');assert.equal(save.pendingScene,null)
+}
+start({...towerData,mounted:false})
+const sounds=[]
+effect=name=>sounds.push(name)
+for(const [key,id] of [['KeyW',3],['KeyA',4],['KeyD',5],['',0]]){
+ now+=2;keys=key?{[key]:true}:{};player.attack=0;strike()
+ assert.equal(player.combo,id);assert(!bladeBeat(player))
+ player.attack=.12;assert(bladeBeat(player));strike(true);assert(player.queueCut>now)
+}
+assert.deepEqual(sounds,['sword-point','sword-cut','sword-cut','sword-cut'])
+const attacker=actor('raider')
+Object.assign(attacker,{s:player.s+1,x:player.x,hp:90})
+player.attack=0;player.guard=true;player.guardStart=now;player.immune=0
+enemyHit(attacker,1);assert.equal(sounds.at(-1),'sword-parry')
+player.guard=false;keys={};strike();assert.equal(player.combo,6)
+player.angle=0;hit(attacker,1);assert.equal(sounds.at(-1),'sword-mail')
+console.info('Level 2 arrivals, skips, both language timelines, directional attacks and riposte passed')
 `,ctx)
