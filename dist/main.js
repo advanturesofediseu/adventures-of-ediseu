@@ -154,7 +154,7 @@ function update(dt){
  }
  let [x,z]=input(),target=enemies.filter(a=>a.hp>0).sort((a,b)=>distance(p,a)-distance(p,b))[0],d=target?distance(p,target):999;
  for(let k of ['attack','hurt','immune','cooldown','dodge'])p[k]=Math.max(0,p[k]-dt);
- p.guard=keys.KeyK&&p.attack<=0&&p.dodge<=0&&p.stamina>3;
+ p.guard=!!(keys.KeyK||keys.mouseGuard||keys.guardUntil>now)&&p.attack<=0&&p.dodge<=0&&p.stamina>3;
  let dash=(keys.ShiftLeft||keys.ShiftRight)&&p.stamina>2&&!p.guard&&(x||z)&&!combat;
  let vel=p.mounted?dash?15:9.6:dash?7.4:4.95;
  if(p.guard)vel*=.45;if(p.attack>.12)vel*=.6;
@@ -235,8 +235,9 @@ function hud(a){
 }
 function tick(t){let dt=Math.min(.065,(t-last)*.001);last=t;if(mode==='play')update(Math.max(.001,dt))}
 addEventListener('contextmenu',e=>e.preventDefault())
-addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&mode==='play'&&!e.target.closest('button')){let k=e.button===2?'KeyK':'KeyJ';keys[k]=true;action(k)}})
-addEventListener('pointerup',e=>{if(e.pointerType==='mouse')delete keys[e.button===2?'KeyK':'KeyJ']})
+addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&mode==='play'&&!e.target.closest('button')){if(e.button===0){keys.KeyJ=true;action('KeyJ')}}})
+addEventListener('mousedown',e=>{if(e.button===2&&mode==='play'&&!e.target.closest('button')){keys.mouseGuard=true;keys.guardUntil=now+.38;player.attack=0}})
+addEventListener('mouseup',e=>{if(e.button===2)delete keys.mouseGuard;if(e.button===0)delete keys.KeyJ})
 for(let b of document.querySelectorAll('#actions button')){
  let k=b.dataset.key;b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[k]=true;action(k)};b.onlostpointercapture=()=>delete keys[k]
 }

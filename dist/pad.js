@@ -169,7 +169,7 @@ function padPrompts(){
   const tokens={'W / S':'L ↕','A / D':'L ↔',WASD:'L',Mouse:'R',Space:ps?'✕':'A',Shift:ps?'R2':'RT',
    Tab:'R3',J:ps?'R1':'RB',K:ps?'L1':'LB',H:'↑',R:'↓',L:'←',I:'→',E:ps?'○':'B',F:ps?'□':'X',
    T:ps?'△':'Y',M:ps?'Create':'View',G:ps?'L2':'LT',Y:'L3',B:'L3',S:'L ↓',V:ps?'Options':'Menu'};
-  previousHint=originalHint.replace(/\b(W \/ S|A \/ D|WASD|Mouse|Space|Shift|Tab|[JKHRLIEFTMGYBSV])\b/g,k=>tokens[k])
+  previousHint=originalHint.replace('RMB / K','K').replace(/\b(W \/ S|A \/ D|WASD|Mouse|Space|Shift|Tab|[JKHRLIEFTMGYBSV])\b/g,k=>tokens[k])
  }
  if(previousHint!==hint.textContent)hint.textContent=previousHint
 }

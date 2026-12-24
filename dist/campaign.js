@@ -159,7 +159,7 @@ function openPanel(name){
  $('panel').querySelector('h2').textContent=({Controls:L('Controls','მართვა'),Graphics:L('Graphics','გრაფიკა'),Settings:L('Settings','პარამეტრები'),reset:L('New game','ახალი თამაში'),legacy:L('The Siege','ალყა')})[name];
  let c=$('content');c.innerHTML='';
  if(name==='Controls'){
- let rows=[[L('Pet a penguin or polar bear','პინგვინის ან თეთრი დათვის მოფერება'),touch?L('Pet','მოფერება'):'E'],[L('Inventory · double-click to brew or drink','ინვენტარი · ორჯერ დააწკაპუნე'),touch?L('Bag','ჩანთა'):'I'],[L('Gather fruit and tulips','მოკრიფე ხილი და ტიტები'),touch?L('Gather','მოკრეფა'):'F'],...(!touch?[[L('Call a sea turtle while swimming / dismount','ცურვისას კუს მოხმობა / ჩამოსვლა'),'E'],[L('Board / leave a fishing boat','ნავში ასვლა / ჩამოსვლა'),'E'],[L('Row and steer','ნიჩბები და მართვა'),'WASD'],[L('Jump overboard','წყალში გადახტომა'),'Space'],[L('Choose horse at a stable','ცხენის არჩევა საჯინიბოში'),'Y'],[L('Eagle · summon on foot / land','არწივი · მოხმობა / დაშვება'),'H'],[L('Fly / accelerate','ფრენა / აჩქარება'),'WASD / Shift'],[L('Saba · wait or follow','საბა · დარჩენა ან გაყოლა'),'L'],[L('Rear at a standstill','ცხენის ყალყზე დაყენება'),'B'],[L('Hang · move sideways · pull up','ჩამოკიდება · გადაადგილება · ასვლა'),'Hold G · A/D · Space']]:[]),[L('Vault off at a gallop','ჭენებისას გადმოხტომა'),'Shift + E'],[L('Jump on foot or horseback','ფეხით ან ცხენით გადახტომა'),touch?L('Jump','ნახტომი'):'Space'],[L('Winter · vault, climb or jump','ზამთარი · აცოცება ან ნახტომი'),touch?L('Dodge','არიდება'):'Space'],[L('Free-run over roofs','სახურავებზე სირბილი'),touch?L('Move + Run','მოძრაობა + სირბილი'):'W + Shift'],[L('3D model','3D მოდელი'),touch?L('Pause menu','პაუზის მენიუ'):'V'],[L('Move','მოძრაობა'),touch?L('Left stick','ჯოისტიკი'):'W A S D'],[L('Turn camera','კამერის მობრუნება'),touch?'↶ ↷':L('Move mouse or Q / C','მაუსი ან Q / C')],[L('Face objective','მიზნისკენ გახედვა'),'Tab'],[L('Mount or dismount','ცხენზე შეჯდომა ან ჩამოსვლა'),touch?L('Ride','ცხენი'):'E'],[L('Talk to villagers','ესაუბრე მოსახლეს'),touch?L('Talk','საუბარი'):'T'],[L('Slow horse walk','ცხენით ნელი სიარული'),'Hold X'],[L('Sprint or gallop','სირბილი ან ჭენება'),touch?L('Run','სირბილი'):'Shift'],[L('Sword strike','ხმლით დარტყმა'),touch?L('Strike','დარტყმა'):'J'],[L('Forward thrust','წინ ჩხვლეტა'),touch?L('Forward + Strike','წინ + დარტყმა'):'W + J'],[L('Guard and parry','დარტყმის მოგერიება'),touch?L('Guard','დაცვა'):'K'],[L('Dodge in combat','ბრძოლაში თავის არიდება'),touch?L('Roll','არიდება'):'Space'],[L('Heal','განკურნება'),touch?L('Heal','წამალი'):'R'],[L('Map / Pause','რუკა / პაუზა'),touch?'M / Ⅱ':'M / Esc']];
+ let rows=[[L('Pet a penguin or polar bear','პინგვინის ან თეთრი დათვის მოფერება'),touch?L('Pet','მოფერება'):'E'],[L('Inventory · double-click to brew or drink','ინვენტარი · ორჯერ დააწკაპუნე'),touch?L('Bag','ჩანთა'):'I'],[L('Gather fruit and tulips','მოკრიფე ხილი და ტიტები'),touch?L('Gather','მოკრეფა'):'F'],...(!touch?[[L('Call a sea turtle while swimming / dismount','ცურვისას კუს მოხმობა / ჩამოსვლა'),'E'],[L('Board / leave a fishing boat','ნავში ასვლა / ჩამოსვლა'),'E'],[L('Row and steer','ნიჩბები და მართვა'),'WASD'],[L('Jump overboard','წყალში გადახტომა'),'Space'],[L('Choose horse at a stable','ცხენის არჩევა საჯინიბოში'),'Y'],[L('Eagle · summon on foot / land','არწივი · მოხმობა / დაშვება'),'H'],[L('Fly / accelerate','ფრენა / აჩქარება'),'WASD / Shift'],[L('Saba · wait or follow','საბა · დარჩენა ან გაყოლა'),'L'],[L('Rear at a standstill','ცხენის ყალყზე დაყენება'),'B'],[L('Hang · move sideways · pull up','ჩამოკიდება · გადაადგილება · ასვლა'),'Hold G · A/D · Space']]:[]),[L('Vault off at a gallop','ჭენებისას გადმოხტომა'),'Shift + E'],[L('Jump on foot or horseback','ფეხით ან ცხენით გადახტომა'),touch?L('Jump','ნახტომი'):'Space'],[L('Winter · vault, climb or jump','ზამთარი · აცოცება ან ნახტომი'),touch?L('Dodge','არიდება'):'Space'],[L('Free-run over roofs','სახურავებზე სირბილი'),touch?L('Move + Run','მოძრაობა + სირბილი'):'W + Shift'],[L('3D model','3D მოდელი'),touch?L('Pause menu','პაუზის მენიუ'):'V'],[L('Move','მოძრაობა'),touch?L('Left stick','ჯოისტიკი'):'W A S D'],[L('Turn camera','კამერის მობრუნება'),touch?'↶ ↷':L('Move mouse or Q / C','მაუსი ან Q / C')],[L('Face objective','მიზნისკენ გახედვა'),'Tab'],[L('Mount or dismount','ცხენზე შეჯდომა ან ჩამოსვლა'),touch?L('Ride','ცხენი'):'E'],[L('Talk to villagers','ესაუბრე მოსახლეს'),touch?L('Talk','საუბარი'):'T'],[L('Slow horse walk','ცხენით ნელი სიარული'),'Hold X'],[L('Sprint or gallop','სირბილი ან ჭენება'),touch?L('Run','სირბილი'):'Shift'],[L('Sword strike','ხმლით დარტყმა'),touch?L('Strike','დარტყმა'):'J'],[L('Forward thrust','წინ ჩხვლეტა'),touch?L('Forward + Strike','წინ + დარტყმა'):'W + J'],[L('Guard and parry','დარტყმის მოგერიება'),touch?L('Guard','დაცვა'):L('Right click / K','მარჯვენა კლიკი / K')],[L('Dodge in combat','ბრძოლაში თავის არიდება'),touch?L('Roll','არიდება'):'Space'],[L('Heal','განკურნება'),touch?L('Heal','წამალი'):'R'],[L('Map / Pause','რუკა / პაუზა'),touch?'M / Ⅱ':'M / Esc']];
  if(typeof padGuide==="function")rows.unshift(...padGuide());
  c.innerHTML=rows.map(([a,b])=>'<div class="row">'+a+'<b>'+b+'</b></div>').join('')+'<small>'+L('Approach a gold marker to advance. Guard when a red diamond appears, then counter. Visit stone crosses for stronger strikes.','მიუახლოვდი ოქროს ნიშნულს. წითელ რომბზე დაიცავი თავი და შემდეგ შეუტიე. ქვის ჯვრები ხმალს აძლიერებს.')+'</small>';$('close').focus();return
  }
@@ -353,7 +353,7 @@ function action(k){
  if(k==='Space'&&!p.mounted&&!combat&&!p.spirit){
   const [dx,ds]=input();
   if(p.s>=730&&(p.roof||dx||ds||keys.KeyG)&&beginLeap(p,dx,ds,false,!p.roof))return;
-  if(!p.attack&&!p.dodge&&!p.guard&&!p.rally&&!p.land)footJump(p);
+  if(!p.attack&&!p.dodge&&!p.guard&&!p.rally&&!p.land)footJump(p,dx,ds);
   return
  }
  if(k==='KeyV'){inspectHero();return}
@@ -366,7 +366,7 @@ function action(k){
  }else if(!x&&!z){p.dx=sin(heading)*(combat?-1:1);p.dz=cos(heading)*(combat?-1:1)}
  p.dodge=.42;p.immune=.53;p.stamina-=24;p.cooldown=.55;p.attack=0;noise(.34,.24,750)
  }
- if(k==='KeyJ'){if(!keys.KeyK)player.guard=false;strike()}
+ if(k==='KeyJ'&&!guardInput()){player.guard=false;strike()}
 }
 function strike(){
  if(player.mounted||rideTransition||player.traverse||player.flight)return;let p=player;if(p.attack>0||p.dodge>0||p.stamina<13||p.guard)return;
@@ -401,6 +401,19 @@ function hit(a,d){
  tone(108,.21,.32,'triangle',38);noise(.25,.35,970);bell(746);sparksAt(a);
  if(a.hp<=0){p.hp=Math.min(100,p.hp+9);a.wind=0}
 }
+// A short click spans at least one simulation frame. A held mouse button
+// is separate from K, touch and the temporary gamepad input object.
+function guardInput(){return !!(keys.KeyK||keys.mouseGuard||keys.guardUntil>now)}
+function pressGuard(e){
+ if(e.button!==2||mode!=='play'||e.target.closest('button,select,#radar,#stick,#actions'))return;
+ const p=player;
+ if(!p||p.eagle||p.mounted||rideTransition||p.flight||p.launch||p.traverse||p.tavern||offshore||voyage)return;
+ keys.mouseGuard=true;keys.guardUntil=now+.38;
+ drag=null;
+ // A defensive input interrupts a swing before the next damage frame.
+ if(p.attack>0){p.attack=0;p.struck=true}
+}
+function releaseGuard(e){if(e.button===2)delete keys.mouseGuard}
 function enemyHit(a,d){
  let p=player;if(!freeLine(a,p,.03)||d>(a.boss?4.55:2.52)||p.immune>0)return;
  if(p.guard&&p.stamina>=8&&now-p.guardStart<=.21){
@@ -734,10 +747,14 @@ function update(dt,draw=true,elapsed=dt){
  // Hold through a combo, then return the point to the scabbard.
  if(p.mounted)p.stow=.64;
  else if(p.attack>0){p.bladeRest=0;p.stow=drawBlade(.49-p.attack,p.drawFrom)}
- else if((p.bladeRest=keys.KeyK?0:(p.bladeRest??3)+elapsed)>3||rideTransition||horseState.state==='coming'||horseState.state==='aligning')
+ else if(guardInput()&&(combat||p.spirit)&&!rideTransition&&!p.dodge&&!p.traverse){
+  p.bladeRest=0;p.stow=Math.max(0,(p.stow??.64)-dt*4.9)
+ }
+ else if((p.bladeRest=guardInput()?0:(p.bladeRest??3)+elapsed)>3||rideTransition||horseState.state==='coming'||horseState.state==='aligning')
   p.stow=Math.min(.64,(p.stow??.64)+dt*1.37);
- if(!p.mounted&&!rideTransition&&keys.KeyK&&!p.guard&&p.attack<=0&&p.dodge<=0&&p.stamina>=8)p.guardStart=now;
- p.guard=!p.mounted&&!rideTransition&&keys.KeyK&&p.attack<=0&&p.dodge<=0&&p.stamina>3;
+ const defending=!p.mounted&&!rideTransition&&!p.traverse&&guardInput()&&p.attack<=0&&p.dodge<=0&&p.stamina>=8;
+ if(defending&&!p.guard)p.guardStart=now;
+ p.guard=defending;
  if(p.rally){
   if(keys.KeyS||keys.ArrowDown||saba?.wait){if(saba)saba.arrivedAt=p.rally.goal;delete p.rally}
   else if(now-p.rally.since<6){x=0;z=0}
@@ -862,7 +879,7 @@ function hud(a){
    $('task').textContent=(waypoint?waypointName(waypoint):goalText())+(o?'  ·  '+dist+L(' m',' მ'):'');
    eagleHUD(p.eagle)
   }
-  drawMap(false);return
+  drawMap(false);drawGoalDiamond(o);return
  }
  if(now-lastHud>.1||now<lastHud){lastHud=now;
  mireWarning(p);
@@ -871,7 +888,7 @@ function hud(a){
  $('kit').textContent=L('Level ','დონე ')+level()+'  ·  '+L('Remedy','წამალი')+'  × '+potions+'  ·  ✧  '+found.length+'/3';
  $('foe').hidden=!combat||!a;
  if(combat&&a){$('enemyName').textContent=a.frost?L('Frost Devi','ყინულის დევი'):a.ardazi?L('Ardazi','არდაზი'):a.boss?L('Devi','დევი')+(a.hp<.5*a.max?L('   ·   Enraged','   ·   განრისხებული'):''):L('Raider','მძარცველი');$('enemyHP').style.width=clamp(a.hp/a.max*100,0,100)+'%'}
- $('hint').textContent=touch?(combat?L('Guard on red','წითელზე დაიცავი თავი'):''):combat?L('J   Strike     ·     K   Guard / timed parry     ·     Space   Dodge     ·     R   Heal','J   დარტყმა     ·     K   დაცვა     ·     Space   არიდება     ·     R   წამალი'):p.s<20?L('WASD   Move   ·   Mouse   Look   ·   V   3D model   ·   E   Horse   ·   H   Eagle   ·   M   Map','WASD   მოძრაობა   ·   V   3D მოდელი   ·   E   ცხენი   ·   H   არწივი   ·   M   რუკა'):L('Space   Jump     ·     E   Horse     ·     H   Eagle     ·     M   Map','Space   ნახტომი     ·     E   ცხენი     ·     H   არწივი     ·     M   რუკა');
+ $('hint').textContent=touch?(combat?L('Guard on red','წითელზე დაიცავი თავი'):''):combat?L('J   Strike     ·     RMB / K   Block / parry     ·     Space   Dodge     ·     R   Heal','J   დარტყმა     ·     RMB / K   დაცვა     ·     Space   არიდება     ·     R   წამალი'):p.s<20?L('WASD   Move   ·   Mouse   Look   ·   V   3D model   ·   E   Horse   ·   H   Eagle   ·   M   Map','WASD   მოძრაობა   ·   V   3D მოდელი   ·   E   ცხენი   ·   H   არწივი   ·   M   რუკა'):L('Space   Jump     ·     E   Horse     ·     H   Eagle     ·     M   Map','Space   ნახტომი     ·     E   ცხენი     ·     H   არწივი     ·     M   რუკა');
  if(touch)$('jumpAction').textContent=combat||p.spirit&&!p.mounted?L('Roll','არიდება'):L('Jump','ნახტომი');
  else if(p.mounted&&p.speed>8.5&&(keys.ShiftLeft||keys.ShiftRight))$('hint').textContent=L('Space   Jump    ·    Shift + E   Vault off','Space   ნახტომი    ·    Shift + E   გადმოხტომა');
  else if(p.mounted)$('hint').textContent=L('Space   Jump    ·    Shift   Gallop    ·    E   Dismount    ·    M   Map','Space   ნახტომი    ·    Shift   ჭენება    ·    E   ჩამოქვეითება    ·    M   რუკა');
@@ -933,15 +950,47 @@ function hud(a){
   }
  }
  if(!combat&&waypoint)o=routePoint()||waypoint;
- if(!combat&&o){
- let q=project(o,2.72),x=clamp(q.d>0?q.x:locationOf(o).x>0?W:0,W*.06,W*.94),y=clamp(q.y,H*.24,H*.56)+sin(now*2)*3;
- ctx.save();ctx.translate(x,y);ctx.scale(H/700,H/700);ctx.rotate(pi/4);ctx.shadowColor='#ffac20';ctx.shadowBlur=14;ctx.fillStyle='#6e2508';ctx.fillRect(-8,-8,16,16);ctx.strokeStyle='#ffe9a5';ctx.lineWidth=2;ctx.strokeRect(-9,-9,18,18);ctx.fillStyle='#ffcf61';ctx.fillRect(-4,-4,8,8);ctx.restore()
- }
+ if(!combat)drawGoalDiamond(o);
  if(a&&a.wind>0){ctx.save();ctx.fillStyle='#ff6135';ctx.font='bold '+H*.045+'px Georgia';ctx.textAlign='center';ctx.fillText('◆',W/2,H*.175);ctx.restore()}
 }
+function drawGoalDiamond(o){
+ if(!o||!ctx)return;
+ // Use the actual aerial camera, including its orbit. Fly straight to a
+ // custom pin instead of steering towards the next turn of a walking route.
+ const q=project(o,2.72),ahead=q.d>.01;
+ const x=clamp(ahead?q.x:locationOf(o).x>0?W:0,W*.06,W*.94);
+ const y=clamp(ahead?q.y:H*.46,H*.24,H*(player.eagle?.78:.56))+sin(now*2)*3;
+ ctx.save();ctx.translate(x,y);ctx.scale(H/700,H/700);ctx.rotate(pi/4);ctx.shadowColor='#ffac20';ctx.shadowBlur=14;ctx.fillStyle='#6e2508';ctx.fillRect(-8,-8,16,16);ctx.strokeStyle='#ffe9a5';ctx.lineWidth=2;ctx.strokeRect(-9,-9,18,18);ctx.fillStyle='#ffcf61';ctx.fillRect(-4,-4,8,8);ctx.restore()
+}
 let radarTile,wideAtlas=false;
+const atlasView={zoom:1,x:862,s:1040};
+let atlasDrag=null,atlasRedraw=false;
+function atlasScale(){return (wideAtlas?.295:.61)*atlasView.zoom}
+function atlasPoint(e){
+ const a=$('atlas'),r=a.getBoundingClientRect(),z=atlasScale();
+ const dx=((e.clientX-r.left)/r.width-.5)*a.width,dy=((e.clientY-r.top)/r.height-.5)*a.height;
+ return {x:atlasView.x+dx/z,s:atlasView.s-dy/z,dx,dy}
+}
+function moveAtlas(x,s){
+ const a=$('atlas'),z=atlasScale(),v=atlasView;
+ const limit=(n,center,d)=>center+clamp(n-center,-d,d);
+ v.x=limit(x,wideAtlas?862:-56,a.width*(v.zoom-1)/(2*z));
+ v.s=limit(s,wideAtlas?1040:496,a.height*(v.zoom-1)/(2*z));
+ if(!atlasRedraw){
+  atlasRedraw=true;
+  requestAnimationFrame(()=>{atlasRedraw=false;if(mode==='map')drawMap(true)})
+ }
+}
+function zoomAtlas(e){
+ if(mode!=='map'||!e.deltaY)return;
+ e.preventDefault();
+ const p=atlasPoint(e),delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?300:1);
+ atlasView.zoom=clamp(atlasView.zoom*Math.exp(-clamp(delta,-160,160)*.0022),1,8);
+ moveAtlas(p.x-p.dx/atlasScale(),p.s+p.dy/atlasScale())
+}
+
 function toggleAtlas(wide){
- wideAtlas=wide;
+ wideAtlas=wide;atlasDrag=null;Object.assign(atlasView,{zoom:1,x:wide?862:-56,s:wide?1040:496});
  const sheet=$('atlas');sheet.width=wide?1240:570;sheet.height=wide?700:720;
  sheet.classList.toggle('wide',wide);
  $('atlasZoom').textContent=wide?L('Campaign detail','ძირითადი რუკა'):L('All sectors','ყველა სექტორი');
@@ -958,7 +1007,7 @@ function coastDrawing(c){
  }
 }
 function wideMap(c,w,h,p){
- const z=.295,cx=862,cs=1040;
+ const z=atlasScale(),cx=atlasView.x,cs=atlasView.s;
  c.clearRect(0,0,w,h);c.fillStyle='#0d1c21';c.fillRect(0,0,w,h);
  c.save();c.translate(w/2,h/2);c.scale(z,-z);c.translate(-cx,-cs);
  c.fillStyle='#1c4148';c.fillRect(-1136,-48,3996,2176);
@@ -980,13 +1029,13 @@ function wideMap(c,w,h,p){
  for(const a of islands)stamp(a.x,a.s-172,L(a.en,a.ka),'600 17px Georgia,Kartuli');
  for(const b of fleet){c.fillStyle='#ffdea2';c.fillRect(b.x-6,b.s-7,12,14)}
  for(const o of landmarks){
-  c.beginPath();c.arc(o.x,o.s,7,0,7);c.fillStyle='#f7d090';c.fill();
+  c.beginPath();c.arc(o.x,o.s,7/Math.sqrt(atlasView.zoom),0,7);c.fillStyle='#f7d090';c.fill();
   if(['ksani','crown','marsh','martvili'].includes(o.id))stamp(o.x,o.s-54,L(o.en,o.ka),'600 15px Georgia,Kartuli')
  }
  if(waypoint&&!combat)drawPinRoute(c,true,p);
  const goal=waypoint||objective();
- if(goal){c.beginPath();c.arc(goal.x,goal.s,19,0,7);c.fillStyle='#b6461f';c.fill();c.lineWidth=5;c.strokeStyle='#ffd594';c.stroke()}
- c.translate(p.x,p.s);c.rotate(-heading);c.beginPath();c.moveTo(0,34);c.lineTo(-21,-22);c.lineTo(0,-13);c.lineTo(21,-22);c.closePath();c.fillStyle='#fff1c3';c.fill();c.strokeStyle='#46281b';c.lineWidth=5;c.stroke();c.restore()
+ if(goal){c.beginPath();c.arc(goal.x,goal.s,19/atlasView.zoom,0,7);c.fillStyle='#b6461f';c.fill();c.lineWidth=5/atlasView.zoom;c.strokeStyle='#ffd594';c.stroke()}
+ c.translate(p.x,p.s);c.rotate(-heading);c.scale(1/atlasView.zoom,1/atlasView.zoom);c.beginPath();c.moveTo(0,34);c.lineTo(-21,-22);c.lineTo(0,-13);c.lineTo(21,-22);c.closePath();c.fillStyle='#fff1c3';c.fill();c.strokeStyle='#46281b';c.lineWidth=5;c.stroke();c.restore()
 }
 function mapTerrain(c,full,p){
  let start=full?-48:p.s-80,end=full?1040:p.s+80;
@@ -1018,13 +1067,13 @@ function mapTerrain(c,full,p){
  }
 }
 function drawMap(full){
- let canvas=$(full?'atlas':'radar'),c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,p=player,z=full?.61:3.08;
+ let canvas=$(full?'atlas':'radar'),c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,p=player,z=full?atlasScale():3.08;
  if(full&&wideAtlas)return wideMap(c,w,h,p);
  c.clearRect(0,0,w,h);c.save();c.translate(w/2,h/2);
  let circle=(x,y,r,color,edge,l=1)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=color;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=l;c.stroke()}};
  if(full){c.fillStyle='#132021';c.fillRect(-w/2,-h/2,w,h)}
  else{circle(0,0,156,'#201a12','#17110a',10);circle(0,0,154,'#13201af2','#d3ac6b',4);circle(0,0,146,'transparent','#806236',2);c.clip();c.rotate(-heading)}
- let ox=full?-56:p.x,os=full?496:p.s;
+ let ox=full?atlasView.x:p.x,os=full?atlasView.s:p.s;
  c.scale(z,-z);c.translate(-ox,-os);
  if(full||!document.createElement)mapTerrain(c,full,p);
  else{
@@ -1060,21 +1109,21 @@ function drawMap(full){
  for(let a of enemies)if(a.hp>0)circle(a.x,a.s,2,'#d44419');
  if(waypoint&&!combat)drawPinRoute(c,full,p);
  let o=waypoint&&!combat?null:objective();if(o){
- let factor=full?1:Math.min(1,42/distance(p,o));c.save();c.translate(p.x+(o.x-p.x)*factor,p.s+(o.s-p.s)*factor);c.rotate(.785);if(full)c.scale(3,3);c.fillStyle='#ed6021';c.fillRect(-2,-2,4,4);c.strokeStyle='#ffe898';c.lineWidth=.56;c.strokeRect(-2,-2,4,4);c.restore()
+ let factor=full?1:Math.min(1,42/distance(p,o));c.save();c.translate(p.x+(o.x-p.x)*factor,p.s+(o.s-p.s)*factor);c.rotate(.785);if(full)c.scale(3/atlasView.zoom,3/atlasView.zoom);c.fillStyle='#ed6021';c.fillRect(-2,-2,4,4);c.strokeStyle='#ffe898';c.lineWidth=.56;c.strokeRect(-2,-2,4,4);c.restore()
  }
  if(full)for(let a of landmarks){circle(a.x,a.s,5,'#ddb274','#322716',1.4);circle(a.x,a.s,1.8,'#342519')}
  if(!full&&distance(p,pubDoor)<46)circle(pubDoor.x,pubDoor.s,1.75,'#ffc64d','#442209',.65);
- if(full&&waypoint){circle(waypoint.x,waypoint.s,8,'#952a1e','#f4d9a6',1.7);circle(waypoint.x,waypoint.s,2.9,'#fff1d6')}
+ if(full&&waypoint){circle(waypoint.x,waypoint.s,8/atlasView.zoom,'#952a1e','#f4d9a6',1.7/atlasView.zoom);circle(waypoint.x,waypoint.s,2.9/atlasView.zoom,'#fff1d6')}
  if(saba&&(!offshore?.crew||offshore.buddy))circle(saba.x,saba.s,1.2,'#8db47a','#121d11',.5);
- c.translate(p.x,p.s);c.rotate(-heading);if(full)c.scale(2.3,2.3);c.fillStyle='#ffefd0';c.strokeStyle='#481d0b';c.lineWidth=.51;c.beginPath();c.moveTo(0,4.4);c.lineTo(-2.68,-2.9);c.lineTo(0,-1.8);c.lineTo(2.68,-2.9);c.closePath();c.fill();c.stroke();
+ c.translate(p.x,p.s);c.rotate(-heading);if(full)c.scale(2.3/atlasView.zoom,2.3/atlasView.zoom);c.fillStyle='#ffefd0';c.strokeStyle='#481d0b';c.lineWidth=.51;c.beginPath();c.moveTo(0,4.4);c.lineTo(-2.68,-2.9);c.lineTo(0,-1.8);c.lineTo(2.68,-2.9);c.closePath();c.fill();c.stroke();
  c.restore();
  if(full){
  c.fillStyle='#f0d094';c.font='600 18px Cinzel,Kartuli';c.textAlign='center';
- for(let [s,x,label] of [[-9,-65,L('Svaneti','სვანეთი')],[191,85,L('Watchtower','კოშკი')],[390,-95,L('Colchis','კოლხეთი')],[520,106,L('First Seal','პირველი ბეჭედი')],[664,-96,L('Vani Pass','ვანის უღელტეხილი')]])c.fillText(label,w/2+(x+56)*z,h/2+(496-s)*z);
+ for(let [s,x,label] of [[-9,-65,L('Svaneti','სვანეთი')],[191,85,L('Watchtower','კოშკი')],[390,-95,L('Colchis','კოლხეთი')],[520,106,L('First Seal','პირველი ბეჭედი')],[664,-96,L('Vani Pass','ვანის უღელტეხილი')]])c.fillText(label,w/2+(x-ox)*z,h/2+(os-s)*z);
  for(let o of landmarks){
   let dx=o.id==='mosini'?73:o.id==='ram'?-115:o.id==='crown'?-45:o.id==='shrine'?34:o.id==='enguri'?-20:o.id==='ushguli'?19:o.id==='hall'?-16:o.id==='ksani'?73:o.id==='martvili'?-24:0,dy=o.id==='mosini'?44:o.id==='ram'?1:o.id==='shrine'?-10:o.id==='hall'?-14:o.id==='ksani'?12:o.id==='cave'?-15:21;
   c.fillStyle='#f9e7bf';c.font='600 13px Cinzel,Kartuli';c.shadowColor='#101511';c.shadowBlur=5;
-  const name=opts.ka?o.ka:o.en,px=w/2+(o.x+56)*z+dx,py=h/2+(496-o.s)*z+dy;
+  const name=opts.ka?o.ka:o.en,px=w/2+(o.x-ox)*z+dx,py=h/2+(os-o.s)*z+dy;
   if(o.id==='ram'){
    c.beginPath();c.moveTo(px+56,py-4);c.lineTo(px-dx,py-dy);c.strokeStyle='#e6ad60';c.lineWidth=1.4;c.stroke();
    c.fillStyle='#471b10';c.fillRect(px-59,py-14,118,21);c.fillStyle='#ffde86'
@@ -1090,11 +1139,28 @@ function showMap(){
  $('mapScreen').querySelector('h2').textContent=L('World map','მსოფლიოს რუკა');$('clearPin').textContent=L('Clear pin','ნიშნულის წაშლა');$('storyPin').textContent=L('Story objective','სიუჟეტის მიზანი');$('mapNext').textContent=L('Return to game','თამაშში დაბრუნება');mapCaption()
 }
 $('atlasZoom').onclick=()=>toggleAtlas(!wideAtlas);
+$('atlas').onpointerdown=e=>{
+ atlasDrag=null;
+ if(e.button!==0||atlasView.zoom<=1)return;
+ $('atlas').setPointerCapture(e.pointerId);
+ atlasDrag={id:e.pointerId,x:e.clientX,y:e.clientY,anchor:atlasPoint(e)}
+};
+$('atlas').onpointermove=e=>{
+ const d=atlasDrag;
+ if(!d||d.id!==e.pointerId||!(e.buttons&1))return;
+ if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<4)return;
+ d.moved=true;
+ const q=atlasPoint(e);
+ moveAtlas(d.anchor.x-q.dx/atlasScale(),d.anchor.s+q.dy/atlasScale())
+};
+$('atlas').onpointercancel=()=>atlasDrag=null;
 $('atlas').onclick=e=>{
- let a=$('atlas'),b=a.getBoundingClientRect(),x=(e.clientX-b.left)*a.width/b.width,s=(e.clientY-b.top)*a.height/b.height;
- let p=wideAtlas?{x:862+(x-a.width/2)/.295,s:1040-(s-a.height/2)/.295}:{x:(x-a.width/2)/.61-56,s:496-(s-a.height/2)/.61};if(p.x<worldEdge.minX||p.x>worldEdge.maxX||p.s<worldEdge.minS||p.s>worldEdge.maxS)return;
- const pubLabel=!wideAtlas&&Math.abs(x-(a.width/2+(pubDoor.x+56)*.61-115))<=60&&Math.abs(s-(a.height/2+(496-pubDoor.s)*.61-3))<12;
- const near=landmarks.filter(a=>distance(a,p)<8).sort((a,b)=>distance(a,p)-distance(b,p))[0];
+ if(atlasDrag?.moved){atlasDrag=null;return}
+ atlasDrag=null;
+ const {x,s,dx,dy}=atlasPoint(e),p={x,s};
+ if(p.x<worldEdge.minX||p.x>worldEdge.maxX||p.s<worldEdge.minS||p.s>worldEdge.maxS)return;
+ const pubLabel=!wideAtlas&&Math.abs(dx-(pubDoor.x-atlasView.x)*atlasScale()+115)<=60&&Math.abs(dy-(atlasView.s-pubDoor.s)*atlasScale()+3)<12;
+ const near=landmarks.filter(a=>distance(a,p)<8/Math.sqrt(atlasView.zoom)).sort((a,b)=>distance(a,p)-distance(b,p))[0];
  if(!pubLabel&&!near&&isSea(p.x,p.s)){$('mapScreen').querySelector('p').textContent=L('Pick a point on land for directions','მარშრუტისთვის აირჩიე ხმელეთი');return}
  setWaypoint(pubLabel?pubDoor:near||p)
 };
@@ -1157,7 +1223,7 @@ document.addEventListener('visibilitychange',()=>{
  for(let a of [...Object.values(library),voice,concert?.started&&fluteTrack].filter(Boolean)){if(document.hidden)a.pause();else if(a!==voice||!a.ended)a.play().catch(()=>{})}});
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('pointerdown',e=>{if(!['play','inspect'].includes(mode)||e.target.closest('button,#radar,#stick'))return;
- if(e.button===2){keys.KeyK=true;return}drag={id:e.pointerId,x:e.clientX,y:e.clientY,total:0}
+ if(e.button!==0)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,total:0}
 });
 function orbitPointer(e){
  const held=drag?.id===e.pointerId;
@@ -1189,7 +1255,10 @@ addEventListener('mousemove',e=>{
  orbitPointer({pointerId:drag?.id??-1,pointerType:'mouse',target:e.target,
   movementX:e.movementX,movementY:e.movementY,clientX:e.clientX,clientY:e.clientY})
 });
-addEventListener('pointerup',e=>{if(e.button===2)delete keys.KeyK;if(drag?.id===e.pointerId){if(mode==='play'&&drag.total<5)action('KeyJ');drag=null}});
+// Pointer lock and chorded mouse buttons still emit mousedown/up.
+addEventListener('mousedown',pressGuard);
+addEventListener('mouseup',releaseGuard);
+addEventListener('pointerup',e=>{if(e.button===0&&drag?.id===e.pointerId){if(mode==='play'&&drag.total<5)action('KeyJ');drag=null}});
 for(let b of document.querySelectorAll('#actions button')){
  let k=b.dataset.key;b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[k]=true;action(k)};b.onlostpointercapture=()=>delete keys[k]
 }
@@ -1259,10 +1328,11 @@ $('action3').onclick=()=>{studioAction=(studioAction+1)%6;viewerLabels()};
 $('out3').onclick=()=>inspectZoom=Math.min(1.28,inspectZoom+.14);
 $('in3').onclick=()=>inspectZoom=Math.max(.36,inspectZoom-.14);
 addEventListener('wheel',e=>{
+ if(mode==='map'&&e.target===$('atlas'))return zoomAtlas(e);
  let d=Math.sign(e.deltaY)*.07;
  if(mode==='inspect')inspectZoom=clamp(inspectZoom+d,.36,1.28);
  if(mode==='play'&&!combat)fieldZoom=clamp(fieldZoom+d,.74,1.54)
-});
-addEventListener('pointercancel',()=>drag=null);
+},{passive:false});
+addEventListener('pointercancel',()=>{drag=null;delete keys.mouseGuard;delete keys.guardUntil});
 labels();menu();requestAnimationFrame(animate);
 const worldReady=Promise.all([assets,loadSteeds(),...Object.keys(castFiles).map(loadCast)]).then(initRealm).then(()=>{document.documentElement.classList.add('rendered');if(mode==='story'&&sceneID===0)$('next').textContent=L('Enter Svaneti','სვანეთში შესვლა')}).catch(e=>{console.error(e);$('subtitle').textContent=L('Reload to retry','განაახლე გვერდი')});

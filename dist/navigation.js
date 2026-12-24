@@ -102,14 +102,14 @@ function setWaypoint(p){
  if(p){let snapped=safeSpot(p,.71,8);if(!snapped){$('mapScreen').querySelector('p').textContent=L('Choose an open spot','აირჩიე თავისუფალი ადგილი');return}p=snapped}
  waypoint=p?{x:p.x,s:p.s}:null;navKey='';navRoute=[];lastHud=-100;storage.set(crownSlot?'crownPin':winterSlot?'winterPin':'waypoint',waypoint);if(mode==='map'){drawMap(true);mapCaption()}}
 function mapCaption(){
- $('mapScreen').querySelector('p').textContent=waypoint?L(waypointName(waypoint)+' · '+Math.round(distance(player,waypoint))+' m','ნიშნული: '+waypointName(waypoint)+' · '+Math.round(distance(player,waypoint))+' მ'):L('Click the map or select a place. Follow the gold route on the minimap.','აირჩიე ადგილი რუკაზე და მიჰყევი ოქროსფერ ხაზს.');
+ $('mapScreen').querySelector('p').textContent=waypoint?L(waypointName(waypoint)+' · '+Math.round(distance(player,waypoint))+' m','ნიშნული: '+waypointName(waypoint)+' · '+Math.round(distance(player,waypoint))+' მ'):L('Scroll to zoom · Drag to pan · Click to pin a destination.','ბორბალი — მასშტაბი · გადაათრიე რუკა · მონიშნე ადგილი კლიკით.');
  $('clearPin').disabled=!waypoint;let a=waypoint&&landmarks.find(a=>distance(a,waypoint)<3);$('landmarkSelect').value=a?a.id:'';
 }
 
 // Both maps use the same path and world coordinates. The radar's outer
 // transform rotates the path, the marker and the terrain together.
 function drawPinRoute(c,full,p){
- recalcRoute(full);
+ recalcRoute(false);
  const next=routePoint()||waypoint;
  let first=navRoute.indexOf(next);
  const points=first>0?navRoute.slice(first):[next];
@@ -117,14 +117,14 @@ function drawPinRoute(c,full,p){
  c.lineCap='round';c.lineJoin='round';
  c.beginPath();c.moveTo(p.x,p.s);
  for(const o of points)c.lineTo(o.x,o.s);
- c.strokeStyle='#271a0e';c.lineWidth=full?7.4:2.55;c.stroke();
- c.strokeStyle='#ffd36c';c.lineWidth=full?3.8:1.31;c.stroke();
+ c.strokeStyle='#271a0e';c.lineWidth=full?7.4/atlasView.zoom:2.55;c.stroke();
+ c.strokeStyle='#ffd36c';c.lineWidth=full?3.8/atlasView.zoom:1.31;c.stroke();
  if(!full){
   const dx=next.x-p.x,ds=next.s-p.s;
   const angle=Math.atan2(dx,ds),gap=distance(waypoint,p);
   const turn=Math.atan2(sin(angle-heading),cos(angle-heading));
   const label=Math.abs(turn)>2.48?L('Turn around','შეტრიალდი'):Math.abs(turn)<.42?L('Straight ahead','პირდაპირ'):turn>0?L('Turn right','მარჯვნივ'):L('Turn left','მარცხნივ');
-  if(!p.spirit&&!offshore&&!voyage&&lastHud===now){
+  if(!p.eagle&&!p.spirit&&!offshore&&!voyage&&lastHud===now){
    const length=points.reduce((sum,o,i)=>sum+distance(o,i?points[i-1]:p),0);
    $('task').textContent=waypointName(waypoint)+'  ·  '+Math.ceil(length)+L(' m',' მ')+'  ·  '+label
   }

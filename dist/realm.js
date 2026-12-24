@@ -48,6 +48,40 @@ function crossings(s){return Math.min(Math.abs(s-109),Math.abs(s-310),Math.abs(s
 function along(x,s){return roadDistance(x,s)}
 function grade(s){return 3.6*Math.sin(s*.022)+1.55*Math.sin(s*.046)+.58*Math.cos(s*.082)+.092*Math.max(0,s-549)}
 function waterLevel(s){return -8.2+.004*s}
+// Leave the ford, landing and cave road open. The lots face the road,
+// so facade width runs along s. Retain the two watchtowers and RNG order.
+const martviliLots=[];
+function terraceHeight(x,s,y){
+ // Carry each terrace through the yard to the road. Soften the outer
+ // edges, leaving the riverbed, bridge deck and cave mouth unchanged.
+ const lane=eastern(s),bank=x-riverX(s);
+ if(bank<7)return y;
+ const bridge=seaSmooth((Math.abs(s-310)-3)/4+Math.max(0,Math.abs(x-riverX(310))-12)/4);
+ const cave=seaSmooth((149-x)/6+Math.max(0,Math.abs(s-430)-18)/3);
+ const street=s<389?
+  1.5+5*seaSmooth((s-303)/13)+5.5*seaSmooth((s-331)/10):
+  12-4.8*seaSmooth((s-445)/11)-4*seaSmooth((s-464)/10);
+ let influence=0;
+ for(const a of martviliLots){
+  const dz=Math.max(0,Math.abs(s-a.s)-a.w/2-1.35);
+  if(dz>10)continue;
+  const dx=Math.max(0,Math.abs(x-a.x)-a.d/2-1.6);
+  const alongStreet=Math.max(0,Math.abs(x-lane)-8.5);
+  influence=Math.max(influence,1-seaSmooth(Math.max(Math.min(dx,alongStreet)/8,dz/10)))
+ }
+ if(!influence)return y;
+ // On the house side of the garden, keep a flat apron extending past
+ // the corners, even where a sloping street begins.
+ let surface=street;
+ for(const a of martviliLots){
+  const dz=Math.abs(s-a.s)-a.w/2-1.35;
+  if(dz>2.5)continue;
+  const dx=Math.abs(x-a.x)-a.d/2-3;
+  if(dx>3)continue;
+  surface+=(a.y-surface)*(1-seaSmooth(Math.max(dx/3,dz/2.5)))
+ }
+ return y+(surface-y)*influence*cave*bridge*seaSmooth((bank-7)/3.6)
+}
 function altitude(x,s,ungraded=false){
  if(x< -448||x>304||s>1040)return newHeight(x,s);
  let dx=Math.abs(x-pathX(s)),bank=Math.abs(x-riverX(s));
@@ -65,6 +99,7 @@ function altitude(x,s,ungraded=false){
   let blend=(1-t*t*(3-2*t))*(1-u*u*(3-2*u))*clamp((d-5)/2,0,1);
   land+=(waterLevel(j)+1.49-land)*blend
  }
+ if(x>85&&x<200&&s>264&&s<505&&martviliLots.length)land=terraceHeight(x,s,land);
  if(!ungraded&&x< -298&&x> -327&&s>302&&s<375)land=mosiniGrade(x,s,land);
  if(x< -110&&s>155&&s<693)land=mireBed(x,s,land);
  return s>812?highLand(x,s,land):s>693?snowHeight(x,s,land):land
@@ -180,7 +215,20 @@ function nearby(x,s,r,cb){
  const b=buckets.get(u+v*64);if(b)for(let o of b)cb(o)
  }}
 function createScenery(){
+ martviliLots.length=0;
+ const hamlets=[[294,1,1.5],[367,-1,12],[292,-1,1.5],[347,-1,12],[325,-1,6.5],[432,-1,12],[456,1,7.2],[459,-1,7.2],[476,1,3.2],[478,-1,3.2]];
+ // Consume the original placement calls, replacing just the ten cottages.
+ const canyonHomes=new Set([304,316,322,328,334,440,452,458,464,470]);
  function place(j,x,s,h,hit=0,winter=false){
+ if(j===4&&canyonHomes.has(s)&&x>95){
+  const i=martviliLots.length,[z,dir,y]=hamlets[i];
+  const verge=Math.max(...[-1,0,1].map(k=>-dir*eastern(z+k*h*1.19)));
+  const X=-dir*(verge+h*1.03+(i===6?2.28:i===0?3.45:4.15));
+  const H=2*h;
+  martviliLots.push({x:X,s:z,y,dir,h:H,w:H*1.19,d:H*1.03,i});
+  return
+ }
+ if((j<=2||j>=6)&&x>80&&x<201&&s>260&&s<507&&martviliLots.some(a=>Math.abs(s-a.s)<a.w/2+1.35&&Math.abs(x-a.x)<a.d/2+3.15))return;
  if(!winter&&s>689&&(winterRoad(x,s)<5.3||s>717&&j!==3&&j!==4))return;
  if(j<=2&&(Math.abs(x-157)<12&&Math.abs(s-430)<23||Math.abs(s-338)<40&&x<shoreX(s)+39)||j>=6&&j<=8&&(x<shoreX(s)+8||Math.abs(x-157)<8&&Math.abs(s-430)<20))return;
  // Open water, a narrow walking route and a clearing under the sun wheels.
@@ -521,7 +569,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
    (((cam.fog>>8&255)*v+(200-82*nightMix)*mireMix)<<8)|
    (((cam.fog>>16&255)*v+(153-58*nightMix)*mireMix)<<16)
  }
- if(typeof gpu!=='undefined'&&gpu){gpu.begin(yaw);if(!indoor||U<-.2&&viewS<=99&&Math.abs(viewX+104)<8&&x< -94&&x> -114){drawMountains();drawVillage(zoom,shoulder)}renderStructures(indoor);return}
+ if(typeof gpu!=='undefined'&&gpu){gpu.begin(yaw);if(!indoor||U<-.2&&viewS<=99&&Math.abs(viewX+104)<8&&x< -94&&x> -114){drawMountains();drawVillage(zoom,shoulder)}renderStructures(indoor);drawMartviliResidents();return}
  // Reuse the static valley between curtain updates on software rendering.
  const skyRate=auroraStrength()?8:.45;
  let cacheable=mode!=='play'||(!shower&&!player.speed&&!combat);
@@ -538,7 +586,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  }
  stillKey=view
  }
- setHaze(true)
+ setHaze(true);drawMartviliResidents()
 }
 function characterPass(cast,dt,show=null){
  const cameraHeight=cam.y;

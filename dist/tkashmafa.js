@@ -135,7 +135,7 @@ function advanceThorns(a,dt){
   a.bolts.splice(j,1);
   a.effects.push({x:b.x,s:b.s,y:b.y,age:0});
   if(blocked||!hit||p.dodge>0||p.immune>0)continue;
-  if(p.guard&&now-p.guardStart<=.21&&p.stamina>=8){
+  if(p.guard&&p.stamina>=8){
    p.stamina-=8;bell(1620);announce(L('Spell deflected','შელოცვა მოგერიებულია'),.8);continue
   }
   // Fixed damage on every difficulty, separate from poison exposure.

@@ -196,7 +196,7 @@ function putStructure(g,x,s,rot=0,y=null,r=16){
  g.position.set(x,y??altitude(x,s),-s);g.rotation.y=rot;g.updateMatrixWorld();
  structures.push({g,x,s,r})
 }
-function boundary(x,s,w,d){barriers.push({x,s,w,d})}
+function boundary(x,s,w,d,h){barriers.push({x,s,w,d,h})}
 // Ksani. All three levels share the world collision grid. Keep the royal
 // axis and the previous wing landings stable for saved games and followers.
 atlasSize['colchis-stone']=[1254,1254];
@@ -409,7 +409,7 @@ function highChambers(){
  }
  function furnishing(n,m,x,s,y,w,h,d,solid=false){
   block3(g,n,m,x,2.48+y,-s,w,h,d);
-  if(solid)boundary(x,s,w,d)
+  if(solid)boundary(x,s,w,d,y+h/2)
  }
  wall(-126,105.4,1.8,5.9);
  wall(-95,105.4,1,5.9);
@@ -996,7 +996,7 @@ function buildCrossings(){
     }
    }
    else for(let i=-8;i<8;i+=2)rod(g,'Brace',mat,[i,.05,z],[i+2,.83,z],.064,.064,6);
-   boundary(x,s+z,16,.26)
+   boundary(x,s+z,16,.26,.99)
   }
   putStructure(g,x,s,0,waterLevel(s)+1.52,12)
  }
@@ -1004,7 +1004,7 @@ function buildCrossings(){
 function addRegions(){
  if(typeof indexIce==='function')indexIce();
  buildCrossings();
- makeKingdom();makeCanyon();makeCoast();riverDetails();riverMarkers();buildWinter();buildCrown();buildPastures();buildMire();plantIsles();
+ makeKingdom();makeCanyon();buildMartviliHomes();makeCoast();riverDetails();riverMarkers();buildWinter();buildCrown();buildPastures();buildMire();plantIsles();
  // Bake static architectural materials once, keeping local transforms and
  // separate articulated doors. Avoid a draw call for every stone or candle.
  for(let o of structures){
@@ -1051,7 +1051,8 @@ function renderStructures(indoor=false){
  if(!indoor&&o.outline&&(viewX-o.x)**2+(viewS-o.s)**2>=((typeof gpu==='undefined'||!gpu)?104:184)**2)continue;
  let q=locationOf(o);if(q.s< -o.r||q.s>((typeof gpu==='undefined'||!gpu)?185:341)+o.r||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+o.r)continue;
  const low=o.mosini?(viewX-o.x)**2+(viewS-o.s)**2>(soft?18:72)**2:q.s>(soft&&opts.adaptive&&typeof scale3!=="undefined"&&scale3<.56?25:soft?38:99);
- drawTree(o.far&&low&&o.r<35?o.far:o.g)
+ drawTree(o.far&&low&&o.r<35?o.far:o.g);
+
  }
 }
 // Continuous ridges with several octave ridged relief, independent of the playable ground.
@@ -1323,7 +1324,7 @@ function palaceExpansion(keep){
   let wing=joint(null,side<0?'Royal west wing':'Vaults of Ksani'),east=side>0;
   // Room coordinates measure metres outwards from the royal axis.
   function item(name,mat,x,y,z,w,h,d,solid=false){
-   if(solid)boundary(-104+side*x,96-z,w,d);
+   if(solid)boundary(-104+side*x,96-z,w,d,y+h/2-(east?2.4:0));
    if(mat===masonry&&h>2)return courses(wing,name,side*x,y-(east?2.4:0),z,w,h,d);
    return block3(wing,name,mat,side*x,y-(east?2.4:0),z,w,h,d)
   }
@@ -2824,4 +2825,199 @@ function drawTurtle(b,v,diving=0){
   wake.updateMatrixWorld(true);drawTree(wake)
  }
  if(v.motion?.kind==='board'&&v.motion.time<1.85)swimRipples({phase:0,splash:v.splash,speed:0},{x:b.x,s:b.s,angle:-b.yaw})
+}
+
+// Roadside homes of Martvili. All dimensions below are in metres.
+// The sill, floor, NPCs and stone footings share the same levelled lot.
+const martviliResidents=[];
+function drawMartviliResidents(){
+ if(viewX<43||viewX>224||viewS<222||viewS>530)return;
+ const limit=typeof gpu==='undefined'||!gpu?17:36;
+ for(const o of martviliResidents){
+  const q=locationOf(o);
+  if(q.s< -12||q.s>limit||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+12)continue;
+  drawHousehold(o.household)
+ }
+}
+function buildMartviliHomes(){
+ martviliResidents.length=0;
+ const lime=ink('colchis',655,650,1212,1195,0,0xf2d6a2);
+ const oak=ink('soils',656,662,1216,1202,0,0x96643e),shadow=paint(0x221617);
+ for(const a of martviliLots){
+  const {x,s,w,d,h,i,dir,y}=a,front=d/2,turn=dir*pi/2;
+  const g=joint(null,'Martvili · terrace '+(i+1)),shell=joint(g,'House'),details=joint(g,'Joinery');
+  const plaster=i%3===0?lime:masonry,shutter=ink('grove',609,722,666,778,0,[0x678c79,0xad6045,0x776044,0x698694][i%4]);
+  const tile=i%3===1?roofDark:roof3,wall=h*.769;
+  const box=(root,m,X,Y,Z,W,H,D,n='Stonework')=>block3(root,n,m,X,Y,Z,W,H,D);
+  // A thick, buried base prevents daylight under the downhill corners even
+  // when the terrain is being drawn at a lower level of detail.
+  box(shell,masonry,0,-1.9,0,w+.26,4.05,d+.26,'Footing');
+  box(shell,plaster,0,wall/2,-.82,w,wall,d-1.64);
+  for(const k of [-1,1])box(shell,plaster,k*(w/2-.21),wall/2,front-.82,.42,wall,1.66);
+  box(shell,oak,0,.13,front-.8,w,.15,1.68);
+  box(shell,shadow,0,1.52,front-1.605,w-.55,2.72,.08,'Hall');
+  box(shell,plaster,0,(wall+2.78)/2,front-.205,w-.8,wall-2.78,.41);
+  box(shell,oak,0,wall,0,w+.82,.2,d+.87,'Fascia');
+  block3(shell,'Hipped roof',tile,0,wall+h*.122,0,w+1.28,h*.244,d+1.33,.16);
+  const chimney=(i%2?1:-1)*w*.32;
+  box(shell,masonry,chimney,h*.936,-1,.89,h*.29,.86);
+  box(shell,tile,chimney,h*1.079,-1,1.1,.18,1.07);
+  const gap=w*.292,open=i%3!==1,watch=i%3===0,garden=i%3===1||i===2||i===8;
+  const jamb=(X,Y,Z,W,H,D)=>box(details,oak,X,Y,Z,W,H,D,'Carved oak');
+  // The revealed room has a recessed, shaded timber lining rather than
+  // a window painted on the facade. Hang gathered linen inside the frame.
+  const lining=ink('soils',661,664,1198,1201,0,0x583c2b);
+  box(details,lining,0,1.5,front-1.54,w-.8,2.7,.085,'Wainscot');
+  for(let j=-2;j<=2;j++)jamb(j*w*.19,1.48,front-1.43,.115,2.66,.11);
+  for(const shelf of [1.08,1.97])jamb(0,shelf,front-1.36,2.2,.084,.29);
+  for(let n=-1;n<=1;n++){
+   const jar=joint(details,'Pantry',n*.36,1.12,front-1.32);
+   form(jar,'Brown ware',paint(n?0x894927:0xc69761),[[.34,.059,.059],[.29,.046,.046],[.19,.12,.12],[.06,.105,.105],[0,.068,.068]],8)
+  }
+  for(const k of [-1,1]){
+   const wx=k*gap,span=1.78;
+   for(const [lo,hi] of [[.77,gap-span/2],[gap+span/2,w/2-.4]]){
+    box(shell,plaster,k*(lo+hi)/2,1.43,front-.205,hi-lo,2.86,.41)
+   }
+   box(shell,plaster,wx,.60,front-.205,span,1.2,.41);
+   box(shell,plaster,wx,2.72,front-.205,span,.16,.41);
+   jamb(wx,1.21,front-.14,2.06,.13,.71);
+   jamb(wx,2.68,front,2.08,.16,.24);
+   const ajar=k<0?watch||i%2===1:i%4!==1;
+   for(const side of [-1,1]){
+    jamb(wx+.87*side,1.96,front,.105,1.49,.15);
+    const pivot=joint(details,'Shutter',wx+.84*side,1.95,front+.055);
+    pivot.rotation.y=ajar?side*(2.37+.52*sin(i+side)):0;
+    box(pivot,shutter,-side*.411,0,0,.82,1.35,.072,'Painted shutter');
+    for(const j of [-1,1])box(pivot,oak,-side*.411,j*.45,ajar?-.054:.054,.79,.09,.044)
+   }
+   if(ajar){
+    const linen=ink('ksani-cast',932,1350,1108,1783,.01,i%2?0xc4ad84:0x936758);
+    for(const side of [-1,1])grid(details,'Gathered linen',linen,14,8,(u,v)=>{
+     const reach=.17+.31*(1-v)**3+.065*sin(6*v);
+     return [wx+side*(.89-u*reach),2.64-v*1.35,front-.47+.05*cos(u*19)]
+    });
+    const potX=wx+k*.50;
+    gardenFlowers(details,potX,1.28,front-.18,i+k,true);
+    if(!watch||k===1)gardenFlowers(details,wx-k*.17,1.28,front-.31,i+2,true)
+   }
+   jamb(k*.754,1.44,front,.152,2.79,.29);
+   jamb(k*(w/2-.15),wall/2,front,.29,wall,.32)
+  }
+  const leaf=joint(details,'Door',-.685,1.45,front+.02);
+  leaf.rotation.y=open?1.02+.2*sin(i):0;
+  box(leaf,oak,.68,0,0,1.36,2.52,.112,'Door planks');
+  for(const k of [-1,1])box(leaf,blackIron,.37,k*.81,.077,.74,.082,.044);
+  oval3(leaf,'Latch',bronze,1.22,0,.12,.065,.065,.065,7,5);
+  if(open){
+   box(details,oak,.77,.59,front-1.05,.87,.06,.55,'Table');
+   for(const side of [-1,1])jamb(.77+side*.32,.375,front-.9,.087,.43,.087);
+   oval3(details,'Creamware',paint(0xd59953),.69,.79,front-1.04,.13,.2,.13,9,6)
+  }
+  box(shell,masonry,0,.015,front+.31,2.68,.216,.69,'Threshold');
+  // Cantilevered timber galleries with a sheltered lower storey.
+  for(const k of [3.06,wall*.735]){
+   box(shell,oak,0,k,0,w+.18,.21,d+.18);
+   for(let j=-2;j<=2;j++){
+    const X=j*w*.183;
+    box(shell,shadow,X,k+1.24,front+.03,1.28,1.72,.088,'Gallery opening');
+    for(const sign of [-1,0,1])jamb(X+sign*.617,k+1.24,front+.10,.068,1.78,.095);
+    for(const dy of [.43,1.55,2.12])jamb(X,k+dy,front+.1,1.47,.09,.13)
+   }
+   for(const side of [-1,1])for(let j=-1;j<=1;j++){
+    box(shell,shadow,side*(w/2+.012),k+1.24,j*d*.28,.06,1.55,1.02);
+    box(details,oak,side*(w/2+.064),k+1.24,j*d*.28,.08,1.57,.08)
+   }
+  }
+  box(shell,oak,0,3.12,front+.61,w-.45,.22,1.43);
+  jamb(0,4.18,front+1.23,w-.52,.115,.13);
+  for(let j=-15;j<=15;j++)jamb(j*(w-.67)/30,3.67,front+1.23,.063,1,.071);
+  for(let j=-3;j<=3;j++){
+   const X=j*(w-.84)/6;
+   jamb(X,4.71,front+1.19,.15,3.25,.163);
+   for(const k of [-1,1])rod(details,'Brace',oak,[X,5.47,front+1.19],[X+.6*k,6.16,front+1.19],.068,.087,5)
+  }
+  box(shell,tile,0,6.25,front+.71,w+.22,.19,1.83).rotation.x=.21;
+  if(garden){
+   const bx=gap,depth=front+1.93;
+   const soil=ink('soils',21,690,510,1186,0,0x75412d);
+   box(details,soil,bx,-.12,depth,3.18,.72,1.26,'Herb garden');
+   for(const side of [-1,1])box(details,oak,bx,.18,depth+side*.63,3.32,.245,.10);
+   for(let j=0;j<10;j++)gardenFlowers(details,bx+(j%5-2)*.6,.24,depth+(j<5?-.26:.26),i+j,false);
+   barriers.push({x:x+dir*depth,s:s+dir*bx,w:1.36,d:3.28,h:.66,home:true})
+  }
+  // Use the same shell for medium distances, and a single skyline hull beyond.
+  g.position.set(x,y,-s);g.rotation.y=turn;g.updateMatrixWorld(true);
+  const far=bakeScenery(shell);far.updateMatrixWorld(true);
+  const near=bakeScenery(g);near.updateMatrixWorld(true);
+  structures.push({g:near,x,s,r:17});
+  const o=structures.at(-1);
+  Object.assign(o,{x,s,far,outline:[w,h,d,6,turn]});
+  if(watch||garden){o.household={a,watch,gap};martviliResidents.push(o)}
+  barriers.push({x,s,w:d+.14,d:w+.14,home:true,martvili:true})
+ }
+}
+function gardenFlowers(root,x,y,z,i,potted){
+ const g=joint(root,'Hollyhocks',x,y,z),leaf=paint(0x4d762e),petal=paint([0xc44049,0xfabc4a,0xa775c7,0xffe3bc][(i+8)%4]);
+ if(potted){
+  form(g,'Clay pot',paint(0xa85434),[[.26,.18,.18],[.2,.182,.182],[.185,.16,.16],[0,.115,.115]],9);
+  rod(g,'Compost',paint(0x503728),[0,.226,0],[0,.246,0],.16,.16,9)
+ }
+ for(let n=0;n<4;n++){
+  const t=n*2.4+i,X=.18*sin(t),Z=.17*cos(t),Y=.48+.12*sin(t*5)+(potted?.14:.05);
+  rod(g,'Stem',leaf,[0,potted?.22:0,0],[X,Y,Z],.014,.009,4);
+  for(const k of [-1,1])oval3(g,'Leaf',leaf,X*.6+.076*k,Y*.62,Z*.5,.126,.041,.054,5,3).rotation.z=k*.56;
+  for(let j=0;j<5;j++)oval3(g,'Petal',petal,X+.053*sin(j*1.257),Y+.022*cos(j*1.257),Z+.049*cos(j*1.257),.047,.031,.041,5,3);
+  oval3(g,'Pollen',gold,X,Y+.019,Z,.032,.03,.033,5,3)
+ }
+}
+
+// Use the existing textured villager skeleton with greying hair, head linen,
+// a stooped posture and hand tools. Only animate nearby households.
+function createElder(o){
+ const {a,watch,gap}=o;
+ const r=villagerRig({portrait:10,role:'Herbalist',name:'Martvili elder',tint:[0x814346,0x466754,0x566083][a.i%3]});
+ const linen=ink('ksani-cast',932,1350,1108,1783,0,a.i%2?0xd4c5aa:0xe6d6c0);
+ r.head.traverse(m=>{if(m.isMesh&&['Hair cap','Fine locks'].includes(m.name))m.userData.ink=paint(0xaaa197)});
+ grid(r.head,'Kerchief',linen,20,10,(u,v)=>{
+  const t=2*pi*u,b=v*(2.24-1.1*Math.max(cos(t),0));
+  return [.124*sin(t)*sin(b),.2+.156*cos(b),.147*cos(t)*sin(b)-.027,u,v]
+ });
+ for(const k of [-1,1])rod(r.head,'Linen tie',linen,[0,.14,-.139],[k*.068,.005,-.124],.047,.02);
+ const x=watch?-gap+.1:gap,z=a.d/2+(watch?-.49:.78);
+ r.body.position.set(a.x+a.dir*z,watch?a.y+.21:floorLevel(a.x+a.dir*z,a.s+a.dir*x),-a.s-a.dir*x);
+ r.body.rotation.y=a.dir*pi/2;r.body.scale.setScalar(.94);
+ if(!watch){
+  const jug=r.jug=joint(r.arms[1].hand,'Watering pitcher',0,-.04,.03);
+  const glaze=paint(a.i%2?0x52857c:0xa76639,.27);
+  form(jug,'Pitcher',glaze,[[.023,.08,.08,.16],[0,.086,.086,.16],[-.062,.062,.062,.16],[-.18,.132,.132,.16],[-.27,.077,.077,.16],[-.278,.001,.001,.16]],12);
+  rod(jug,'Lip',glaze,[0,-.072,.19],[0,.05,.294],.052,.036);
+  for(const y of [-.11,.012])rod(jug,'Handle',glaze,[0,0,0],[0,y,.1],.015,.019);
+  r.water=joint(jug,'Water');
+  for(let j=0;j<9;j++)oval3(r.water,'Drop',paint(0x97d5da,.8),0,0,0,.012,.027,.013,5,3);
+ }
+ return r
+}
+function drawHousehold(o){
+ const r=o.rig||(o.rig=createElder(o)),t=now+o.a.i*4.1,look=sin(t*.63),pour=seaSmooth((sin(t*.89)+.54)*.74);
+ const bend=o.watch?.18+.027*sin(t*1.41):.17+.25*pour;
+ r.torso.rotation.x=bend;
+ r.head.rotation.set(o.watch?.04+.088*sin(t*.8):.14+.06*pour,.48*look,.044*cos(t));
+ for(const [j,arm] of r.arms.entries()){
+  const side=j?1:-1;
+  arm.shoulder.rotation.set(o.watch?-.47-bend:j?-.45-bend-.21*pour:-.14,.04*look,side*.16);
+  arm.elbow.rotation.x=o.watch?-1.11:j?-.74:-.41-.36*pour;
+  if(j&&!o.watch){
+   const pitch=1.12*pour;
+   r.jug.rotation.x=pitch-bend-arm.shoulder.rotation.x-arm.elbow.rotation.x;
+   r.water.visible=pour>.57;
+   r.water.rotation.x=-pitch;
+   r.water.position.set(0,.05,.294);
+   r.water.children.forEach((drop,i)=>{
+    const u=(t*2.4+i/9)%1;
+    drop.position.set(.015*sin(i*37),-.9*u*u,.24*u)
+   })
+  }
+ }
+ r.body.updateMatrixWorld(true);drawTree(r.body,true)
 }

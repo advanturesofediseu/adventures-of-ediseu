@@ -304,17 +304,51 @@ function traverseTick(p,dt){
   }
  }
 }
-// Ground jump follows walking velocity and uses ordinary collision resolution.
-function footJump(p){
- p.traverse={kind:'hop',t:0,y:ediseuHeight(p),vx:0,vz:0,arc:0};
+// Test the swept footprint once on takeoff. Unknown solids stay impassable.
+// Only commit to a crossing with a clear landing beyond the obstacle.
+const torsoClearance=1.4;
+function runningCrossing(p,dx,ds){
+ const speed=Math.hypot(dx,ds);
+ if(!speed||p.roof||p.stamina<=2||!(keys.ShiftLeft||keys.ShiftRight||p.speed>3.5))return null;
+ dx/=speed;ds/=speed;
+ const obs=obstaclesNear(p.x,p.s,6),base=floorLevel(p.x,p.s);
+ if(!obs.length)return null;
+ let last=0,top=base,landing=null;
+ for(let i=1;i<=68;i++){
+  const d=.08*i,x=p.x+dx*d,s=p.s+ds*d,h=floorLevel(x,s);
+  if(x<worldEdge.minX||!clearPoint(x,s,.38,emptyWalls)||Math.abs(h-base)>1.12)break;
+  let blocked=false;
+  for(const b of obs){
+   const a=Math.abs(x-b.x),c=Math.abs(s-b.s);
+   if(b.hit?a*a+c*c>=(.38+b.hit)**2:a>=b.w/2+.40||c>=b.d/2+.40)continue;
+   const ground=floorLevel(b.x,b.s);
+   const high=b.hit?(b.j===6?b.h*.87:Infinity):b.rail||b.ice?b.top-ground:b.roof?.kind==='rail'?b.roof.top-ground:b.h;
+   if(!(high<torsoClearance)||ground+high>base+1.87)return landing;
+   blocked=true;last=d;top=Math.max(top,ground+high);
+  }
+  if(last&&!blocked&&d-last>=.56){
+   landing={x:p.x,s:p.s,dx:dx*d,ds:ds*d,base,end:h,height:Math.max(1.38,top-Math.min(base,h)+.38)};
+   if(d>=4.6)break
+  }
+ }
+ return landing
+}
+function footJump(p,dx=0,ds=0){
+ p.traverse={kind:'hop',t:0,y:ediseuHeight(p),vx:0,vz:0,arc:0,cross:runningCrossing(p,dx,ds)};
 }
 function roofMotion(p,x,z,dt,dash){
  if(p.traverse?.kind==='hop'){
   const q=p.traverse,t=q.t=Math.min(1,q.t+dt/.84);
   const u=clamp((t-.14)/.86,0,1),drive=t<.17?1:1-Math.exp(-dt*3.8);
-  q.vx+=(x-q.vx)*drive;q.vz+=(z-q.vz)*drive;
-  if(!p.roof)move(p,q.vx*dt,q.vz*dt);
-  q.arc=4.22*u*(1-u);q.y=(p.roof?.top??floorLevel(p.x,p.s))+q.arc;
+  if(q.cross){
+   const a=q.cross,k=clamp((u-.17)/.66,0,1);
+   p.x=a.x+k*a.dx;p.s=a.s+k*a.ds;
+   q.arc=a.height*Math.pow(4*u*(1-u),.63);q.y=a.base+(a.end-a.base)*k+q.arc
+  }else{
+   q.vx+=(x-q.vx)*drive;q.vz+=(z-q.vz)*drive;
+   if(!p.roof)move(p,q.vx*dt,q.vz*dt);
+   q.arc=4.22*u*(1-u);q.y=(p.roof?.top??floorLevel(p.x,p.s))+q.arc;
+  }
   if(!q.up&&u>0){q.up=true;bootStep(p,.68)}
   if(t>=1){p.traverse=null;p.land=.22;bootStep(p,1.32)}
   return true
@@ -680,8 +714,12 @@ function frostAttack(a,dt){
  }
  if(a.pulse<=0){
   if(distance(a.warning,player)<2.96&&player.immune<=0){
-   let hit=player.guard?4:player.vow==='watch'?9:14;
-   player.hp=Math.max(0,player.hp-hit);player.hurt=.34;player.immune=.5;
+   if(player.guard&&player.stamina>=8){
+    player.stamina-=8;bell(1250);sparksAt(player);announce(L('Frost blocked','ყინული მოგერიებულია'),.8)
+   }else{
+    player.hp=Math.max(0,player.hp-(player.vow==='watch'?9:14));player.hurt=.34
+   }
+   player.immune=.5;
    if(!player.hp){menu('dead');return}
   }
   a.warning=null;shake=.15;noise(.51,.31,370);a.pulse=a.hp<a.max*.5?4.35:6.4

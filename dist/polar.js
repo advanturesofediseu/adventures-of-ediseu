@@ -272,7 +272,7 @@ function indexIce(){
   for(let i=0;i<24;i++){
    const q=lakePoint(l,l.bank+pi+(i-11.5)*.037,.934+.041*sin(i*31));
    const w=1.37+.55*cos(21*i);
-   const rock={...q,w,d:w,ice:true};
+   const rock={...q,w,d:w,ice:true,top:l.y+.71+1.32*cos((i-12)*.12)**2+.45*sin(i*13+l.i)};
    l.rocks.push(rock);barriers.push(rock)
   }
  }
