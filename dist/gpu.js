@@ -191,6 +191,23 @@ function initGPU(){
   c=mix(c,vec3(.12,.142,.162)+vein*.52+slate*.18,exposed*(1.-trail*.8));
   float frost=clamp(cover+(mottling*.98+.36*grit)*cover*(1.-cover)*4.,0.,1.);
   c=mix(c,vec3(.77,.844,.905)+grit*.096+mottling*.074-vec3(.224,.231,.22)*trail,frost);
+  float X=worldPos.x,S=-worldPos.z;
+  if(X>304.&&X<1582.&&S>1040.&&S<2128.){
+   float edge=smoothstep(0.,48.,min(min(X-304.,1582.-X),min(S-1040.,2128.-S)));
+   float band=X+32.*sin(S*.017)+51.*mottling;
+   float warm=smoothstep(376.,704.,band),sand=smoothstep(808.,1066.,band);
+   float ripple=sin(X*4.2+S*2.8+2.*sin(S*.74)+1.4*mottling)*(1.-smoothstep(12.,48.,dist));
+   float melt=abs(X-437.-42.*sin(.014*S)-11.*cos(.041*S));
+   float dry=abs(S-1430.-.39*(X-930.)-34.*sin(.021*X)-9.*(sin(S*.016)+.46*cos(X*.039+S*.026)));
+   vec3 earth=mix(vec3(.54,.624,.676),vec3(.683,.529,.326),warm);
+   earth=mix(earth,vec3(.937,.741,.452)+ripple*.032,sand);
+   earth+=mottling*.29+grit*.176;
+   earth=mix(earth,mix(vec3(.29,.353,.392),vec3(.61,.316,.173),warm)+vein*.31+.039*sin(worldPos.y*2.2),exposed);
+   earth=mix(earth,vec3(.85,.92,.96),max(frost,(1.-warm)*smoothstep(.05,.32,mottling)));
+   earth=mix(earth,vec3(.225,.462,.53)+.08*sin(S*3.+time),1.-smoothstep(2.3,4.,melt));
+   earth*=.76+.24*smoothstep(2.,10.,dry);
+   c=mix(c,earth,edge);
+  }
  }
  c*=lgt;
  }else if(kind==8.){

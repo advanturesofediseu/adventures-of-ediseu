@@ -1053,6 +1053,7 @@ function renderStructures(indoor=false){
  let q=locationOf(o);if(q.s< -o.r||q.s>((typeof gpu==='undefined'||!gpu)?185:341)+o.r||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+o.r)continue;
  const low=o.mosini?(viewX-o.x)**2+(viewS-o.s)**2>(soft?18:72)**2:q.s>(soft&&opts.adaptive&&typeof scale3!=="undefined"&&scale3<.56?25:soft?38:99);
  drawTree(o.far&&low&&o.r<35?o.far:o.g);
+ if(o.chamber&&!low&&q.s<16){drawTree(o.step);drawTree(o.chamber)}
  if(o.room&&!low&&(o.x-viewX)**2+(o.s-viewS)**2<(soft?18:28)**2)drawCottage(o.room)
 
  }
@@ -1244,6 +1245,10 @@ function steerYaw(a,angle,limit){
 // its tread height independently of the outside ground mesh.
 const palaceDoors=[];
 function floorLevel(x,s){
+ const ground=terrainLevel(x,s);
+ return s>1419&&s<1468&&typeof snowVillage!=='undefined'?snowVillage.level(x,s,ground):ground
+}
+function terrainLevel(x,s){
  if(onJetty(x,s))return Math.max(-1.37,altitude(x,s));
  if(crossings(s)<2.75){
   let j=s<200?109:s<450?310:603;

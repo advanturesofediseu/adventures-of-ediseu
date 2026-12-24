@@ -211,6 +211,20 @@ function rasterTri(b,i,j,k){
   r=(tint*(79+((grass&255)*.87-79)*detail)+shade*(102+grit)+exposed*(91+((slate&255)-97)*.61*broad))*(1-frost)+(196+grain)*frost;
   g=(tint*(93+((grass>>8&255)*.87-93)*detail)+shade*(81+grit)+exposed*(101+((slate>>8&255)-100)*.61*broad))*(1-frost)+(215+grain)*frost;
   bl=(tint*(58+((grass>>16&255)*.87-58)*detail)+shade*(63+grit)+exposed*(111+((slate>>16&255)-104)*.61*broad))*(1-frost)+(231+grain)*frost;
+  if(X>304&&X<1582&&S>1040&&S<2128){
+   const edge=seaSmooth(Math.min(X-304,1582-X,S-1040,2128-S)/48);
+   const band=X+32*sin(S*.017)+.2*patch,warm=seaSmooth((band-376)/328),sand=seaSmooth((band-808)/258);
+   const river=1-seaSmooth((Math.abs(X-437-42*sin(.014*S)-11*cos(.041*S))-2.3)/1.7);
+   const dry=Math.abs(S-1430-.39*(X-930)-34*sin(.021*X)-9*(sin(S*.016)+.46*cos(X*.039+S*.026)));
+   const shadow=.76+.24*seaSmooth((dry-2)/8);
+   const relief=patch*.29+grit*.176+(d<48?8*sand*sin(X*4.2+S*2.8+2*sin(S*.74))*(1-seaSmooth((d-12)/36)):0);
+   const ice=Math.max(frost,(1-warm)*seaSmooth((patch-13)/69));
+   const rock=(slate&255)*.31+10*sin(Y*2.2);
+   const soil=(1-river)*(1-ice),flat=soil*(1-exposed),crag=soil*exposed;
+   r+=edge*(shadow*(flat*(138+36*warm+65*sand+relief)+crag*(74+82*warm+rock)+(1-river)*ice*217+river*57)-r);
+   g+=edge*(shadow*(flat*(159-24*warm+54*sand+relief)+crag*(90-9*warm+rock)+(1-river)*ice*235+river*118)-g);
+   bl+=edge*(shadow*(flat*(172-89*warm+32*sand+relief)+crag*(100-56*warm+rock)+(1-river)*ice*245+river*135)-bl)
+  }
   r*=light;g*=light;bl*=light
  }else if(tw===2048){
  let px=tx-(tx|0),py=ty-(ty|0),m=data[idx+1],a=data[idx+tw],e=data[idx+tw+1];

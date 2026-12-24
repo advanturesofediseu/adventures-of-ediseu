@@ -12,56 +12,147 @@ const snowVillage=(()=>{
  const snow=[0xd1e5f2,0xdef0f9,0xf1fafc,0xe9f3ff,0xdbeaf8].map(t=>paint(t,.06));
  const seam=paint(0x90b2cd),shade=paint(0x263647),ivory=paint(0xecd2a0,.3);
  // A shallow bevel around every block leaves packed blue snow between courses.
+ // Both the bed routes and collision probes use the same doorway coordinates.
+ const rooms=[];
+ function inside(p,pad=0){
+  if(!p||p.s<1419||p.s>1468||p.x<47||p.x>83||p.eagle)return;
+  return rooms.find(r=>r.contains(p.x,p.s,pad))
+ }
+ function level(x,s,ground){
+  if(s<1419||s>1468||x<47||x>83)return ground;
+  for(const r of rooms){
+   const u=r.u(x,s),v=r.v(x,s);
+   if(u*u+v*v<10.6||Math.abs(u)<1.28&&v>0&&v<5.24)
+    return ground+Math.max(0,r.y-ground)*seaSmooth((5.24-v)/2.21)
+  }
+  return ground
+ }
+ function roomFor(x,s,size,a,y){
+  const c=cos(a),d=sin(a);
+  const r={x,s,size,y,a,
+   u:(X,S)=>((X-x)*c+(S-s)*d)/size,v:(X,S)=>((X-x)*d-(S-s)*c)/size,
+   point:(u,v)=>({x:x+size*(u*c+v*d),s:s+size*(u*d-v*c)}),
+   contains(X,S,pad=0){
+    const u=this.u(X,S),v=this.v(X,S);
+    return u*u+v*v<(3.12+pad)**2||Math.abs(u)<1.14+pad&&v>0&&v<4.88+pad
+   }
+  };
+  r.fire=r.point(-1.96,.04);
+  r.beds=[-1,0,1].map(u=>r.point(u,-1.23));
+  const solid=(u,v,w,h=3,part='wall')=>{
+   const p=r.point(u,v);
+   boundary(p.x,p.s,w*size,w*size,h*size);
+   Object.assign(barriers.at(-1),{home:true,part})
+  };
+  for(let i=0;i<=36;i++){
+   const t=.458+(2*pi-.916)*i/36;
+   solid(3.06*sin(t),3.06*cos(t),.5)
+  }
+  for(const side of [-1,1])for(let i=0;i<=4;i++)solid(1.32*side,2.54+i*.493,.5,2.49,'jamb');
+  solid(-1.96,.04,1.05,1,'hearth');
+  for(const u of [-1,0,1])for(const v of [-1.33,-2.03])solid(u,v,.76,.44,'bed');
+  for(const v of [-.22,.52,1.26])solid(2.03,v,.67,.85,'table');
+  return r
+ }
+ function furnishings(){
+  const g=joint(null,'Sleeping chamber');
+  const fur=paint(0xf3dabc),rust=paint(0x9d4837),umber=paint(0x58362b),golden=paint(0xe5ad5b);
+  const timber=paint(0x784934),felt=paint(0x325362),coals=paint(0xff782d);
+  rod(g,'Packed floor',paint(0xb2becc),[0,-.74,0],[0,-.012,0],3.27,3.24,36);
+  oval3(g,'Hide rug',umber,0,.005,.35,1.66,.033,1.56,22,4);
+  oval3(g,'Wool',rust,0,.025,.35,1.52,.029,1.4,22,4);
+  for(let i=0;i<30;i++){
+   const a=i*pi/15,p=joint(g,'Stitch',1.37*sin(a),.051,.35+1.24*cos(a));
+   p.rotation.y=a+pi/4;block3(p,'Diamond',golden,0,0,0,.111,.014,.111)
+  }
+  for(let i=-1;i<=1;i++){
+   const b=joint(g,'Fur bed',i,0,-1.64);
+   block3(b,'Base',timber,0,.14,0,.94,.27,1.82);
+   for(const k of [-1,1]){
+    rod(b,'Bed rail',wood3,[k*.438,.25,-.94],[k*.438,.25,.94],.053);
+    for(let j=0;j<10;j++)oval3(b,'Fleece',j%3?fur:ivory,.389*k,.34,-.78+j*.17,.115,.083+.017*cos(j*4),.124,6,4)
+   }
+   oval3(b,'Down',fur,0,.319,0,.491,.127,1,12,6);
+   oval3(b,'Bolster',ivory,0,.43,-.56,.408,.113,.24,10,5);
+   block3(b,'Woven cover',i?felt:rust,0,.408,.48,.946,.075,.718);
+   for(const z of [.2,.283,.74])block3(b,'Trim',golden,0,.448,z,.948,.012,.034)
+  }
+  const stove=joint(g,'Stone fireplace',-1.96,0,.04);
+  for(let i=0;i<12;i++){
+   const a=i*pi/6;
+   for(let j=0;j<(sin(a)<-.43?4:1);j++)oval3(stove,'Stone',i%2?stone3:shade,.51*sin(a),.108+.169*j,.51*cos(a),.189,.133,.17,7,4)
+  }
+  for(const k of [-1,1]){
+   rod(stove,'Log',wood3,[k*.24,.167,-.27],[-k*.24,.19,.27],.089);
+   rod(stove,'Trivet',blackIron,[0,0,k*.49],[0,.98,k*.49],.026)
+  }
+  rod(stove,'Iron bar',blackIron,[0,.98,-.58],[0,.98,.58],.028);
+  rod(stove,'Hook',blackIron,[0,.69,0],[0,.99,0],.013);
+  oval3(stove,'Pot',blackIron,0,.61,0,.245,.17,.245,10,6);
+  oval3(stove,'Embers',coals,0,.197,0,.36,.047,.32,10,4);
+  for(let i=0;i<7;i++)rod(stove,'Fire',i%2?coals:golden,[.19*sin(i),.19,.17*cos(i)],[.1*sin(i),.4+.13*sin(i*5),.13*cos(i)],.094,.003,6);
+  const t=joint(g,'Supplies',2.03,0,.44);
+  for(const k of [-1,1])for(const j of [-1,1])block3(t,'Leg',umber,k*.24,.33,j*.68,.091,.66,.09);
+  block3(t,'Board',timber,0,.665,0,.75,.091,1.66);
+  for(const z of [-.31,.12,.56]){
+   rod(t,'Bowl',ivory,[-.12,.71,z],[-.12,.822,z],.083,.15,12);
+   rod(t,'Stew',rust,[-.12,.819,z],[-.12,.827,z],.13)
+  }
+  oval3(t,'Jug',rust,.1,.91,-.565,.155,.218,.155,10,6);
+  rod(t,'Rim',golden,[.1,1.04,-.565],[.1,1.17,-.565],.075,.097,10);
+  block3(t,'Chest',wood3,0,.24,-1.41,.66,.49,.851);
+  for(const z of [-1.69,-1.13])block3(t,'Band',bronze,0,.26,z,.675,.49,.066);
+  return bakeScenery(g)
+ }
+
  function dome(low){
   const g=joint(null,low?'Snow house silhouette':'Snow house');
   const n=low?16:36;
   const point=(a,b,dr=0)=>[(3.28+dr)*cos(b)*sin(a),.22+(3.02+dr)*sin(b),(3.28+dr)*cos(b)*cos(a)];
-  grid(g,'Packed snow',low?snow[1]:seam,n,10,(u,v)=>point(2*pi*u,pi/2-v*1.96,-.01),false,true);
-  if(!low){
-   for(let row=0;row<8;row++){
-    const b0=row*.174-.012,b1=b0+.174;
-    const count=Math.max(6,Math.round(24*cos((b0+b1)*.5)));
-    for(let i=0;i<count;i++){
-     const a0=(i+.5*(row%2))*2*pi/count;
-     const dr=.068+.011*sin(i*12.5+row*4);
-     grid(g,'Cut snow',snow[(row+3*i)%5],4,3,(u,v,k,j)=>{
-      const b=b1-[0,.08,.92,1][j]*(b1-b0);
-      const a=a0+[0,.047,.5,.953,1][k]*2*pi/count;
-      return point(a,b,k&&j&&k<4&&j<3?dr:-.012)
-     })
+  // Leave the same opening in the outside and the inward-facing courses.
+  for(let row=-2;row<9;row++){
+   const b0=row*.174-.012,b1=row===8?pi/2:b0+.174;
+   const cut=b=>row<5?Math.asin(1.17/(3.28*cos(b))):0;
+   const arc=(u,b)=>cut(b)+(2*pi-2*cut(b))*u;
+   const count=Math.max(6,Math.round(23*cos((b0+b1)/2)));
+   for(const inner of [false,true]){
+    if(low&&inner)continue;
+    grid(g,'Mortar',low?snow[1]:inner?paint(0x8499ae):seam,n,2,(u,v)=>{
+     const b=b1-v*(b1-b0);return point(arc(u,b),b,inner?-.15:-.012)
+    },inner)
+   }
+   if(low)continue;
+   for(let i=0;i<count;i++){
+    const dr=.061+.01*sin(i*12.5+row*4);
+    for(const inner of [false,true]){
+     grid(g,'Cut snow',inner?[snow[2],snow[0],snow[1],snow[0],snow[4]][(i+row+5)%5]:snow[(row+3*i+5)%5],3,3,(u,v,k,j)=>{
+      const b=b1-[0,.07,.93,1][j]*(b1-b0);
+      const a=arc((i+[0,.045,.955,1][k])/count,b);
+      return point(a,b,(inner?-.15:-.012)+(k&&j&&k<3&&j<3?(inner?-.042:dr):0))
+     },inner)
     }
    }
-   rod(g,'Lower course',snow[1],[0,-.62,0],[0,.175,0],3.45,3.336,36);
+  }
+  if(!low){
    oval3(g,'Capstone',snow[2],0,3.19,0,.71,.121,.71,20,6);
    for(let i=0;i<12;i++){
-    const a=i*2.4;
+    const a=i*2.4;if(cos(a)>.66)continue;
     oval3(g,'Wind drift',snow[1],3.13*sin(a),-.21,3.13*cos(a),.84,.44+.2*cos(i*13),.94,8,4)
    }
    rod(g,'Vent',shade,[0,3.28,0],[0,3.318,0],.17,.17,10)
   }
-  // A recessed passage with curved block lintels and a hide at the inner end.
-  const arch=joint(g,'Entrance',0,.77,4.72);
-  for(const k of [-1,1])for(let j=0;j<3;j++)
-   block3(arch,'Side wall',snow[(j+1)%4],k*.894,-.68,-.395-j*.8,.43,1.38,.791);
-  for(let j=0;j<(low?1:3);j++){
-   const span=low?2.4:.80;
-   for(let i=0;i<9;i++){
-    const a=(i-4)*pi/9;
-    const wedge=joint(arch,'Lintel');
-    wedge.rotation.z=a;
-    block3(wedge,'Snow block',snow[(i+j)%5],0,.9,-span*(.5+j),.231,.446,span-.009,1.71)
-   }
+  const arch=joint(g,'Entrance',0,1.46,4.72);
+  for(const k of [-1,1])for(let j=0;j<5;j++)
+   block3(arch,'Side wall',snow[(j+1)%4],k*1.34,-1.21,-.311-j*.62,.44,2.44,.625);
+  for(let j=0;j<5;j++)for(let i=0;i<11;i++){
+   const a=(i-5)*pi/11,wedge=joint(arch,'Lintel');
+   wedge.rotation.z=a;
+   block3(wedge,'Snow block',snow[(i+j)%5],0,1.34,-.31-j*.62,.335,.455,.627,1.36);
+   grid(wedge,'Soffit',snow[0],1,1,(u,v)=>[(u-.5)*.34,1.108,-.62*(v+j)])
   }
-  const hide=paint(0x594034);
-  grid(arch,'Hide screen',hide,16,1,(u,v)=>[.69*cos(pi*u),v?-1.42:.72*sin(pi*u),-.57+.03*cos(6*pi*u)],true);
-  if(!low){
-   rod(arch,'Seam',leather,[0,-.8,-.52],[0,.68,-.52],.018);
-   for(let k of [-1,1])for(let j=0;j<3;j++)
-    rod(arch,'Bindings',ivory,[k*.13,.36-j*.33,-.51],[0,.26-j*.33,-.51],.009);
-   for(let i=0;i<5;i++){
-    const a=(i-2)*.27;
-    rod(arch,'Icicle',snow[3],[.71*sin(a),.72*cos(a),.03],[.71*sin(a),.58*cos(a)+sin(i*7)*.09,.03],.042,.003)
-   }
+  if(!low)for(const k of [-1,1]){
+   rod(g,'Rolled hide',leather,[k*1.05,-.82,4.69],[k*1.05,1.65,4.69],.087,.13);
+   for(let i=0;i<3;i++)rod(g,'Bindings',gold,[k*1.05,.17+i*.53,4.69],[k*1.05,.21+i*.53,4.69],.131)
   }
   return bakeScenery(g)
  }
@@ -69,22 +160,20 @@ const snowVillage=(()=>{
  function build(){
   if(built)return;
   built=true;
-  const detailed=dome(false),far=dome(true);
+  const detailed=dome(false),far=dome(true),decor=furnishings();
   for(const [x,s,size] of homes){
-   const angle=Math.atan2(pin.x-x,s-pin.s),y=floorLevel(x,s)-.04;
+   const angle=Math.atan2(pin.x-x,s-pin.s),y=floorLevel(x,s)+.49;
    const at=template=>{
     const g=template.clone();g.scale.setScalar(size);
     g.position.set(x,y,-s);g.rotation.y=angle;g.updateMatrixWorld();return g
    };
-   const g=at(detailed);
-   structures.push({g,x,s,r:7,far:at(far)});
-   for(const [w,d] of [[6.54,2.7],[5.22,5.22],[2.7,6.54]]){
-    boundary(x,s,w*size,d*size,3.35*size);barriers.at(-1).home=true
-   }
-   for(const z of [3.25,3.9,4.49]){
-    boundary(x+size*z*sin(angle),s-size*z*cos(angle),1.94*size,1.94*size,1.83*size);
-    barriers.at(-1).home=true
-   }
+   const room=roomFor(x,s,size,angle,y),floor=joint(null,'Threshold');
+   grid(floor,'Packed snow ramp',snow[0],6,15,(u,v)=>{
+    const a=(u-.5)*2.42,b=2.93+2.31*v,p=room.point(a,b);
+    return [p.x,y+(floorLevel(p.x,p.s)-y)*seaSmooth((b-2.21)/3.03)+.009,-p.s]
+   });
+   rooms.push(room);
+   structures.push({g:at(detailed),x,s,r:7,far:at(far),chamber:at(decor),step:bakeScenery(floor)})
   }
   for(const a of people)a.y=floorLevel(a.x,a.s)
   if(typeof household!=='undefined')household.build()
@@ -252,5 +341,5 @@ const snowVillage=(()=>{
   silence();$('bark').textContent=L(a.name,a.ka)+' · '+L(...a.words);
   $('bark').hidden=false;barkTime=6
  }
- return {pin,homes,people,build,draw,nearby,speak}
+ return {pin,homes,rooms,inside,level,people,build,draw,nearby,speak}
 })();

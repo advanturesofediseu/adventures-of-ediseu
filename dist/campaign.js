@@ -32,7 +32,7 @@ function wakePlayer(){
  return true
 }
 function restTick(dt,p){
- if(mode!=='play'||document.hidden||p.petFox||p.petPenguin||p.eagle||p.launch||offshore||voyage||p.tavern||inCottage(p,1)||inRoyalHall(p.x,p.s)||p.speed>.035||p.mounted||p.attack||p.guard||p.dodge||p.hurt||p.traverse||
+ if(mode!=='play'||document.hidden||p.petFox||p.petPenguin||p.eagle||p.launch||offshore||voyage||p.tavern||inSnowHome(p)||inCottage(p,1)||inRoyalHall(p.x,p.s)||p.speed>.035||p.mounted||p.attack||p.guard||p.dodge||p.hurt||p.traverse||
     p.flight||p.roof||p.whistle>0||p.rally||rideTransition||combat||p.spirit||p.mireTime||p.hp<=0||
     horseState?.state==='coming'||horseState?.state==='aligning'||stickX||stickY||Object.values(keys).some(Boolean)){
   wakePlayer();return
@@ -265,7 +265,7 @@ function start(data){
  waypoint=typeof navTarget==='function'?storage.get(crownSlot?'crownPin':winterSlot?'winterPin':'waypoint',null):null;camp=clamp(data.camp||0,0,14);found=data.found.slice();potions=data.potions;combat=false;shake=combo=surge=0;burst.length=0;shot=null;heading=data.heading||0;
  player=Object.assign(actor('ediseu'),{x:data.x,s:data.s,lastSwing:-10,hp:data.hp,stamina:100,angle:-heading,mounted:data.mounted??true,cooldown:0,immune:0});
  // Old saves could place a horse in the throne room. Keep the rider's position.
- if(player.mounted&&(inCottage(player)||palaceGround(player.x,player.s)))player.mounted=false;
+ if(player.mounted&&(inSnowHome(player)||inCottage(player)||palaceGround(player.x,player.s)))player.mounted=false;
  // Older checkpoints can be inside the new, wider foundations.
  const radius=player.mounted?.72:.43;
  const onWatch=!player.mounted&&roofs.some(b=>b.kind==='mosini'&&data.roof===b.id&&onRoof(b,player.x,player.s));
@@ -341,7 +341,7 @@ function action(k){
  }
  if(player?.fishing&&k!=='KeyF'&&k!=='KeyI')player.fishing=null;
  if(player?.launch||player?.traverse?.kind==='hop')return;
- if(mode==='play'&&!player.mounted&&inCottage(player)&&['KeyE','KeyH','KeyY','Space'].includes(k)){
+ if(mode==='play'&&!player.mounted&&(inCottage(player)||inSnowHome(player))&&['KeyE','KeyH','KeyY','Space'].includes(k)){
   if(k!=='Space')announce(L('Step outside first','ჯერ გარეთ გადი'),1.5);
   return
  }
@@ -444,6 +444,7 @@ function enemyHit(a,d){
  p.hp-=(a.boss?26:14)*[.48,1,1.52][opts.difficulty];p.hurt=.41;p.immune=.59;shake=.123;noise(.4,.54,740);tone(115,.28,.23,'sawtooth',39);
  if(p.hp<=0){p.hp=0;menu('dead');tone(123,.93,.3,'triangle',48)}
 }
+function inSnowHome(p){return typeof snowVillage!=='undefined'&&snowVillage.inside(p)}
 function move(p,x,z){
  let ox=p.x,os=p.s;p.x=clamp(p.x+x,worldEdge.minX,worldEdge.maxX);p.s=clamp(p.s+z,worldEdge.minS,worldEdge.maxS);
  const steed=p.mounted||p===horseState||p===companionMount;
@@ -462,6 +463,7 @@ function move(p,x,z){
   }
  }
  if(steed){
+  if(inSnowHome(p)&&!inSnowHome({x:ox,s:os})){p.x=ox;p.s=os}
   if(palaceGround(p.x,p.s)&&!palaceGround(ox,os)){p.x=ox;p.s=os}
   // Check the front and hindquarters in addition to the central collider.
   // Only block movement deeper into a wall. Reversing must remain possible.
@@ -736,6 +738,7 @@ function update(dt,draw=true,elapsed=dt){
   lastDraw=now;return
  }
  now+=dt;
+ if(typeof easternPass!=='undefined')easternPass.tick(dt,player);
  // Flight and boarding bypass the ground simulation. Keep the surf fade
  // continuous on those paths too, including when flying back inland.
  if(positionalVoices.size)updateVoices();
@@ -1062,6 +1065,7 @@ function wideMap(c,w,h,p){
  c.lineTo(2860,2128);c.closePath();c.fillStyle='#273922';c.fill();
  mapTerrain(c,true,p);coastDrawing(c);
  if(typeof polarMap==="function")polarMap(c,true,p);
+ if(typeof easternPass!=="undefined")easternPass.atlas(c);
  const stamp=(x,s,label,font='600 22px Georgia',ink='#f2d29b')=>{
   c.save();c.translate(x,s);c.scale(1/z,-1/z);c.textAlign='center';c.font=font;
   c.fillStyle=ink;c.shadowColor='#0d1710';c.shadowBlur=5;c.fillText(label,0,0);c.restore()

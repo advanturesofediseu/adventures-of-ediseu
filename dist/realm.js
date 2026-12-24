@@ -84,6 +84,7 @@ function terraceHeight(x,s,y){
 }
 function altitude(x,s,ungraded=false){
  const y=originalAltitude(x,s,ungraded);
+ if(x>304&&x<1582&&s>1040&&s<2128&&typeof easternPass!=='undefined')return easternPass.grade(x,s,y);
  return s>961&&s<1112&&x>64&&x<162&&typeof headwaters!=='undefined'?headwaters.grade(x,s,y):y
 }
 function originalAltitude(x,s,ungraded=false){
@@ -405,7 +406,7 @@ function weather(){
   ctx.save();ctx.globalCompositeOperation='screen';ctx.translate(W*.5,cam.hz+H*.02);ctx.scale(1,.086);
   halo(0,0,W*.68,'#8fbac7',coastMix*.18);ctx.restore()
  }
- winterWeather();crownWeather();
+ if(typeof snowVillage==='undefined'||!snowVillage.inside(player))winterWeather();crownWeather();
  if(typeof gpu!=='undefined'&&gpu)gpu.flushFire?.();
  let rain=rainMix;
  if(rain>.03){ctx.save();ctx.globalAlpha=rain*.22;ctx.strokeStyle='#b8d1d7';ctx.lineWidth=1;ctx.beginPath();for(let i=0;i<140;i++){let x=(i*451.27+now*102)%W,y=(i*193.57+now*402)%H;ctx.moveTo(x,y);ctx.lineTo(x-3,y+11)}ctx.stroke();ctx.restore()}
@@ -628,6 +629,7 @@ function characterPass(cast,dt,show=null){
   if(typeof headwaters!=='undefined'&&headwaters.drawActor(a))continue;
   animateFigure(a,dt)
  }
+ if(mode==='play'&&typeof easternPass!=='undefined')easternPass.draw();
  if(show){stageFade=0;drawCampProps(show)}
  if(mode==='play'&&player.eagle){
   drawEagle(player);
@@ -680,7 +682,8 @@ function paintWorld(dt){
  }
  if(p.traverse?.kind==='hop')height-=.74*p.traverse.arc;
  if(p.launch?.y!=null)height-=.57*(p.launch.y-floorLevel(p.x,p.s));
- const cottage=inCottage(p,.38);
+ const cottage=inCottage(p,.38),igloo=typeof snowVillage!=='undefined'&&snowVillage.inside(p,.31);
+ if(igloo){zoom=Math.min(zoom,2.45);shoulder=.29;height=1.61}
  if(cottage){
   const depth=cottage.d/2-(p.x-cottage.x)*cottage.dir;
   zoom=Math.min(zoom,4.24);
@@ -691,6 +694,7 @@ function paintWorld(dt){
  let near=clamp((2.5-zoom)/1.5,0,1);
  let hz=.36-surge*.067+shake*(rand()-.5)-(fieldHeight+.22*near)*F/(zoom*H);
  height+=(1.6+.58*riding-height)*near;
+ if(igloo)hz=clamp(.41-fieldHeight*F/(Math.max(zoom,1)*H),.16,.68);
  if(cottage)hz=clamp(hz,.19,.61);
  if(p.eagle)return paintFlight(p,dt,zoom,shoulder,height,hz);
  if(p.song!=null)return paintCampfire(p,concert,dt,zoom,shoulder,height,hz);
@@ -765,7 +769,7 @@ function cameraBoom(p,heading,zoom,side,dt){
  let x=side*cos(heading)-zoom*sin(heading),s=-zoom*cos(heading)-side*sin(heading),n=Math.ceil(zoom/.105);
  let baseY=ediseuHeight(p),obs=obstaclesNear(p.x,p.s,zoom+1).filter(o=>(!o.part||['wall','jamb','leaf','hearth'].includes(o.part))&&(!o.hit||o.h>1.5)&&(!o.roof||o.roof.top>baseY+1.23&&o.roof!==p.traverse?.to&&o.roof!==p.traverse?.deck));
  // At a cottage wall the old minimum boom put the lens beyond the plaster.
- const minimum=inCottage(p,.45)?.145/Math.hypot(zoom,side):.16;
+ const minimum=(inCottage(p,.45)||typeof snowVillage!=="undefined"&&snowVillage.inside(p,.4))?.145/Math.hypot(zoom,side):.16;
  let stop=1;
  for(let i=1;i<=n;i++){
   let u=i/n,X=p.x+u*x,S=p.s+u*s;
@@ -777,7 +781,7 @@ function cameraBoom(p,heading,zoom,side,dt){
 
 let mireMix=0,cpuExposure=1,paletteKey='',nightMix=0,woodsMix=0,roomMix=0,rainMix=0,caveMix=0,coastMix=0;
 function exposure(x,s){
- let indoor=!player?.eagle&&(inRoyalHall(x,s)||inCottage(player));
+ let indoor=!player?.eagle&&(inRoyalHall(x,s)||inCottage(player)||typeof snowVillage!=="undefined"&&snowVillage.inside(player));
  nightMix=clamp((.54-dayLight)/.43,0,1);
  mireMix=player?.eagle?0:seaSmooth((mireDepth(x,s)+5)/14);
  woodsMix=Math.max(.94*mireMix,indoor?0:shadeForest(s)*clamp(1-Math.abs(x-pathX(s))/193,0,1));

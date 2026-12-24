@@ -109,7 +109,7 @@ const household=(()=>{
   if(arrived)for(const k of kids)if(!k.escort)assign(k,'clap',span)
  }
  function init(a,i,p){
-  Object.assign(a,p,{slot:i,arcticAdult:i<2,phase:i,left:0,action:0,walk:0,greet:0,
+  Object.assign(a,p,{slot:i,arcticAdult:i<2,phase:i,held:null,child:null,lift:0,left:0,action:0,walk:0,greet:0,
    time:0,task:'',rescue:null,escort:null,path:[],lastWalk:clock,y:floorLevel(p.x,p.s)})
  }
  function arrive(notify){
@@ -123,7 +123,7 @@ const household=(()=>{
  }
  function reset(save){
   elapsed=clamp(Number(save?.seconds)||0,0,90);clock=0;arrived=false;
-  shelter=false;flute=false;broth=nextLaugh=nextHum=storyEnd=0;
+  bedtime='';shelter=false;flute=false;broth=nextLaugh=nextHum=storyEnd=0;
   init(adults[0],0,pos(68.6,1449.5));init(adults[1],1,pos(68.8,1446.6));
   assign(adults[0],'cook');assign(adults[1],'fish');
   if(elapsed>=90)arrive(false)
@@ -162,7 +162,7 @@ const household=(()=>{
  function walk(a,dt){
   let b=a.path[0],moving=b&&a.greet<=0;
   const escort=a.escort||a.rescue;
-  const speed=escort?(a.rescue&&!a.rescue.back?1.98:.97):a.baby?.75:1.23;
+  const speed=bedtime?(a.baby?1.03:1.34):escort?(a.rescue&&!a.rescue.back?1.98:.97):a.baby?.75:1.23;
   if(a.rescue?.back&&distance(a,a.rescue.k)>1.1&&a.rescue.k.path.length)moving=false;
   const face=moving?b:a.greet>0?player:a.escort||a.rescue?.k||a.look;
   if(face){
@@ -213,11 +213,85 @@ const household=(()=>{
   if(a.task==='fish'&&a.time%7.5>=4.3&&before%7.5<4.3)sound(a,'fish-splash',.28);
   if(a.task==='chase'&&before===0)sound(a,'caw0',.15)
  }
+  // Escort the children through the west arch. The two adults carry the
+ // youngest and the wanderer, with Iapheti following Liza into the middle.
+ let bedtime='';
+ function nightRoutine(dt,night){
+  if(!arrived)return false;
+  const r=snowVillage.rooms[1],door=r.point(0,5.54),hall=r.point(0,1.59);
+  const family=[...adults,...kids];
+  function plan(a,task,path,look){
+   Object.assign(a,{task,path,look,goal:path.at(-1),left:30,time:0,greet:0,rescue:null,escort:null})
+  }
+  if(night&&!bedtime){
+   bedtime='gather';storyEnd=0;flute=false;
+   for(const k of kids)plan(k,'wait',[],adults[k.index===0?1:0]);
+   for(const a of adults){
+    const child=kids[a.woman?1:0];
+    plan(a,'collect',route(a,child),child);
+    a.child=child
+   }
+  }
+  if(!bedtime)return false;
+  if(bedtime==='gather'){
+   for(const a of adults){
+    if(a.task!=='collect'||a.path.length)continue;
+    const k=a.child;
+    plan(a,'carry',[...route(a,door),hall,r.point(k.index-1,-.36)],r.beds[k.index]);
+    k.held=a;
+    if(a.woman){
+     const little=kids[2];
+     plan(little,'bedtime',[...route(little,door),hall,r.point(.95,-.41),r.beds[2]],door)
+    }
+   }
+   for(const a of adults){
+    if(a.task==='carry'&&!a.path.length){
+     const k=a.child;
+     k.held=null;
+     plan(k,'bedtime',[r.beds[k.index]],r.beds[k.index]);
+     plan(a,'watchBed',[r.point(a.woman?.96:-.93,.61)],r.beds[k.index]);
+     a.child=null
+    }
+   }
+   for(const k of kids)if(k.task==='bedtime'&&!k.path.length){
+    plan(k,'sleep',[],null);k.angle=r.a;k.action=0
+   }
+   if(kids.every(k=>k.task==='sleep')&&adults.every(a=>!a.path.length))bedtime='sleep'
+  }
+  if(!night&&bedtime==='sleep'){
+   bedtime='morning';
+   for(const a of family){
+    const end=a.baby?cradles[a.index]:pos(68.93,a.woman?1449.49:1446.38);
+    const lane=a.baby?[r.point(a.index-1,-.38)]:[];
+    plan(a,'wake',[...lane,hall,door,...route(door,end)],fire);
+    a.greet=a.baby?.7+a.index*.85:a.slot*.57
+   }
+  }
+  for(const a of family){
+   a.greet=Math.max(0,a.greet-dt);
+   if(a.held){
+    const p=a.held;
+    a.x=p.x+.37*sin(p.angle);a.s=p.s-.37*cos(p.angle);
+    a.y=p.y;a.angle=p.angle+pi;a.walk=0;a.action=0
+   }else walk(a,dt);
+   if(a.baby){
+    const v=r.v(a.x,a.s);
+    const pillow=(a.task==='sleep'||a.task==='wake'||a.task==='bedtime')?seaSmooth((-v-.39)/.72)*.455*r.size:0;
+    a.lift+=((a.held?.95:pillow)-a.lift)*(1-Math.exp(-dt*8))
+   }
+  }
+  if(bedtime==='morning'&&family.every(a=>!a.path.length)){
+   bedtime='';for(const a of adults)assign(a,a.woman?'cook':'warm');
+   for(const k of kids)assign(k,shelter?'nap':'clap')
+  }
+  return true
+ }
+
  function tick(dt){
   if(!player||sector(player.x,player.s)!==5||player.hp<=0||offshore||voyage)return;
   clock+=dt;broth=Math.max(0,broth-dt);
   const gather=snow()>.03||nightMix>.43;
-  if(gather!==shelter){
+  if(gather!==shelter&&!bedtime){
    shelter=gather;
    if(gather)tellStory();
    else for(const a of adults)if(!a.rescue)choose(a)
@@ -226,7 +300,8 @@ const household=(()=>{
    elapsed=Math.min(90,elapsed+dt);
    if(elapsed>89.99999){elapsed=90;arrive(true)}
   }
-  if(distance(player,fire)>94)return;
+  if(distance(player,fire)>94&&!bedtime)return;
+  if((bedtime||nightMix>.43)&&nightRoutine(dt,nightMix>.43))return;
   const music=!!concert?.started;
   if(music&&!flute&&arrived)for(const k of kids)if(!k.escort)assign(k,'clap');
   flute=music;
@@ -307,7 +382,7 @@ const household=(()=>{
   props.bundle.visible=k==='wood'&&a.alerted&&!a.rescue;
   props.broom.visible=k==='sweep'&&working;props.brick.visible=k==='blocks'&&working;
   props.bowl.visible=a.woman&&(greeting>0||working&&k==='cook');
-  const sit=['fish','story'].includes(k)?1:['warm','cradle','trap','feed'].includes(k)?.55:0;
+  const sit=['watchBed','fish','story'].includes(k)?1:['warm','cradle','trap','feed'].includes(k)?.55:0;
   const low=sit*q;
   body.position.set(a.x,a.y-.409*low+.037*w*Math.abs(s),-a.s);
   body.rotation.set(.09*w+.08*low,a.angle,.04*s,'YXZ');
@@ -327,6 +402,7 @@ const household=(()=>{
    if(a.rescue)lift=-.48;
    pivot.rotation.x=lift*(a.rescue?1:q)-side*s*(spear.visible?.09:.34)-greeting*(a.woman?.31:side===1?2.36:0);
    pivot.rotation.z=side*(-inward*q+.32*greeting*sin(a.greet*9));
+   if(k==='carry'){pivot.rotation.x=-1.17+.044*sin(a.phase);pivot.rotation.z=-side*.39}
    if(props.bundle.visible&&i===0)pivot.rotation.x=-.11;
   }
  }
@@ -354,17 +430,17 @@ const household=(()=>{
   });
   return {body,limbs}
  }
- const status={roam:['Exploring','სეირნობს'],chase:['Chasing a crow','ყვავს მისდევს'],tumble:['Tumbling','თამაშობს'],follow:['With Liza','ლიზასთან'],clap:['Clapping','ტაშს უკრავს'],nap:['Napping','სძინავს'],toss:['Snowballs','თოვლის გუნდები']};
+ const status={wait:['Getting ready','ემზადება'],bedtime:['Bedtime','ძილის დროა'],sleep:['Sleeping','სძინავს'],wake:['Waking up','იღვიძებს'],roam:['Exploring','სეირნობს'],chase:['Chasing a crow','ყვავს მისდევს'],tumble:['Tumbling','თამაშობს'],follow:['With Liza','ლიზასთან'],clap:['Clapping','ტაშს უკრავს'],nap:['Napping','სძინავს'],toss:['Snowballs','თოვლის გუნდები']};
  function drawKid(k){
   const {body,limbs}=k.rig??=infant(k),q=k.action,t=k.time,w=k.walk;
-  const clap=k.task==='clap'?q:0,nap=k.task==='nap'?q:0,toss=k.task==='toss'?q:0;
+  const clap=k.task==='clap'?q:0,nap=k.task==='nap'||k.task==='sleep'?q:0,toss=k.task==='toss'?q:0;
   const roll=k.task==='tumble'?q*seaSmooth((t%4)/1.65):0;
   const trip=k.task==='chase'?q*Math.max(0,sin(t*2.4))**4:0;
   const beat=.5+.5*cos(((flute?concert.motion:clock)*pi/.72)),bounce=Math.abs(sin(k.phase));
   const angle=roll*2*pi+nap*1.37+.121*sin(k.phase)*w;
   const height=.36+.057*w*bounce+.023*q*sin(4*t)+.12*trip;
-  body.rotation.set(1.07*trip,k.angle,angle,'YXZ');
-  body.position.set(k.x,floorLevel(k.x,k.s)+height-.36*cos(angle)*cos(trip*1.07)-.11*nap,-k.s-.36*sin(trip*1.07));
+  body.rotation.set(1.07*trip-(k.task==='sleep'?1.42*nap:0),k.angle,k.task==='sleep'?.12*nap:angle,'YXZ');
+  body.position.set(k.x,floorLevel(k.x,k.s)+k.lift+height-.36*cos(angle)*cos(trip*1.07)-.11*nap,-k.s-.36*sin(trip*1.07));
   body.scale.y=1+.018*sin(3*t+k.index)-.1*clap;
   for(const {arm,eye,boot,side} of limbs){
    arm.rotation.x=-1.06*clap-.69*toss*(1+cos(t*4))+.6*w*sin(k.phase)*side;
@@ -393,7 +469,11 @@ const household=(()=>{
  }
  function overlay(){
   if(Math.abs(viewS-fire.s)>35||Math.abs(viewX-fire.x)>35)return;
-  if(typeof hearthLight==='function')hearthLight({...fire,time:8,fire:.75,motion:clock});
+  const room=snowVillage.inside(player);
+  if(typeof hearthLight==='function'){
+   if(!room)hearthLight({...fire,time:8,fire:.75,motion:clock});
+   for(const r of snowVillage.rooms)if(distance(player,r.fire)<9)hearthLight({...r.fire,time:8,fire:.59,motion:clock})
+  }
   ctx.save();
   for(const a of adults)if(a.task==='warm'&&a.action>.35){
    const t=(clock*.56)%1,p=project(a,(a.woman?1.36:1.5)+.34*t);
@@ -403,17 +483,17 @@ const household=(()=>{
   }
   if(arrived){
    const size=clamp(H*.018,10,23),labels=[];
-   ctx.globalAlpha=.96;ctx.textAlign='center';ctx.font='600 '+size+'px Georgia,serif';
+   ctx.globalAlpha=.96;ctx.textBaseline='middle';ctx.textAlign='center';ctx.font='600 '+size+'px Georgia,serif';
    for(const k of kids){
-    if(distance(player,k)>8)continue;
-    const p=project(k,k.task==='nap'?.76:.97);
+    if(distance(player,k)>8||snowVillage.inside(k)!==room&&!freeLine(player,k,.04))continue;
+    const p=project(k,k.lift+(['nap','sleep'].includes(k.task)?.76:.97));
     if(p.d<.5||p.x<0||p.x>W||p.y<0||p.y>H)continue;
     const label=L(k.name,k.ka)+' · '+(k.escort?L('Heading home','სახლში ბრუნდება'):k.walk>.5?L('Walking','მიდის'):L(...status[k.task]));
     const w=ctx.measureText(label).width+size*1.34,h=size*1.79;
     const x=clamp(p.x,w/2,W-w/2);let y=p.y;
     while(labels.some(l=>Math.abs(x-l.x)<(l.w+w)*.5&&Math.abs(y-l.y)<h))y-=h+.12*size;
-    labels.push({x,y,w});ctx.fillStyle='#101d29da';ctx.fillRect(x-w/2,y-h*.75,w,h);
-    ctx.fillStyle='#ffebbc';ctx.fillText(label,x,y+.45*size)
+    labels.push({x,y,w});ctx.fillStyle='#101d29da';ctx.fillRect(x-w/2,y-h*.5,w,h);
+    ctx.fillStyle='#ffebbc';ctx.fillText(label,x,y)
    }
   }
   ctx.restore()

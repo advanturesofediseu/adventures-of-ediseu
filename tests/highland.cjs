@@ -15,7 +15,7 @@ Object.assign(ctx.document,{createElement:element,getElementById(id){
  return elements.get(id)
 }})
 Object.assign(ctx,{clearTimeout(){},setTimeout(){}})
-const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure']
+const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure','steppe']
 vm.runInNewContext(files.map(read).join('\n')+read('campaign').split("$('leaveBoat').onclick")[0]+`
 world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions()
 snowVillage.build()
@@ -23,6 +23,17 @@ const base={region:2,camp:0,x:98,s:1000,hp:47,potions:3,found:[],mounted:false}
 start(base)
 assert.equal(treasure.all.length,15)
 assert.equal(wild.filter(isForestFox).length,55)
+for(const [x,s] of [[304,1600],[1582,1600],[888,1040],[1224,2128],[1900,1400],[840,990],[125,1450]]){
+ assert.equal(altitude(x,s),originalAltitude(x,s))
+}
+assert(altitude(639,1600)>originalAltitude(639,1600)+15)
+assert.equal(easternPass.dens.length,25)
+for(const p of easternPass.dens){
+ assert.equal(sector(p.x,p.s),7);easternPass.tick(.1,p);assert.equal(p.t,0)
+ easternPass.tick(.75,p);assert(Math.abs(p.t-.75)<1e-8)
+ easternPass.tick(.76,p);assert(p.t>=1.5)
+}
+console.log("Sector masks, steppe relief, all 25 burrows and 1.5 second cycles passed")
 const original=treasure.snapshot()
 const originalCoins=satchel.coins
 const jump=q=>Object.assign(player,{x:q.x,s:q.s,speed:0})
@@ -90,8 +101,34 @@ for(let j=0;j<2300;j++){
 }
 assert(rescueSeen&&returned,'parent must retrieve Semi')
 nightMix=.9
-for(let j=0;j<500;j++)household.tick(.05)
-for(const a of all)assert(distance(a,household.fire)<2.6,a.name+' away at night '+a.task)
+const passed=new Set()
+for(let j=0;j<800;j++){
+ household.tick(.05)
+ for(const a of all){
+  assert(distance(a,household.fire)>1.12)
+  const r=snowVillage.rooms[1]
+  if(Math.abs(r.v(a.x,a.s)-4)<.1&&Math.abs(r.u(a.x,a.s))<1)passed.add(a)
+ }
+}
+assert.equal(passed.size,5)
+for(const a of all)assert.equal(snowVillage.inside(a),snowVillage.rooms[1],a.name)
+for(const k of household.kids){
+ assert.equal(k.task,'sleep');assert(k.lift>.4);assert(distance(k,snowVillage.rooms[1].beds[k.index])<.05)
+}
+snowVillage.draw();household.draw()
+nightMix=0
+for(let j=0;j<320;j++)household.tick(.05)
+for(const a of all)assert(!snowVillage.inside(a))
+for(const r of snowVillage.rooms){
+ const entry=r.point(0,5.5),dx=(r.x-entry.x)/100,ds=(r.s-entry.s)/100
+ jump(entry)
+ for(let i=0;i<100;i++)move(player,dx,ds)
+ assert(distance(r,player)<.07,'door blocked '+r.x+' '+player.x+' '+player.s)
+ for(let i=0;i<100;i++)move(player,-dx,-ds)
+ assert(distance(entry,player)<.07)
+}
+jump({x:65,s:1448})
+console.log('Four entrances, family passage, three sleeping children and dawn exit passed')
 checkpoint();start(save);assert(household.arrived)
 nightMix=0;now=86
 assert(household.snow()>.9)
