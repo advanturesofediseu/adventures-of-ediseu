@@ -32,7 +32,7 @@ function wakePlayer(){
  return true
 }
 function restTick(dt,p){
- if(mode!=='play'||document.hidden||p.petFox||p.petPenguin||p.eagle||p.launch||offshore||voyage||p.tavern||inRoyalHall(p.x,p.s)||p.speed>.035||p.mounted||p.attack||p.guard||p.dodge||p.hurt||p.traverse||
+ if(mode!=='play'||document.hidden||p.petFox||p.petPenguin||p.eagle||p.launch||offshore||voyage||p.tavern||inCottage(p,1)||inRoyalHall(p.x,p.s)||p.speed>.035||p.mounted||p.attack||p.guard||p.dodge||p.hurt||p.traverse||
     p.flight||p.roof||p.whistle>0||p.rally||rideTransition||combat||p.spirit||p.mireTime||p.hp<=0||
     horseState?.state==='coming'||horseState?.state==='aligning'||stickX||stickY||Object.values(keys).some(Boolean)){
   wakePlayer();return
@@ -262,7 +262,7 @@ function start(data){
  waypoint=typeof navTarget==='function'?storage.get(crownSlot?'crownPin':winterSlot?'winterPin':'waypoint',null):null;camp=clamp(data.camp||0,0,14);found=data.found.slice();potions=data.potions;combat=false;shake=combo=surge=0;burst.length=0;shot=null;heading=data.heading||0;
  player=Object.assign(actor('ediseu'),{x:data.x,s:data.s,lastSwing:-10,hp:data.hp,stamina:100,angle:-heading,mounted:data.mounted??true,cooldown:0,immune:0});
  // Old saves could place a horse in the throne room. Keep the rider's position.
- if(player.mounted&&palaceGround(player.x,player.s))player.mounted=false;
+ if(player.mounted&&(inCottage(player)||palaceGround(player.x,player.s)))player.mounted=false;
  // Older checkpoints can be inside the new, wider foundations.
  const radius=player.mounted?.72:.43;
  const onWatch=!player.mounted&&roofs.some(b=>b.kind==='mosini'&&data.roof===b.id&&onRoof(b,player.x,player.s));
@@ -318,6 +318,8 @@ function action(k){
  if(wakePlayer())return;
  if(player?.petFox&&k!=='KeyE')delete player.petFox;
  if(mode==='play'&&k==='KeyE'){
+  const elder=nearbyElder(player);
+  if(elder){greetElder(elder);return}
   if(typeof fallenDriver==='function'&&fallenDriver(player)){driverLine();return}
   if(typeof petFox==='function'&&petFox(player))return;
   if(typeof petPenguin==='function'&&petPenguin(player))return;
@@ -325,6 +327,10 @@ function action(k){
  }
  if(player?.fishing&&k!=='KeyF'&&k!=='KeyI')player.fishing=null;
  if(player?.launch||player?.traverse?.kind==='hop')return;
+ if(mode==='play'&&!player.mounted&&inCottage(player)&&['KeyE','KeyH','KeyY','Space'].includes(k)){
+  if(k!=='Space')announce(L('Step outside first','ჯერ გარეთ გადი'),1.5);
+  return
+ }
  if(mode==='play'&&k==='KeyH'){callEagle(player);return}
  if(player?.eagle)return;
  if(mode==='play'&&k==='KeyI'){satchel?.open();return}
@@ -720,6 +726,7 @@ function update(dt,draw=true,elapsed=dt){
  if(!player.tavern&&!voyage&&(ambientKind==='surf'||ambientKind==='stream'||player.x< -286||canyonWeight(player.s)>0||now%1<dt))updateAmbient();
  if(typeof woodYard!=='undefined')woodYard.tick(dt);
  if(typeof birdTick==='function')birdTick(dt);
+ villageTick(dt,player);
  if(player.fishing)fishTick(player,dt);
  if(player.reeling&&((player.reeling.t+=dt)>.72||player.attack||player.guard||player.mounted||player.eagle||player.traverse||player.fishing))player.reeling=null;
  if(player.s>986&&player.x<390&&typeof polarTick==='function')polarTick(dt);
@@ -915,8 +922,13 @@ function hud(a){
   if(touch&&!p.mounted)$('boatAction').textContent=L('Enter','შესვლა')
  }
  if(typeof woodYard!=='undefined'&&!p.mounted&&!combat&&distance(p,woodYard.worker)<3)$('hint').textContent=L('T · Koxi — Woodcutter','T · კოქსი — შეშის მჭრელი');
- if(typeof fallenDriver==='function'&&fallenDriver(p)){
-  $('hint').textContent=L('E · Talk to driver','E · დაელაპარაკე მეეტლეს');
+ if(!combat&&inCottage(p))$('hint').textContent=L('Martvili   ·   Walk through the open door to leave','მარტვილი   ·   გასასვლელად ღია კარში გაიარე');
+ const elder=nearbyElder(p);
+ if(elder){
+  $('hint').textContent=L('E · Talk to '+elder.name[0],'E · საუბარი — '+elder.name[1]);
+  if(touch)$('boatAction').textContent=L('Talk','საუბარი')
+ }else if(typeof fallenDriver==='function'&&fallenDriver(p)){
+  $('hint').textContent=L('E · Talk to Kupre','E · დაელაპარაკე კუპრეს');
   if(touch)$('boatAction').textContent=L('Talk','საუბარი')
  }else if(typeof foxTarget==='function'&&(p.petFox||foxTarget(p))){
   $('hint').textContent=p.petFox?L('Petting the fox','მელას ეფერები'):L('E · Pet fox','E · მოეფერე მელას');
@@ -963,7 +975,7 @@ function drawGoalDiamond(o){
  ctx.save();ctx.translate(x,y);ctx.scale(H/700,H/700);ctx.rotate(pi/4);ctx.shadowColor='#ffac20';ctx.shadowBlur=14;ctx.fillStyle='#6e2508';ctx.fillRect(-8,-8,16,16);ctx.strokeStyle='#ffe9a5';ctx.lineWidth=2;ctx.strokeRect(-9,-9,18,18);ctx.fillStyle='#ffcf61';ctx.fillRect(-4,-4,8,8);ctx.restore()
 }
 let radarTile,wideAtlas=false;
-const atlasView={zoom:1,x:862,s:1040};
+const atlasView={zoom:1,x:-56,s:496};
 let atlasDrag=null,atlasRedraw=false;
 function atlasScale(){return (wideAtlas?.295:.61)*atlasView.zoom}
 function atlasPoint(e){

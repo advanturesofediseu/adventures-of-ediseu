@@ -353,7 +353,16 @@ function weather(){
  ctx.save();ctx.translate(x,y);ctx.scale(1,.21);halo(0,0,W*.39,'#afdaf5',.02+.105*darkness);ctx.restore()
  }
  for(let l of lamps){
- if(Math.abs(viewS-l.s)>56||Math.abs(viewX-l.x)>56||roomMix&&!inRoyalHall(l.x,l.s))continue;
+ if(Math.abs(viewS-l.s)>56||Math.abs(viewX-l.x)>56)continue;
+ if(l.hearth){
+  const p=project(l,.68);
+  if(p.d>1&&p.d<15)fireLayer(p,1.8*p.f,(d,sprite)=>{
+   fireGlow(sprite,d,p.x,p.y,1.68*p.f,0xff7420,.38+.034*sin(13*now));
+   fireGlow(sprite,d,p.x,p.y,.63*p.f,0xff9b33,.43+.08*cos(21*now))
+  });
+  continue
+ }
+ if(roomMix&&!inRoyalHall(l.x,l.s))continue;
  const p=project(l,l.bowl?1.57:1.24);
  if(p.d<1.7||p.d>(typeof gpu!=='undefined'&&gpu?22:55))continue;
  const a=(1-p.d/56)*(.83+.1*sin(now*17+l.x)+.07*sin(43*now+l.s)),r=p.f*(l.bowl?1.74:1);
@@ -622,7 +631,8 @@ function characterPass(cast,dt,show=null){
 function paintWorld(dt){
  let p=player,z=combat?1:fieldZoom;
  let inside=inRoyalHall(p.x,p.s),zoom=(inside?3.1:p.mounted?5.58:4.28)*z+surge*(camp===3?3.12:1.8),shoulder=.404*z+surge*.48;
- let focus=!combat&&[folk,visitors,crownPeople].some(group=>group.some(a=>a.talking>0&&distance(a,p)<4.5));
+ let focus=!combat&&(fallenDriver(p)||nearbyElder(p)?.talk>0||
+  [folk,visitors,crownPeople].some(group=>group.some(a=>a.talking>0&&distance(a,p)<4.5)));
  p.dialoguePan=(p.dialoguePan||0)+((focus?1:0)-(p.dialoguePan||0))*(1-Math.exp(-dt*5));
  if(Math.abs(p.dialoguePan-(focus?1:0))<.002)p.dialoguePan=focus?1:0;
  shoulder+=1.06*p.dialoguePan;
@@ -660,10 +670,18 @@ function paintWorld(dt){
  }
  if(p.traverse?.kind==='hop')height-=.74*p.traverse.arc;
  if(p.launch?.y!=null)height-=.57*(p.launch.y-floorLevel(p.x,p.s));
+ const cottage=inCottage(p,.38);
+ if(cottage){
+  const depth=cottage.d/2-(p.x-cottage.x)*cottage.dir;
+  zoom=Math.min(zoom,4.24);
+  shoulder=.25+.96*seaSmooth((depth-3.35)/1.6);
+  height=clamp(height+.1,1.56,2.28)
+ }
  ;[zoom,shoulder]=cameraBoom(p,cameraYaw,zoom,shoulder,dt);
  let near=clamp((2.5-zoom)/1.5,0,1);
  let hz=.36-surge*.067+shake*(rand()-.5)-(fieldHeight+.22*near)*F/(zoom*H);
  height+=(1.6+.58*riding-height)*near;
+ if(cottage)hz=clamp(hz,.19,.61);
  if(p.eagle)return paintFlight(p,dt,zoom,shoulder,height,hz);
  if(p.song!=null)return paintCampfire(p,concert,dt,zoom,shoulder,height,hz);
  frameWorld(p.x,p.s,cameraYaw,zoom,shoulder,height+ediseuHeight(p)-floorLevel(p.x,p.s),hz,.132+.868*shadeForest(p.s));
@@ -729,19 +747,21 @@ function cinema(dt){
 
 function cameraBoom(p,heading,zoom,side,dt){
  let x=side*cos(heading)-zoom*sin(heading),s=-zoom*cos(heading)-side*sin(heading),n=Math.ceil(zoom/.105);
- let baseY=ediseuHeight(p),obs=obstaclesNear(p.x,p.s,zoom+1).filter(o=>(!o.hit||o.h>1.5)&&(!o.roof||o.roof.top>baseY+1.23&&o.roof!==p.traverse?.to&&o.roof!==p.traverse?.deck));
+ let baseY=ediseuHeight(p),obs=obstaclesNear(p.x,p.s,zoom+1).filter(o=>(!o.part||['wall','jamb','leaf','hearth'].includes(o.part))&&(!o.hit||o.h>1.5)&&(!o.roof||o.roof.top>baseY+1.23&&o.roof!==p.traverse?.to&&o.roof!==p.traverse?.deck));
+ // At a cottage wall the old minimum boom put the lens beyond the plaster.
+ const minimum=inCottage(p,.45)?.145/Math.hypot(zoom,side):.16;
  let stop=1;
  for(let i=1;i<=n;i++){
   let u=i/n,X=p.x+u*x,S=p.s+u*s;
-  if(!clearPoint(X,S,.29,obs,true)||floorLevel(X,S)>baseY+1.47){stop=Math.max(.16,(i-1)/n);break}
+  if(!clearPoint(X,S,.29,obs,true)||floorLevel(X,S)>baseY+1.47){stop=Math.max(minimum,(i-1)/n);break}
  }
- let ratio=p.cameraRatio=Math.min(stop,clamp((p.cameraRatio??1)+Math.max(.001,dt)*1.95,.16,1));
+ let ratio=p.cameraRatio=Math.min(stop,clamp((p.cameraRatio??1)+Math.max(.001,dt)*1.95,minimum,1));
  return [zoom*ratio,side*ratio]
 }
 
 let mireMix=0,cpuExposure=1,paletteKey='',nightMix=0,woodsMix=0,roomMix=0,rainMix=0,caveMix=0,coastMix=0;
 function exposure(x,s){
- let indoor=!player?.eagle&&inRoyalHall(x,s);
+ let indoor=!player?.eagle&&(inRoyalHall(x,s)||inCottage(player));
  nightMix=clamp((.54-dayLight)/.43,0,1);
  mireMix=player?.eagle?0:seaSmooth((mireDepth(x,s)+5)/14);
  woodsMix=Math.max(.94*mireMix,indoor?0:shadeForest(s)*clamp(1-Math.abs(x-pathX(s))/193,0,1));

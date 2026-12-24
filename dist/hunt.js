@@ -214,8 +214,8 @@ function planTradeRoutes(){
   if(s===109){
    // West bank of the stone bridge. Leave the centre of the road clear.
    team.x=x-11.4;team.s=s+2.72;team.angle=0;
-   team.driver={x:x-12.45,s:s+1.78};
-   team.loose={x:x-16,s:s-2,angle:pi/2,speed:0,pause:.3,stride:0};
+   team.driver={name:'Kupre',x:x-12.45,s:s+1.78};
+   team.loose={x:x-16,s:s-2,angle:pi/2,speed:0,pause:.3,stride:0,size:1,sleep:0,napIn:14,restSide:1};
    boundary(team.x+.73,team.s,1.58,2.84);
    boundary(team.x+1.12,team.s+2.18,.54,1.54)
   }
@@ -234,11 +234,24 @@ function fallenDriver(p){
 }
 function driverLine(){
  silence();
- $('bark').textContent="What will my grandfather say?! I can't even drive a horse and the cart";
+ $('bark').textContent="What am I going to tell my grandpa, he will kill me!";
  $('bark').hidden=false;barkTime=6
 }
 function walkLooseHorse(w,dt){
  const a=w.loose;
+ // The unharnessed horse stays on the verge. Fold, roll over, then stand
+ // completely before resuming the walk, even after leaving and returning.
+ a.napIn-=dt;
+ if(a.napIn<=0&&a.napIn> -15){
+  a.speed=Math.max(0,a.speed-dt*2.5);
+  if(!a.speed)a.sleep=Math.min(1,a.sleep+dt*.35);
+  return
+ }
+ if(a.sleep>0){
+  a.sleep=Math.max(0,a.sleep-dt*.46);
+  if(!a.sleep){a.napIn=20+rand()*17;a.restSide=-a.restSide}
+  return
+ }
  if(a.pause>0){a.pause-=dt;return}
  if(!a.goal){
   const q={x:w.center-15.6-rand()*6.5,s:105.5+rand()*7};
@@ -282,7 +295,8 @@ function merchantCart(kind,overturned=false){
  for(let s of [-1,1]){
   for(let z of [-1.16,0,1.16])regionSolid(body,'Upright',timber,.64*s,1.13,z,.09,.84,.09);
   for(let y of [.94,1.18,1.42])regionSolid(body,'Side boards',timber,.64*s,y,0,.08,.19,2.53);
-  rod(body,'Shaft',timber,[.56*s,.78,.65],[.47*s,1.29,3.12],.059,.042);
+  if(overturned&&s>0)rod(body,'Snapped shaft',timber,[.56,.78,.65],[.5,.99,1.62],.059,.026);
+  else rod(body,'Shaft',timber,[.56*s,.78,.65],[.47*s,1.29,3.12],.059,.042);
   if(!overturned)rod(body,'Trace',strap,[.18*s,1.73,1.07],[.21*s,1.68,3.71],.016,.016);
   if(s>0)for(let i=0;i<3;i++)regionSolid(body,'Rear plank',timber,0,.95+i*.23,-1.24,1.22,.18,.08);
  }
@@ -306,10 +320,15 @@ function merchantCart(kind,overturned=false){
  }
  let wheel=bakeScenery(hub);
  for(let s of [-1,1])for(let z of [-.86,.86]){
-  let o=wheel.clone();o.position.set(.782*s,.567,z);root.add(o);wheels.push(o)
+  let o=wheel.clone();o.position.set(.782*s,.567,z);
+  if(overturned&&s===1&&z>0){
+   // The quarter turn puts local X upright. Lay the wheel flat off the axle.
+   o.name='Broken wheel';o.position.set(-.69,1.96,.79);o.rotation.z=.06
+  }
+  root.add(o);wheels.push(o)
  }
  root.add(bakeScenery(body));
- let driver=villagerRig({portrait:[5,8,4][kind%3],seated:true,role:'Merchant'});
+ let driver=villagerRig({portrait:overturned?5:[5,8,4][kind%3],seated:true,role:'Merchant'});
  driver.body.position.set(0,.51,.76);driver.body.scale.setScalar(.9);
  for(let i=0;i<2;i++){
   driver.legs[i].hip.rotation.x=-1.44;driver.legs[i].knee.rotation.x=1.42;
@@ -343,11 +362,15 @@ function drawAccident(w){
   r.legs[i].ankle.rotation.x=1.32
  }
  r.body.updateMatrixWorld();drawTree(r.body,true);
+ // Match the player's mount occlusion while talking beside the wreck.
+ if((player.dialoguePan>.12&&locationOf(a).s<3.35)||Math.hypot(a.x-viewX,a.s-viewS)<1.46)return;
  const slope=mountGrade(a);
  h.g.position.set(a.x,slope.y,-a.s);
  h.g.rotation.set(slope.pitch,pi+a.angle,slope.roll,'YXZ');
  horsePose(h,a.stride,a.speed,now,a);
- h.neck.rotation.y+=.14*sin(now*1.2);
+ h.neck.rotation.y=.14*sin(now*1.2);
+ h.head.rotation.y=0;h.plane=slope;
+ pastureRest(h,a,now);
  h.g.updateMatrixWorld();drawSteed(h,distance(a,player)>14?2:0);drawTree(h.g,true)
 }
 function renderTrade(){

@@ -1031,7 +1031,8 @@ function localWalls(x,s){
 }
 function resolveBarriers(p,ox,os){
  for(let b of localWalls(p.x,p.s)){
- let r=.39+(p.mounted||p===horseState||p===companionMount?.22:0),dx=p.x-b.x,dz=p.s-b.s;
+ const large=p.mounted||p===horseState||p===companionMount;
+ let r=large?(b.part==='jamb'?.77:.61):.39,dx=p.x-b.x,dz=p.s-b.s;
  if(Math.abs(dx)>b.w/2+r||Math.abs(dz)>b.d/2+r)continue;
  if(Math.abs(ox-b.x)>b.w/2+r)p.x=ox;
  else if(Math.abs(os-b.s)>b.d/2+r)p.s=os;
@@ -1052,6 +1053,7 @@ function renderStructures(indoor=false){
  let q=locationOf(o);if(q.s< -o.r||q.s>((typeof gpu==='undefined'||!gpu)?185:341)+o.r||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+o.r)continue;
  const low=o.mosini?(viewX-o.x)**2+(viewS-o.s)**2>(soft?18:72)**2:q.s>(soft&&opts.adaptive&&typeof scale3!=="undefined"&&scale3<.56?25:soft?38:99);
  drawTree(o.far&&low&&o.r<35?o.far:o.g);
+ if(o.room&&!low&&(o.x-viewX)**2+(o.s-viewS)**2<(soft?18:28)**2)drawCottage(o.room)
 
  }
 }
@@ -2851,28 +2853,35 @@ function buildMartviliHomes(){
   const box=(root,m,X,Y,Z,W,H,D,n='Stonework')=>block3(root,n,m,X,Y,Z,W,H,D);
   // A thick, buried base prevents daylight under the downhill corners even
   // when the terrain is being drawn at a lower level of detail.
-  box(shell,masonry,0,-1.9,0,w+.26,4.05,d+.26,'Footing');
-  box(shell,plaster,0,wall/2,-.82,w,wall,d-1.64);
-  for(const k of [-1,1])box(shell,plaster,k*(w/2-.21),wall/2,front-.82,.42,wall,1.66);
-  box(shell,oak,0,.13,front-.8,w,.15,1.68);
-  box(shell,shadow,0,1.52,front-1.605,w-.55,2.72,.08,'Hall');
+  const open=a.open=i%3!==1;
+  box(shell,masonry,0,-1.9,0,w+.26,open?3.8:4.05,d+.26,'Footing');
+  if(open)box(shell,plaster,0,(wall+3)/2,0,w,wall-3,d);
+  else{
+   box(shell,plaster,0,wall/2,-.82,w,wall,d-1.64);
+   for(const k of [-1,1])box(shell,plaster,k*(w/2-.21),wall/2,front-.82,.42,wall,1.66);
+   box(shell,oak,0,.13,front-.8,w,.15,1.68);
+   box(shell,shadow,0,1.52,front-1.605,w-.55,2.72,.08,'Hall');
+  }
   box(shell,plaster,0,(wall+2.78)/2,front-.205,w-.8,wall-2.78,.41);
   box(shell,oak,0,wall,0,w+.82,.2,d+.87,'Fascia');
   block3(shell,'Hipped roof',tile,0,wall+h*.122,0,w+1.28,h*.244,d+1.33,.16);
   const chimney=(i%2?1:-1)*w*.32;
   box(shell,masonry,chimney,h*.936,-1,.89,h*.29,.86);
   box(shell,tile,chimney,h*1.079,-1,1.1,.18,1.07);
-  const gap=w*.292,open=i%3!==1,watch=i%3===0,garden=i%3===1||i===2||i===8;
+  const gap=w*.292,watch=i%3===0,garden=i%3===1||i===2||i===8;
   const jamb=(X,Y,Z,W,H,D)=>box(details,oak,X,Y,Z,W,H,D,'Carved oak');
   // The revealed room has a recessed, shaded timber lining rather than
   // a window painted on the facade. Hang gathered linen inside the frame.
   const lining=ink('soils',661,664,1198,1201,0,0x583c2b);
-  box(details,lining,0,1.5,front-1.54,w-.8,2.7,.085,'Wainscot');
-  for(let j=-2;j<=2;j++)jamb(j*w*.19,1.48,front-1.43,.115,2.66,.11);
-  for(const shelf of [1.08,1.97])jamb(0,shelf,front-1.36,2.2,.084,.29);
-  for(let n=-1;n<=1;n++){
-   const jar=joint(details,'Pantry',n*.36,1.12,front-1.32);
-   form(jar,'Brown ware',paint(n?0x894927:0xc69761),[[.34,.059,.059],[.29,.046,.046],[.19,.12,.12],[.06,.105,.105],[0,.068,.068]],8)
+  const room=open?furnishCottage(a,shell,plaster,oak,lining,shadow):null;
+  if(!open){
+   box(details,lining,0,1.5,front-1.54,w-.8,2.7,.085,'Wainscot');
+   for(let j=-2;j<=2;j++)jamb(j*w*.19,1.48,front-1.43,.115,2.66,.11);
+   for(const shelf of [1.08,1.97])jamb(0,shelf,front-1.36,2.2,.084,.29);
+   for(let n=-1;n<=1;n++){
+    const jar=joint(details,'Pantry',n*.36,1.12,front-1.32);
+    form(jar,'Brown ware',paint(n?0x894927:0xc69761),[[.34,.059,.059],[.29,.046,.046],[.19,.12,.12],[.06,.105,.105],[0,.068,.068]],8)
+   }
   }
   for(const k of [-1,1]){
    const wx=k*gap,span=1.78;
@@ -2905,16 +2914,11 @@ function buildMartviliHomes(){
    jamb(k*(w/2-.15),wall/2,front,.29,wall,.32)
   }
   const leaf=joint(details,'Door',-.685,1.45,front+.02);
-  leaf.rotation.y=open?1.02+.2*sin(i):0;
+  leaf.rotation.y=open?1.73:0;
   box(leaf,oak,.68,0,0,1.36,2.52,.112,'Door planks');
   for(const k of [-1,1])box(leaf,blackIron,.37,k*.81,.077,.74,.082,.044);
   oval3(leaf,'Latch',bronze,1.22,0,.12,.065,.065,.065,7,5);
-  if(open){
-   box(details,oak,.77,.59,front-1.05,.87,.06,.55,'Table');
-   for(const side of [-1,1])jamb(.77+side*.32,.375,front-.9,.087,.43,.087);
-   oval3(details,'Creamware',paint(0xd59953),.69,.79,front-1.04,.13,.2,.13,9,6)
-  }
-  box(shell,masonry,0,.015,front+.31,2.68,.216,.69,'Threshold');
+  box(shell,masonry,0,open?-.06:.015,front+.31,2.68,.216,.69,'Threshold');
   // Cantilevered timber galleries with a sheltered lower storey.
   for(const k of [3.06,wall*.735]){
    box(shell,oak,0,k,0,w+.18,.21,d+.18);
@@ -2953,8 +2957,9 @@ function buildMartviliHomes(){
   structures.push({g:near,x,s,r:17});
   const o=structures.at(-1);
   Object.assign(o,{x,s,far,outline:[w,h,d,6,turn]});
-  if(watch||garden){o.household={a,watch,gap};martviliResidents.push(o)}
-  barriers.push({x,s,w:d+.14,d:w+.14,home:true,martvili:true})
+  if(watch||garden){o.household=newHousehold(a,watch,gap);martviliResidents.push(o)}
+  if(open)o.room=room;
+  else barriers.push({x,s,w:d+.14,d:w+.14,home:true,martvili:true})
  }
 }
 function gardenFlowers(root,x,y,z,i,potted){
@@ -3000,6 +3005,25 @@ function createElder(o){
 }
 function drawHousehold(o){
  const r=o.rig||(o.rig=createElder(o)),t=now+o.a.i*4.1,look=sin(t*.63),pour=seaSmooth((sin(t*.89)+.54)*.74);
+ r.body.position.set(o.x,o.watch?o.a.y+.04:floorLevel(o.x,o.s),-o.s);
+ r.body.rotation.y=o.angle;
+ const busy=o.work&&!o.talk;
+ if(r.jug)r.jug.visible=busy;
+ for(const [i,leg] of r.legs.entries()){
+  const swing=sin(o.stride+pi*i)*o.pace;
+  leg.hip.rotation.x=-.43*swing;
+  leg.knee.rotation.x=.08+.43*Math.max(0,swing);
+  leg.ankle.rotation.x=-.17*swing
+ }
+ if(!busy){
+  r.torso.rotation.x=.084+.024*sin(t*2);
+  r.head.rotation.set(.07*sin(3*t),o.talk?0:look*.4,0);
+  for(const [i,arm] of r.arms.entries()){
+   arm.shoulder.rotation.set(.36*sin(o.stride+pi*i)*o.pace-.1,0,i?.13:-.13);
+   arm.elbow.rotation.x=o.talk&&i?-.99-.28*sin(t*3):-.19
+  }
+  r.body.updateMatrixWorld(true);drawTree(r.body,true);return
+ }
  const bend=o.watch?.18+.027*sin(t*1.41):.17+.25*pour;
  r.torso.rotation.x=bend;
  r.head.rotation.set(o.watch?.04+.088*sin(t*.8):.14+.06*pour,.48*look,.044*cos(t));
@@ -3020,4 +3044,202 @@ function drawHousehold(o){
   }
  }
  r.body.updateMatrixWorld(true);drawTree(r.body,true)
+}
+
+// Martvili uses the street-facing +Z axis in house space. Visual geometry,
+// contacts, resident routes and the interaction tests share the same frame.
+function cottagePoint(a,X,Z){
+ return {x:a.x+a.dir*Z,s:a.s+a.dir*X}
+}
+function inCottage(p,pad=0){
+ if(!p||p.s<280||p.s>493||p.x<80||p.x>201||p.eagle)return;
+ return martviliLots.find(a=>a.open&&Math.abs(p.x-a.x)<a.d/2+pad&&Math.abs(p.s-a.s)<a.w/2+pad)
+}
+function furnishCottage(a,shell,plaster,oak,lining,shadow){
+ const {w,d,i,dir}=a,z=d/2,b=w/2,back=.43-z;
+ const room=joint(null,'Lower room',a.x,a.y,-a.s);
+ room.rotation.y=dir*pi/2;
+ const box=(n,m,X,Y,Z,W,H,D)=>block3(room,n,m,X,Y,Z,W,H,D);
+ function solid(X,Z,W,D,part){
+  barriers.push({...cottagePoint(a,X,Z),w:D,d:W,home:true,part})
+ }
+ // Keep a continuous collision envelope, except at the actual threshold.
+ for(const k of [-1,1]){
+  block3(shell,'Side wall',plaster,k*(b-.21),1.52,0,.42,3.04,d);
+  solid(k*(b-.21),0,.42,d,'wall');
+  solid(k*(b+.69)/2,z-.18,b-.69,.48,'jamb');
+ }
+ block3(shell,'Back wall',plaster,0,1.52,-z+.21,w,3.04,.42);
+ solid(0,-z+.21,w,.42,'wall');
+ solid(-.81,z-.67,.26,1.37,'leaf');
+ const linen=paint(0xecd7ae),coal=paint(0x362421);
+ const wool=ink('ksani-cast',932,1350,1108,1783,0,[0x8b3933,0x416065,0x766234,0x484466][i%4]);
+ // Planked floor, hewn rafters and ceiling soffit.
+ for(let j=0;j<18;j++)box('Floorboard',j%3?oak:lining,(j-8.5)*(w-.79)/18,.003,0,(w-.79)/18-.006,.064,d-.48);
+ grid(room,'Ceiling',lining,1,1,(u,v)=>[(u-.5)*w,2.95,(.5-v)*d]);
+ for(let j=-2;j<=2;j++){
+  box('Beam',lining,0,2.85,j*d*.19,w-.78,.21,.2);
+  for(const k of [-1,1])box('Post',oak,k*(b-.49),1.42,j*d*.19,.16,2.84,.2)
+ }
+ for(const k of [-1,1])box('Skirting',lining,k*(b-.45),.22,0,.09,.38,d-.8);
+ // Rush mattress, high headboard, striped coverlet, bolster and ironbound chest.
+ const B=1.59-b,Z=back+1.86;
+ solid(B,Z,1.82,2.64,'bed');
+ box('Bed frame',lining,B,.39,Z,1.73,.28,2.51);
+ box('Headboard',oak,B,.76,Z-1.21,1.72,.88,.13);
+ box('Footboard',oak,B,.55,Z+1.21,1.72,.57,.13);
+ for(const k of [-1,1])for(const j of [-1,1]){
+  const h=j===1?.93:1.4;
+  box('Bedpost',oak,B+k*.81,h/2,Z+1.21*j,.13,h,.13);
+  oval3(room,'Finial',bronze,B+k*.81,h,Z+1.21*j,.096,.096,.096,8,5)
+ }
+ box('Ticking',linen,B,.594,Z,1.61,.224,2.28);
+ oval3(room,'Bolster',linen,B,.746,Z-.86,.71,.14,.25,12,7);
+ box('Coverlet',wool,B,.628,Z+.27,1.77,.225,1.72);
+ for(const dz of [-.51,-.39,.78,.84])box('Woven trim',linen,B,.739,Z+dz,1.78,.014,.037);
+ const C=b-1.1;
+ solid(C,back+1.71,1.12,1.91,'chest');
+ box('Coffer',oak,C,.406,back+1.71,1.04,.74,1.84);
+ for(const k of [-1,1])box('Iron binding',blackIron,C,.41,back+1.71+k*.59,1.065,.76,.07);
+ // A pair of woven hangings on the back wall, suspended on bronze rings.
+ for(const k of [-1,1]){
+  const x=k*2.41;
+  rod(room,'Rail',oak,[x-.76,2.63,back+.142],[x+.76,2.63,back+.142],.042);
+  box('Tapestry',wool,x,1.93,back+.112,1.14,1.39,.028);
+  for(const j of [-1,1]){
+   box('Gold border',bronze,x+.49*j,1.93,back+.132,.034,1.39,.022);
+   box('Gold border',bronze,x,1.93+.59*j,back+.132,1.14,.038,.022);
+   rod(room,'Loop',bronze,[x+.39*j,2.54,back+.16],[x+.39*j,2.7,back+.16],.034)
+  }
+  for(let t=0;t<3;t++)box('Medallion',[bronze,wool,linen][t],x,1.93,back+.15+t*.02,.57-.21*t,.57-.21*t,.023).rotation.z=pi/4
+ }
+ // Woven runner and a trestle table to the right of the entrance.
+ box('Carpet',wool,0,.044,.04,2.56,.016,d*.44);
+ for(const k of [-1,1]){
+  box('Selvedge',bronze,k*1.18,.055,.04,.045,.009,d*.44);
+  for(let j=-3;j<=3;j++)box('Diamond',linen,k*1.05,.055,.04+j*.54,.1,.009,.1).rotation.y=.785
+ }
+ const X=b*.53;
+ solid(X,.6,1.54,2.55,'table');
+ box('Trestle top',ink('soils',656,662,1216,1202,0,0xe1b67c),X,.88,.6,1.49,.13,2.52);
+ box('Table linen',linen,X,.948,.6,.53,.01,2.54);
+ for(const k of [-1,1]){
+  box('Runner end',linen,X,.78,.6+k*1.27,.53,.35,.014);
+  box('Embroidery',wool,X,.65,.6+k*1.27,.54,.052,.021)
+ }
+ for(const k of [-1,1]){
+  box('Trestle foot',lining,X,.122,.6+k*.9,1.33,.16,.17);
+  for(const j of [-1,1])rod(room,'Trestle',oak,[X+.52*j,.12,.6+k*.9],[X-.29*j,.85,.6+k*.9],.079,.086,5);
+  const x=X+k*1.07;
+  solid(x,.6,.42,1.95,'bench');
+  box('Bench',lining,x,.481,.6,.4,.097,1.94);
+  for(const j of [-1,1])box('Bench leg',oak,x,.24,.6+j*.76,.34,.44,.115);
+  for(const j of [-1,1]){
+   const plate=joint(room,'Porringer',X+k*.46,.946,.6+j*.69);
+   form(plate,'Earthenware',paint(0xbb7951),[[.098,.187,.187],[.006,.117,.117]],10);
+   oval3(plate,'Loaf',paint(0xe2a551),0,.104,0,.15,.088,.109,9,5)
+  }
+ }
+ const ewer=joint(room,'Wine jug',X,.95,.76);
+ form(ewer,'Glaze',paint(0x526960,.32),[[.46,.09,.09],[.42,.084,.084],[.33,.061,.061],[.23,.17,.17],[.07,.14,.14],[0,.103,.103]],12);
+ for(let j=0;j<3;j++)box('Pantry shelf',oak,b-.66,1.07+.57*j,-.15,.49,.065,2.79);
+ for(let j=0;j<9;j++){
+  const pot=joint(room,'Pantry',b-.62,1.106+Math.floor(j/3)*.57,-1+j%3*.76);
+  form(pot,'Jar',j%2?bronze:paint(0x985b38),[[.3,.087,.087],[.26,.06,.06],[.18,.128,.128],[0,.1,.1]],9)
+ }
+ // Recessed hearth. Actual geometry keeps the flames behind people and walls.
+ const f=back+.62;
+ solid(0,f,2.74,1.28,'hearth');
+ box('Hearthstone',masonry,0,.142,f,2.74,.224,1.27);
+ box('Soot',shadow,0,.831,back+.07,2.3,1.4,.134);
+ for(const k of [-1,1])for(let j=0;j<4;j++)box('Quoin',masonry,k*1.03,.408+j*.307,f-.158,.45,.30,.9);
+ box('Mantel',oak,0,1.54,f-.08,2.74,.17,1.08);
+ block3(room,'Chimney breast',masonry,0,2.32,f-.13,2.45,1.4,.95,.58);
+ for(let j=-1;j<=1;j++)rod(room,'Charred oak',coal,[-.71,.33,f+j*.2],[.71,.33,f-j*.2],.09,.12);
+ for(let j=0;j<9;j++)oval3(room,'Ember',paint(0xec5121),.14*(j-4),.36,f+.22*cos(j*4),.1,.057,.07,6,4);
+ const p=cottagePoint(a,0,f),fire=joint(null,'Flame',p.x,a.y+.36,-p.s);
+ lamps.push({...cottagePoint(a,0,f+.31),hearth:true,bowl:true});
+ fire.rotation.y=dir*pi/2;
+ for(let j=0;j<9;j++){
+  const tongue=joint(fire,'Tongue',.134*(j-4),0,.17*sin(2*j));
+  form(tongue,'Fire',paint(j%2?0xff8723:0xffdf63),[[.73,.003,.003,.027],[.33,.079,.074],[.126,.134,.117],[0,.083,.09]],6)
+ }
+ room.updateMatrixWorld(true);
+ const g=bakeScenery(room);g.updateMatrixWorld(true);
+ return {g,fire}
+}
+
+function drawCottage({g,fire}){
+ drawTree(g);
+ for(const [j,m] of fire.children.entries()){
+  m.scale.y=.76-.064*Math.abs(j-4)+.18*sin(now*9+3*j)+.13*cos(now*15-j);
+  m.rotation.z=.14*sin(now*6+j)
+ }
+ fire.updateMatrixWorld(true);drawTree(fire,true)
+}
+
+function newHousehold(a,watch,gap){
+ const porch=a.d/2,home=cottagePoint(a,watch?-gap+.1:gap,porch+(watch?-.77:.8));
+ const names=[['Nino','ნინო'],['Ketevan','ქეთევან'],['Maia','მაია'],['Darejan','დარეჯან'],['Elene','ელენე'],null,['Mzia','მზია'],['Nana','ნანა'],['Lali','ლალი'],['Tamar','თამარ']];
+ return {a,watch,gap,home,...home,angle:a.dir*pi/2,name:names[a.i],work:true,wait:5+a.i*.83,pace:0,stride:0,talk:0,visits:0}
+}
+function villageTick(dt,p){
+ if(p.s<244||p.s>530||p.x<39||p.x>237)return;
+ for(const {household:o} of martviliResidents){
+  const {a,watch,home}=o;
+  if(distance(p,a)>41)continue;
+  const d=distance(o,p);
+  o.talk=Math.max(0,o.talk-dt);
+  let step=0,facing=a.dir*pi/2;
+  if(o.talk>0&&d<4){
+   facing=Math.atan2(p.x-o.x,o.s-p.s)
+  }else if((o.wait-=dt)<=0){
+   if(!o.goal){
+    if(o.work){
+     // Unpredictable short excursions with a checked route back to the task.
+     const q=watch?cottagePoint(a,-1.13-Math.random()*2,.2+Math.random()*1.68):
+      cottagePoint(a,-a.w*(.06+Math.random()*.27),a.d/2+.78+Math.random()*.30);
+     if(!freeLine(home,q,.26)){o.wait=1;continue}
+     o.goal=q;o.work=false
+    }else o.goal=home
+   }
+   const q=o.goal,len=distance(q,o);
+   facing=Math.atan2(q.x-o.x,o.s-q.s);
+   const turn=steerYaw(o,facing,dt*2.55);
+   step=Math.min(len,.86*dt*Math.max(0,cos(turn)));
+   if(d<.73&&distance(q,p)<len)step=0;
+   if(len>.001){
+    o.x+=(q.x-o.x)*step/len;o.s+=(q.s-o.s)*step/len
+   }
+   if(len<=step+.001){
+    o.x=q.x;o.s=q.s;o.work=q===home;o.goal=null;
+    o.wait=o.work?7+Math.random()*10:1.8+Math.random()*3.6
+   }
+  }
+  if(!o.goal||o.talk>0)steerYaw(o,facing,dt*2.55);
+  o.stride+=step*5.85;
+  o.pace+=(step/Math.max(dt,.001)-o.pace)*(1-Math.exp(-dt*10))
+ }
+}
+function nearbyElder(p){
+ if(!p||p.s<280||p.s>495||combat||p.mounted||p.eagle||p.flight||p.attack||p.dodge||p.traverse||rideTransition||p.tavern||p.launch||offshore||voyage)return;
+ for(const {household:o} of martviliResidents){
+  if(distance(p,o)>2.48)continue;
+  const {a}=o;
+  if(o.work&&o.watch&&a.dir*(p.x-a.x)>=a.d/2&&Math.abs(p.s-o.s)<1.04)return o;
+  if(freeLine(p,o,.07))return o
+ }
+}
+function greetElder(o){
+ const lines=[
+  ['Warm your hands, Ediseu. The wood is dry for once.','გაითბე ხელები, ედისეუ. როგორც იქნა, შეშა გაშრა.'],
+  ['Mind the flowers, Ediseu. They took all spring to bloom.','ყვავილებს გაუფრთხილდი, ედისეუ. მთელი გაზაფხული ველოდი მათ აყვავებას.'],
+  ['Hear that roar? The river grew overnight. Keep away from the edge.','გესმის გუგუნი? ღამით მდინარე ადიდდა. ნაპირს მოერიდე.'],
+  ['My grandson swears he saw you flying. I told him to get more sleep.','ჩემი შვილიშვილი იფიცება, ედისეუ დაფრინავდაო. ვუთხარი, მეტი იძინე-მეთქი.'],
+  ['A little mint in the water keeps the kitchen smelling sweet.','წყალში ცოტა პიტნას ვყრი და სამზარეულოში სულ კარგი სურნელია.']
+ ];
+ const n=o.visits++,line=lines[n?(o.a.i+n+1)%lines.length:o.watch?0:1];
+ o.talk=4.8;
+ silence();$('bark').textContent=L(...o.name)+' — '+L(...line);
+ $('bark').hidden=false;barkTime=o.talk
 }

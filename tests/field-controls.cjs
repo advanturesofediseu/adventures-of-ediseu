@@ -75,4 +75,62 @@ for(const a of martviliLots){
 }
 console.log('All lot corners and road clearances passed',watchers,'window residents',gardeners,'gardeners')
 
+let rooms=0
+for(const a of martviliLots){
+ const front=a.d/2
+ const door=cottagePoint(a,0,front+1.21)
+ load({...open,...door,heading:-a.dir*pi/2})
+ keys={KeyW:true};step(140);keys={}
+ const depth=()=>front-a.dir*(player.x-a.x)
+ if(!a.open){assert(depth()<0,'closed door '+a.i);continue}
+ assert(depth()>1.45,'entrance '+a.i+' depth '+depth())
+ const room=structures.find(o=>o.x===a.x&&o.s===a.s&&o.room).room
+ drawCottage(room)
+ rooms++
+ assert.equal(inCottage(player),a)
+ action('KeyE');action('KeyH');assert(!player.eagle&&!player.whistle)
+ const q={x:player.x,s:player.s}
+ load({...open,...q});assert(distance(q,player)<.001,'interior save')
+ assert(!inCottage(horseState),'horse indoors after load')
+ if(saba)assert(!inCottage(partnerHorse()),'companion horse indoors')
+ for(let j=0;j<8;j++){
+  let [zoom,side]=cameraBoom(player,j*pi/4,3.18,.24,.016)
+  assert(zoom>0&&Number.isFinite(side))
+ }
+ const wallPoint={...player,...cottagePoint(a,.819-a.w/2,0),cameraRatio:1}
+ const [wallZoom]=cameraBoom(wallPoint,a.dir===1?0:pi,4.24,0,.016)
+ assert(wallZoom<.38,'lens crosses plaster '+a.i)
+ heading=a.dir*pi/2;keys={KeyW:true};step(153);keys={}
+ assert(depth()<0,'exit '+a.i)
+ load({...open,...door,mounted:true})
+ for(let j=0;j<55;j++)move(player,-.06*a.dir,0)
+ assert(depth()<0,'mounted entry '+a.i)
+ const obs=obstaclesNear(a.x,a.s,8)
+ for(const part of ['bed','hearth','table','bench','chest']){
+  const b=obs.find(v=>v.part===part)
+  assert(b&&!clearPoint(b.x,b.s,.39,obs),'collision '+part)
+ }
+}
+assert.equal(rooms,7)
+for(const {household:o} of martviliResidents){
+ const {home,a,watch}=o
+ Object.assign(o,home,{goal:null,wait:0,work:true,talk:0})
+ load({...open,x:home.x+(watch?1.7:0)*a.dir,s:home.s-(watch?0:1.15)*a.dir})
+ assert.equal(nearbyElder(player),o,'talk '+a.i)
+ action('KeyE');assert($('bark').textContent.includes(o.name[0]))
+ assert(!player.whistle)
+ for(let t=0;t<120;t++)villageTick(1/60,player)
+ assert.equal(distance(o,home),0)
+ let range=0,back=false
+ for(let t=0;t<1800;t++){
+  villageTick(1/60,a)
+  if(t%60===0)drawHousehold(o)
+  range=Math.max(range,distance(o,home))
+  if(range>1&&o.work){back=true;break}
+ }
+ assert(back,'walk and return '+a.i+' distance '+range)
+}
+console.log('Passed all seven room entrances, exits, saves, furniture contacts, mounted exclusions, three shut doors and nine resident interactions and routines')
+
+
 `,ctx)

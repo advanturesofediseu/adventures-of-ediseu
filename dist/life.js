@@ -110,6 +110,7 @@ function resetLife(){
  horseState={x:player.x+1.8*cos(player.angle),s:player.s-2,angle:player.angle,phase:0,speed:0,state:player.mounted?'ridden':'waiting',rig:null};
  if(!player.mounted&&inRoyalHall(player.x,player.s)){horseState.x=-106;horseState.s=86;horseState.angle=0}
  if(!player.mounted&&!inRoyalHall(player.x,player.s)&&(palaceGround(horseState.x,horseState.s)||!clearPoint(horseState.x,horseState.s,.7,obstaclesNear(player.x,player.s,6))))parkHorse(horseState,player);
+ if(!player.mounted)hitchOutside(horseState,player,-1);
  if(!player.mounted&&inAudience(player.x,player.s))Object.assign(horseState,{x:-69,s:952,angle:0});
  snowTracks.length=0;trackIndex=0;companionMount=null;rideTransition=null;hoofClock=0;breathClock=3.5;stopAmbient();
  if(!folk.length){
@@ -157,7 +158,17 @@ function resetLife(){
  a.homeX=a.x;a.homeS=a.s;wild.push(a)
  }
 }
+// Resuming indoors must not create a horse in the room or block the door.
+function hitchOutside(h,p,side){
+ const lot=inCottage(p)||inCottage(h);
+ if(!lot)return false;
+ const curb=cottagePoint(lot,side*(lot.w/2-1.48),lot.d/2+3.71);
+ const point=safeSpot(curb,1,2.3)||curb;
+ Object.assign(h,point,{angle:side>0?pi:0});
+ return true
+}
 function parkHorse(h,p){
+ if(hitchOutside(h,p,h===companionMount?1:-1))return;
  let spots=[[-1,1],[1,1],[-1,-1],[1,-1]];
  for(let [k,j] of spots){
   let q={x:p.x+k*2.4*cos(heading)-j*3.3*sin(heading),s:p.s-k*2.4*sin(heading)-j*3.3*cos(heading)};
@@ -244,6 +255,7 @@ function dockHorse(h,p){
 function mountTick(dt,p=player,h=horseState){
  if(!h)return false;
  const main=p===player;
+ if((h.state==='coming'||h.state==='aligning')&&inCottage(p)){haltCall(h);p.whistle=0}
  p.whistle=Math.max(0,(p.whistle||0)-dt);
  if(combat){
   setTransition(h,null);delete p.mountBlend;delete p.stirrup;delete p.gettingOff;delete p.swordBlend;h.state='waiting';
@@ -778,12 +790,13 @@ function partnerHorse(){
  const a=saba;
  let h=companionMount={x:a.x,s:a.s,phase:0,speed:0,angle:a.angle,state:a.mounted?'ridden':'waiting'};
  if(!a.mounted){
+  if(inCottage(player)&&hitchOutside(h,player,1))return h;
   if(isleAt(player.x,player.s)||offshore)return Object.assign(h,shoreSpot(player));
   if(inAudience(player.x,player.s))return Object.assign(h,{x:-61,s:952,angle:0});
   for(let k of [0,-.75,.75,1.6,-1.6,pi]){
    let dir=heading+k;
    let q=safeSpot({x:a.x-4.6*cos(dir)+3*sin(dir),s:a.s+4.6*sin(dir)+3*cos(dir)},.78,2);
-   if(q&&!palaceGround(q.x,q.s)&&distance(q,player)>2.7&&distance(q,horseState)>2.3&&freeLine(q,a,.54)){
+   if(q&&!inCottage(q)&&!palaceGround(q.x,q.s)&&distance(q,player)>2.7&&distance(q,horseState)>2.3&&freeLine(q,a,.54)){
     Object.assign(h,q,{angle:Math.atan2(q.x-a.x,a.s-q.s)});return h
    }
   }
