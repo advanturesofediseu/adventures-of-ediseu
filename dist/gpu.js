@@ -210,6 +210,17 @@ function initGPU(){
   }
  }
  c*=lgt;
+ }else if(kind==9.){
+  // Across-stream UV follows each bend. World north keeps phase continuous
+  // across tile edges as the ripples move south.
+  float u=texUV.x-.5, s=-worldPos.z, flow=s+time*2.35;
+  float swell=sin(flow*1.9+sin(18.*u+flow*.51)*1.4);
+  float eddy=sin(62.*u+flow*.68+1.7*swell)+sin(93.*u-flow*.37);
+  float wave=sin(flow*6.1+eddy*1.6)+.7*sin(9.3*flow+u*31.+swell);
+  float foam=smoothstep(1.42,1.72,wave)*(.34+smoothstep(.25,.47,abs(u)));
+  float nearWater=1.-smoothstep(12.,95.,dist);
+  c=mix(vec3(.134,.389,.46),vec3(.32,.636,.656),smoothstep(.04,.47,abs(u)));
+  c+=.038*swell+nearWater*(.028*wave+.019*eddy+vec3(.49,.53,.48)*foam);
  }else if(kind==8.){
   vec2 q=worldPos.xz;
   float warp=sin(q.x*1.8+q.y*2.2+time)+cos(q.x*3.1-q.y*1.45-time*.53);
@@ -348,7 +359,7 @@ function initGPU(){
  gl.bindBuffer(gl.ARRAY_BUFFER,inst);
  gl.bufferData(gl.ARRAY_BUFFER,64,gl.STREAM_DRAW);
  let serial=0;
- const materials={ground:1,mountain:2,ocean:3,falling:4,mire:5,atoll0:6,atoll1:6,atoll2:6,vista:7,polarWater:8};
+ const materials={ground:1,mountain:2,ocean:3,falling:4,mire:5,atoll0:6,atoll1:6,atoll2:6,vista:7,polarWater:8,current:9};
  const landscape=['mud','leaves','slate','grass'];
  for(let i=0;i<4;i++)gl.uniform1i(uniforms[['soil','leaf','rock','grass'][i]],i+1);
  gl.uniform1i(uniforms.image,0);

@@ -85,7 +85,8 @@ function terraceHeight(x,s,y){
 function altitude(x,s,ungraded=false){
  const y=originalAltitude(x,s,ungraded);
  if(x>304&&x<1582&&s>1040&&s<2128&&typeof easternPass!=='undefined')return easternPass.grade(x,s,y);
- return s>961&&s<1112&&x>64&&x<162&&typeof headwaters!=='undefined'?headwaters.grade(x,s,y):y
+ const bed=s>961&&s<1112&&x>64&&x<162&&typeof headwaters!=='undefined'?headwaters.grade(x,s,y):y
+ return s>300&&s<1018&&x>46&&x<152&&typeof riverTour!=='undefined'?riverTour.grade(x,s,bed):bed
 }
 function originalAltitude(x,s,ungraded=false){
  if(x< -448||x>304||s>1040)return newHeight(x,s);
@@ -205,6 +206,7 @@ function makeLand(){
  if(fort>.8){path=.84;leaves=0;type=2}
  if(sea>10&&sea<76){leaves=Math.max(leaves,.84)}
  if(canyon>.6&&bank<8)type=3;
+ if(type===3&&s>=300&&s<=984&&typeof riverTour!=='undefined')type=2;
  // The raised snow shelf and vertical cliff have their own water surfaces.
  if(s>984&&s<1076&&x>65&&x<161&&(type===3||type===2))type=0;
  if(s>680&&!type){
@@ -566,7 +568,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  if(x<shoreX(s)+65)dusk*=.51;
  skyClock=now;dayLight=.5+.5*cos(now*.0046);exposure(x,s);darkness=roomMix?.12:clamp(.009+.14*woodsMix+.06*rainMix+.42*caveMix+nightMix*(.65+.09*woodsMix),0,.86);forestFog=nightMix*.65;
  let baseline=height+floorLevel(x,s);
- let rise=Math.max(0,floorLevel(viewX,viewS)+.81-baseline);
+ let rise=voyage?.tour&&Math.abs(viewS-603)<3.1?0:Math.max(0,floorLevel(viewX,viewS)+.81-baseline);
  cam={x:0,s:0,y:baseline+rise,hz:H*horizonY-rise*F/zoom,fog:(146-darkness*112)|((167-darkness*100)<<8)|((181-darkness*93)<<16)};
  let indoor=!player?.eagle&&inRoyalHall(x,s);
  if(indoor)cam.fog=0x293d54;
@@ -585,7 +587,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
    (((cam.fog>>8&255)*v+(200-82*nightMix)*mireMix)<<8)|
    (((cam.fog>>16&255)*v+(153-58*nightMix)*mireMix)<<16)
  }
- if(typeof gpu!=='undefined'&&gpu){gpu.begin(yaw);if(!indoor||U<-.2&&viewS<=99&&Math.abs(viewX+104)<8&&x< -94&&x> -114){drawMountains();drawVillage(zoom,shoulder)}renderStructures(indoor);drawMartviliResidents();return}
+ if(typeof gpu!=='undefined'&&gpu){gpu.begin(yaw);if(!indoor||U<-.2&&viewS<=99&&Math.abs(viewX+104)<8&&x< -94&&x> -114){drawMountains();drawVillage(zoom,shoulder)}renderStructures(indoor);if(!indoor&&typeof riverTour!=="undefined")riverTour.water();drawMartviliResidents();return}
  // Reuse the static valley between curtain updates on software rendering.
  const skyRate=auroraStrength()?8:.45;
  let cacheable=mode!=='play'||(!shower&&!player.speed&&!combat);
@@ -602,7 +604,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  }
  stillKey=view
  }
- setHaze(true);drawMartviliResidents()
+ setHaze(true);if(!indoor&&typeof riverTour!=="undefined")riverTour.water();drawMartviliResidents()
 }
 function characterPass(cast,dt,show=null){
  const cameraHeight=cam.y;

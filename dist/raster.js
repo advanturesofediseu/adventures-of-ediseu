@@ -65,7 +65,7 @@ function drawGeometry(object,actor,hurt){
  let w=mapW=matRead.w,h=mapH=matRead.h;
  mapData=matRead.data;mapRepeat=!!matRead.repeat;
  vistaPass=info.source==='vista';vistaFade=object.userData.blend||0;
- litActor=actor;gloss=info.shine;mountainPass=info.source==='mountain';landPass=mountainPass||info.source==='ground'||typeof info.source==='string'&&info.source.startsWith('atoll');waterPass=info.source==='polarWater'?4:info.source==='ocean'?1:info.source==='falling'?2:info.source==='mire'?3:0;cull=enclosed.has(object.name);
+ litActor=actor;gloss=info.shine;mountainPass=info.source==='mountain';landPass=mountainPass||info.source==='ground'||typeof info.source==='string'&&info.source.startsWith('atoll');waterPass=info.source==='current'?5:info.source==='polarWater'?4:info.source==='ocean'?1:info.source==='falling'?2:info.source==='mire'?3:0;cull=enclosed.has(object.name);
  let tint=info.tint,k=actor?.974:info.source==='ground'||mountainPass?1:.93;
  k*=cpuExposure;
  ambientR=(tint>>16)/255*k*(1-darkness*(actor?.24:.45)+hurt*.92);
@@ -170,6 +170,16 @@ function rasterTri(b,i,j,k){
  v*=clamp((87-d)/67,0,1);
  let foam=Math.max(0,v-.87)*clamp((48-d)*.035,0,1);
  r=30+v*7+foam*58;g=80+v*10+foam*59;bl=97+v*13+foam*62}
+ }else if(waterPass===5){
+  const u=tx/128-.5,f=viewS+d*U-(col-W*.5)*d/F*V+now*2.35;
+  const swell=sin(f*1.9+sin(18*u+f*.51)*1.4),edge=seaSmooth((Math.abs(u)-.04)/.43);
+  let k=swell*9;
+  if(d<95){
+   const eddy=sin(62*u+f*.68+1.7*swell)+sin(93*u-f*.37);
+   const wave=sin(f*6.1+eddy*1.6)+.7*sin(9.3*f+u*31+swell);
+   k+=seaSmooth((95-d)/83)*(wave*7+eddy*5+seaSmooth((wave-1.42)/.3)*(42+edge*102))
+  }
+  r=34+47*edge+k;g=99+63*edge+k;bl=117+50*edge+k
  }else if(waterPass===3){
   const side=(col-W*.5)*d/F,X=viewX+d*V+side*U,Z=-viewS-d*U+side*V;
   const wave=sin(4.2*X+9*Z+now*1.3)+.48*sin(8*X-16*Z+now);

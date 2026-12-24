@@ -975,6 +975,7 @@ function makeCoast(){
  putStructure(g,x,s,0,-1.57,15);
  dockFleet()
 }
+function bridgeHeight(s){return waterLevel(s)+(s===603&&typeof riverTour!=='undefined'?3.7:1.52)}
 function buildCrossings(){
  for(let s of fords){
   const x=riverX(s),stone=s===109,mat=stone?masonry:wood3,g=joint(null,stone?'King’s crossing':'Timber crossing');
@@ -985,7 +986,10 @@ function buildCrossings(){
    regionSolid(g,'Handrail',mat,0,.89,z,16,.16,.21);
    for(let i=-8;i<=8;i+=2){
     regionSolid(g,'Upright',mat,i,.45,z,.23,1.07,.23);
-    if(i%4===0&&i)regionSolid(g,'Pier',mat,i,-1.45,z*.84,.59,2.7,.61)
+    if(i%4===0&&i){
+     const lift=bridgeHeight(s)-waterLevel(s)-1.52;
+     regionSolid(g,'Pier',mat,i,-1.45-lift/2,z*.84,.59,2.7+lift,.61)
+    }
    }
    if(stone){
     regionSolid(g,'Parapet',mat,0,.38,z,16,.76,.27);
@@ -998,7 +1002,7 @@ function buildCrossings(){
    else for(let i=-8;i<8;i+=2)rod(g,'Brace',mat,[i,.05,z],[i+2,.83,z],.064,.064,6);
    boundary(x,s+z,16,.26,.99)
   }
-  putStructure(g,x,s,0,waterLevel(s)+1.52,12)
+  putStructure(g,x,s,0,bridgeHeight(s),12)
  }
 }
 function addRegions(){
@@ -1249,10 +1253,13 @@ function floorLevel(x,s){
  return s>1419&&s<1468&&typeof snowVillage!=='undefined'?snowVillage.level(x,s,ground):ground
 }
 function terrainLevel(x,s){
+ if(typeof riverTour!=='undefined'&&x>104&&x<131){
+  const y=riverTour.deck(x,s);if(y!=null)return y
+ }
  if(onJetty(x,s))return Math.max(-1.37,altitude(x,s));
  if(crossings(s)<2.75){
   let j=s<200?109:s<450?310:603;
-  if(Math.abs(x-riverX(j))<=8)return waterLevel(j)+1.52
+  if(Math.abs(x-riverX(j))<=8)return bridgeHeight(j)
  }
  // The upper passes are steep enough for the analytical crest to sit
  // above a triangle. Place both the walker and camera on the visible face.
@@ -1487,7 +1494,8 @@ function swingDoors(dt){
 function riverDetails(){
  // Flowing water is a separate surface in the deep channel. The collision
  // boundary remains on the safe ledge, above the animated waterline.
- for(let i=0;i<5;i++){
+ if(typeof riverTour!=='undefined')riverTour.build();
+ else for(let i=0;i<5;i++){
   let base=346+21*i,g=joint(null,'Turquoise channel');
   grid(g,'Current',ink('ocean',0,0,127,127,0,0xafffdf),12,25,(u,v)=>{
    let s=base+v*21;return [riverX(s)+19*(u-.5),-7.18+.065*sin(s+u*9),-s,u,v]
@@ -1585,6 +1593,7 @@ function embark(i){
  $('leaveBoat').textContent=L('T · Return to shore','T · ნაპირზე დაბრუნება')
 }
 function landBoat(finish){
+ if(voyage?.tour){riverTour.interact();return}
  if(!voyage)return;
  let q=finish&&safeSpot(landings[1-voyage.i],.54,3);
  voyage=null;keys={};$('hud').classList.toggle('boating',false);
@@ -1614,13 +1623,14 @@ function riverTick(dt,draw){
  if(!draw)return;
  updateAmbient();
  const {g,oars}=skiff,bob=.041*sin(now*2.1);
- g.position.set(v.x,-7.18+bob,-v.s);g.rotation.set(0,-v.yaw,.023*sin(now*1.67)-.021*steer,'YXZ');
+ const surface=typeof riverTour!=='undefined'?riverTour.level(v.s):-7.18;
+ g.position.set(v.x,surface+bob,-v.s);g.rotation.set(0,-v.yaw,.023*sin(now*1.67)-.021*steer,'YXZ');
  for(let i=0;i<2;i++){
   let sign=i?1:-1;
   oars[i].rotation.set(0,sign*.51*cos(v.stroke),sign*(.073-.17*sin(v.stroke)),'YXZ')
  }
  g.updateMatrixWorld();
- frameWorld(v.x,v.s,v.yaw+v.look,.28,0,-7.18+1.37+bob-floorLevel(v.x,v.s),.418,0);
+ frameWorld(v.x,v.s,v.yaw+v.look,.28,0,surface+1.37+bob-floorLevel(v.x,v.s),.418,0);
  drawTree(g);
  if(typeof gpu!=='undefined'&&gpu)gpu.flush();else ctx.putImageData(frame,0,0);
  weather();
@@ -2035,12 +2045,13 @@ function setOar(b,index,hand){
 }
 function seaHull(b,near){
  const rig=b.rig??=seaCraft(b),g=rig.g;
- g.position.set(b.x,seaY+.039*sin(now*1.52+b.id),-b.s);
- g.rotation.set(.017*sin(now*1.18+b.id),-b.yaw,.026*sin(now*1.67+b.id)-.021*b.turn,'YXZ');
+ g.position.set(b.x,(b.level??seaY)+.039*sin(now*1.52+b.id),-b.s);
+ g.rotation.set((b.trim||0)+.017*sin(now*1.18+b.id),-b.yaw,.026*sin(now*1.67+b.id)-.021*b.turn,'YXZ');
  g.updateMatrixWorld(true);rig.inv.copy(g.matrixWorld).invert();
  if(near)for(let i=0;i<4;i++)setOar(b,i,null)
 }
 function drawFleet(){
+ if(typeof riverTour!=='undefined')riverTour.draw();
  if(offshore){
   const v=offshore,b=v.motion?.b||v.boat;
   if(b?.turtle)drawTurtle(b,v);

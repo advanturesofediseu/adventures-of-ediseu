@@ -15,7 +15,7 @@ Object.assign(ctx.document,{createElement:element,getElementById(id){
  return elements.get(id)
 }})
 Object.assign(ctx,{clearTimeout(){},setTimeout(){}})
-const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure','steppe']
+const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure','steppe','river']
 vm.runInNewContext(files.map(read).join('\n')+read('campaign').split("$('leaveBoat').onclick")[0]+`
 world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions()
 snowVillage.build()
@@ -174,5 +174,74 @@ for(const f of wild.filter(isForestFox)){
  assert(travelled>2,'stuck '+f.x+' '+f.s+' '+travelled)
 }
 console.log("All 55 foxes travelled on clear paths")
+{
+const tour=riverTour,b=tour.boat
+assert.deepEqual(mapPosition(tour.start),{lat:'42.008854° N',lon:'42.001392° E'})
+assert.deepEqual(mapPosition(tour.exit),{lat:'42.002836° N',lon:'42.001509° E'})
+for(const [x,s] of [[113.253263,980.61788],[116.727797,993.75364],[116.314162,985.182]]){
+ assert(Math.abs(x-tour.center(s))<tour.width(s))
+ assert(altitude(x,s)<tour.level(s)-.5)
+}
+for(const s of [603,310]){
+ const x=riverX(s)
+ assert(freeLine({x:x-9,s},{x:x+9,s},.65))
+ for(let j=-9;j<9;j+=.1){
+  const delta=Math.abs(floorLevel(x+j,s)-floorLevel(x+j+.1,s))
+  assert(delta<.12,'uneven approach '+s+' '+j+' '+delta)
+ }
+}
+start({...base,...tour.start,camp:5})
+assert(saba)
+action('KeyE')
+assert(voyage.tour&&voyage.crew)
+tour.draw();assert(b.rig.g.matrixWorld.elements.every(Number.isFinite))
+assert(tour.deck(save.x,save.s)>12)
+action('KeyT');action('KeyH');action('KeyE')
+assert(voyage.tour&&!player.eagle)
+let frames=0,under=false
+while(b.state==='tour'&&frames++<5100){
+ update(dt,false)
+ assert.equal(player.s,b.s)
+ assert.equal(saba.s,b.s)
+ assert(Math.abs(b.trim)<.23)
+ for(const a of [-1,0,1])assert(altitude(b.x+a,b.s)<b.level-.26,'bed '+b.s)
+ if(Math.abs(b.s-603)<3){
+  under=true
+  assert(bridgeHeight(603)-.55>b.level+2.45)
+  assert(Math.abs(b.x-riverX(603))<1)
+  assert.equal(floorLevel(b.x,603),bridgeHeight(603))
+ }
+ if(frames===800){checkpoint();assert(tour.deck(save.x,save.s)>12)}
+}
+assert(under);assert.equal(b.state,'landed')
+assert(b.s-3.21>312.75)
+action('KeyE')
+assert(!voyage)
+assert.equal(player.x,tour.exit.x);assert.equal(player.s,tour.exit.s)
+assert.equal(save.x,player.x);assert.equal(save.s,player.s)
+assert(floorLevel(player.x,player.s)>tour.level(player.s)+.6)
+const approach={x:130,s:player.s},road={x:130,s:310}
+for(const [from,to] of [[player,approach],[approach,road],[road,{x:118,s:310}]]){
+ assert(freeLine(from,to,.48))
+ let y=floorLevel(from.x,from.s)
+ for(let j=1;j<=60;j++){
+  const h=floorLevel(from.x+(to.x-from.x)*j/60,from.s+(to.s-from.s)*j/60)
+  assert(Math.abs(h-y)<.19,'drop on path to road '+j+' '+(h-y));y=h
+ }
+}
+keys={KeyW:true}
+for(let i=0;i<50;i++)update(dt,false)
+assert(player.x>tour.exit.x+1)
+keys={}
+assert.equal(b.state,'return')
+for(let i=0;i<3200;i++)tour.advance(dt)
+assert.equal(b.state,'ready');assert.equal(b.s,tour.start.s);assert.equal(b.x,tour.start.x)
+start({...base,x:112,s:tour.start.s})
+action('KeyE');assert(!voyage.crew)
+for(let i=0;i<4700&&voyage;i++)tour.tick(dt,false)
+assert(!voyage);assert.equal(b.state,'return')
+start(save);assert.equal(player.x,tour.exit.x);assert.equal(b.state,'ready')
+console.log('Tour passed. Seating, clearance, landing, walk-off, empty return, solo, auto-exit and reload.',frames/60,'sec')
+}
 
 `,ctx)

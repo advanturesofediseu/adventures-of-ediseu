@@ -234,7 +234,7 @@ function checkpoint(pendingScene=null){
  if(typeof woodYard!=='undefined')data.woodStock=woodYard.stock;
  if(typeof saveKupre==='function'&&player.kupre)data.kupre=saveKupre(player);
  data.herd=pastures.slice(0,8).map(a=>({foal:!!a.foal,expect:a.expect}));
- saveCoast(data);
+ saveCoast(data);if(voyage?.tour)riverTour.saveLocation(data);
  const written=crownSlot?storage.set('crown',crownSave=data):winterSlot?storage.set('winter',winterSave=data):storage.set('game',save=data);
  autosave=5;
  return written
@@ -261,7 +261,9 @@ function start(data){
  let offset=data.x-12*sin(data.s*.037)+6*sin(data.s*.067)-5*sin(data.s*.106);
  data={...data,s,x:pathX(s)+offset}
  }
- $('hud').classList.toggle('inn',false);offshore=null;voyage=null;$('hud').classList.toggle('boating',false);
+ $('hud').classList.toggle('inn',false);offshore=null;voyage=null;
+ if(typeof riverTour!=='undefined'){riverTour.reset();$('leaveBoat').style.display=''}
+ $('hud').classList.toggle('boating',false);
  waypoint=typeof navTarget==='function'?storage.get(crownSlot?'crownPin':winterSlot?'winterPin':'waypoint',null):null;camp=clamp(data.camp||0,0,14);found=data.found.slice();potions=data.potions;combat=false;shake=combo=surge=0;burst.length=0;shot=null;heading=data.heading||0;
  player=Object.assign(actor('ediseu'),{x:data.x,s:data.s,lastSwing:-10,hp:data.hp,stamina:100,angle:-heading,mounted:data.mounted??true,cooldown:0,immune:0});
  // Old saves could place a horse in the throne room. Keep the rider's position.
@@ -322,6 +324,10 @@ function aim(){
 }
 function action(k){
  if(wakePlayer())return;
+ if(mode==='play'&&typeof riverTour!=='undefined'){
+  if(k==='KeyE'&&riverTour.interact())return;
+  if(voyage?.tour)return
+ }
  if(mode==='play'&&player?.bathing&&k!=='KeyE')delete player.bathing;
  if(mode==='play'&&k==='KeyE'&&typeof headwaters!=='undefined'){
   if(headwaters.toggle(player)||treasure.open(player))return;
@@ -738,6 +744,7 @@ function update(dt,draw=true,elapsed=dt){
   lastDraw=now;return
  }
  now+=dt;
+ if(typeof riverTour!=='undefined'&&riverTour.boat.state==='return')riverTour.advance(dt);
  if(typeof easternPass!=='undefined')easternPass.tick(dt,player);
  // Flight and boarding bypass the ground simulation. Keep the surf fade
  // continuous on those paths too, including when flying back inland.
@@ -749,7 +756,7 @@ function update(dt,draw=true,elapsed=dt){
  if(player.fishing)fishTick(player,dt);
  if(player.reeling&&((player.reeling.t+=dt)>.72||player.attack||player.guard||player.mounted||player.eagle||player.traverse||player.fishing))player.reeling=null;
  if(player.s>986&&player.x<390&&typeof polarTick==='function')polarTick(dt);
- satchel?.tick(elapsed);meteorTick(elapsed);if(offshore){seaTick(dt,draw);return}if(voyage){riverTick(dt,draw);return}let p=player;let ridingLocked=p.launch||mountTick(dt);p.rear=Math.max(0,(p.rear||0)-dt);if(p.rear)ridingLocked=true;
+ satchel?.tick(elapsed);meteorTick(elapsed);if(offshore){seaTick(dt,draw);return}if(voyage?.tour){riverTour.tick(dt,draw);return}if(voyage){riverTick(dt,draw);return}let p=player;let ridingLocked=p.launch||mountTick(dt);p.rear=Math.max(0,(p.rear||0)-dt);if(p.rear)ridingLocked=true;
  if(toastTime>0&&(toastTime-=dt)<=0)$('toast').textContent='';
  if(barkTime>0&&(barkTime-=dt)<=0)$('bark').hidden=true;
  if(p.launch){
@@ -950,7 +957,11 @@ function hud(a){
  if(typeof woodYard!=='undefined'&&!p.mounted&&!combat&&distance(p,woodYard.worker)<3)$('hint').textContent=L('T · Koxi — Woodcutter','T · კოქსი — შეშის მჭრელი');
  if(!combat&&inCottage(p))$('hint').textContent=L('Martvili   ·   Walk through the open door to leave','მარტვილი   ·   გასასვლელად ღია კარში გაიარე');
  const elder=nearbyElder(p),local=typeof snowVillage!=='undefined'&&snowVillage.nearby(p);
- if(typeof headwaters!=='undefined'&&headwaters.canRest(p)){
+ if(typeof riverTour!=='undefined'&&riverTour.near(p)){
+  const ready=riverTour.boat.state==='ready';
+  $('hint').textContent=ready?L('E · River tour to Martvili bridge','E · მდინარის ტური მარტვილის ხიდამდე'):L('Boat returning','ნავი ბრუნდება');
+  if(touch)$('boatAction').textContent=L('Board','ჩაჯდომა')
+ }else if(typeof headwaters!=='undefined'&&headwaters.canRest(p)){
   const text=p.bathing?L('Leave hot spring','დატოვე წყარო'):L('Relax in hot spring','დაისვენე ცხელ წყაროში');
   $('hint').textContent='E · '+text;if(touch)$('boatAction').textContent=text
  }else if(typeof treasure!=='undefined'&&treasure.near(p)){

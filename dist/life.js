@@ -162,6 +162,13 @@ function resetLife(){
 }
 // Resuming indoors must not create a horse in the room or block the door.
 function hitchOutside(h,p,side){
+ if(typeof riverTour!=="undefined"&&!p.mounted){
+  const upper=distance(p,riverTour.start)<6,lower=distance(p,riverTour.exit)<5;
+  if(upper||lower){
+   const bank=upper?{x:103,s:985.6+side*2.1}:{x:131.5+side*1.22,s:318.34};
+   Object.assign(h,safeSpot(bank,.78,2)||bank,{angle:side>0?pi:0});return true
+  }
+ }
  const lot=inCottage(p)||inCottage(h);
  if(!lot)return false;
  const curb=cottagePoint(lot,side*(lot.w/2-1.48),lot.d/2+3.71);
@@ -794,7 +801,7 @@ function partnerHorse(){
  const a=saba;
  let h=companionMount={x:a.x,s:a.s,phase:0,speed:0,angle:a.angle,state:a.mounted?'ridden':'waiting'};
  if(!a.mounted){
-  if(inCottage(player)&&hitchOutside(h,player,1))return h;
+  if(hitchOutside(h,player,1))return h;
   if(isleAt(player.x,player.s)||offshore)return Object.assign(h,shoreSpot(player));
   if(inAudience(player.x,player.s))return Object.assign(h,{x:-61,s:952,angle:0});
   for(let k of [0,-.75,.75,1.6,-1.6,pi]){

@@ -7,7 +7,7 @@ const headwaters=(()=>{
  const pin={id:'cascade',x:98,s:1000,en:'Highland Falls',ka:'მთის ჩანჩქერი'};
  const source=s=>114+4*sin((s-1025)*.084);
  const radius=(q,x,s)=>Math.hypot((x-q.x)/q.w,(s-q.s)/q.h);
- const runY=s=>waterLevel(s)+(12-waterLevel(s))*seaSmooth((s-965)/22);
+ const runY=s=>typeof riverTour!=="undefined"?riverTour.level(s):waterLevel(s)+(12-waterLevel(s))*seaSmooth((s-965)/22);
  function grade(x,s,y){
   if(s<961||s>1112||x<64||x>162)return y;
   const out=Math.abs(x-riverX(s)),channel=Math.abs(x-source(s));
@@ -108,7 +108,7 @@ const headwaters=(()=>{
   function sheet(q,mat){
    grid(g,'Spring',mat,56,9,(u,v)=>[q.x+q.w*1.11*v*sin(2*pi*u),q.y,-q.s-q.h*1.11*v*cos(2*pi*u),u,v],true,true)
   }
-  sheet(pool,water);
+  if(typeof riverTour==="undefined")sheet(pool,water);
   for(const q of springs){
    sheet(q,ink('polarWater',0,0,255,255,.14,0x78ffcb));
    for(let i=0;i<26;i++){
@@ -117,7 +117,7 @@ const headwaters=(()=>{
     oval3(g,'Mineral rim',rock,x,q.y+.11,-s,.7,.22+.19*cos(i*3.1),.66,7,4)
    }
   }
-  grid(g,'River outlet',water,12,40,(u,v)=>{
+  if(typeof riverTour==='undefined')grid(g,'River outlet',water,12,40,(u,v)=>{
    const s=964+31*v;return [riverX(s)+(u-.5)*11,runY(s),-s,u,v]
   },true);
   grid(g,'Meltwater feed',water,12,48,(u,v)=>{
