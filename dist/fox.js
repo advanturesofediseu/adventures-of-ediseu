@@ -83,7 +83,7 @@ function foxTick(a,d2,dt){
 }
 function makeFox(a){
  const g=joint(null,'Red fox'),legs=[],ears=[],eyes=[],lashes=[],smile=[];
- const orange=paint(a.kind===2?0xcd5620:0xe77529),honey=paint(0xff9e45),cream=paint(0xffefd2),
+ const orange=paint(a.kind===2?0xcd5620:0xe77529),cream=paint(0xffefd2),
   socks=paint(0x422921),inkBlack=paint(0x1d1514,.19),pink=paint(0xe4ab81);
  // Cross-sections from the tail end toward the nose, with a separate belly.
  function coat(parent,name,mat,rows,lo=0,hi=2*pi){
@@ -167,5 +167,5 @@ function strokeFox(r,state){
  const w=strokeMix(state.stroke);
  if(!w)return;
  const fox=poseFox(state.fox);
- reachForPet(r,fox.head.localToWorld(new T.Vector3(0,.15,.016+.052*cos(state.stroke*6.7))),w)
+ reachForPet(r,fox.head.localToWorld(petWorldPoint.set(0,.15,.016+.052*cos(state.stroke*6.7))),w)
 }

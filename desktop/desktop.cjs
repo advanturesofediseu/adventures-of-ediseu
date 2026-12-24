@@ -23,7 +23,7 @@ async function launch(){
  const win=new BrowserWindow({
   width:1366,height:820,minWidth:800,minHeight:540,backgroundColor:'#10100e',
   autoHideMenuBar:true,webPreferences:{
-   sandbox:true,contextIsolation:true,nodeIntegration:false,
+   devTools:false,sandbox:true,contextIsolation:true,nodeIntegration:false,
    preload:path.join(__dirname,'preload.cjs')
   }
  });

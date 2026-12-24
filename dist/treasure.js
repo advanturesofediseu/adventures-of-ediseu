@@ -1,3 +1,4 @@
+const viewTreasure0={};
 // One active cache in each expansion sector and on each island, plus three in the old kingdom.
 // Persistent positions are per campaign slot. Rolling them never advances the scenery seed.
 const treasure=(()=>{
@@ -7,7 +8,8 @@ const treasure=(()=>{
   const col=i%5;
   zones.push({x:col?304+(col-.5)*639:-12,s:i<5?496:1584,w:263,h:432})
  }
- let chests=[],rig,burst=null;
+ const chests=[],slots=zones.map(()=>({x:0,s:0})),openingChest={q:{x:0,s:0},time:0};
+ let rig,burst=null;
  function canStand(q,z){
   if(!q||!Number.isFinite(q.x)||!Number.isFinite(q.s))return false;
   const {x,s}=q;
@@ -36,22 +38,24 @@ const treasure=(()=>{
   }
  }
  function reset(data){
-  chests=[];burst=null;
+  chests.length=0;burst=null;
   for(const [i,z] of zones.entries()){
    const q=data?.[i];
-   chests.push(canStand(q,z)&&chests.every(b=>distance(q,b)>30)?{x:q.x,s:q.s}:place(z))
+   const pos=canStand(q,z)&&chests.every(b=>distance(q,b)>30)?q:place(z);
+   chests.push(Object.assign(slots[i],pos))
   }
   warmEffect('treasure')
  }
  function near(p){
   if(!p||combat||p.mounted||p.roof||p.flight||rideTransition||p.traverse||p.eagle||p.launch||p.attack||p.dodge||p.tavern||offshore||voyage)return;
-  return chests.find(q=>Math.abs(p.x-q.x)<2.4&&distance(p,q)<2.4&&freeLine(p,q,.15))
+  for(const q of chests)if(Math.abs(p.x-q.x)<2.4&&distance(p,q)<2.4&&freeLine(p,q,.15))return q
  }
  function open(p){
   const q=near(p);if(!q)return false;
-  const i=chests.indexOf(q),next=place(zones[i],q);
+  const next=place(zones[chests.indexOf(q)],q);
   if(!next)return false;
-  chests[i]=next;burst={q,time:now};satchel.addCoins(15);checkpoint();
+  burst=openingChest;burst.time=now;burst.q.x=q.x;burst.q.s=q.s;
+  q.x=next.x;q.s=next.s;satchel.addCoins(15);checkpoint();
   effect('treasure',.14);
   announce(L('Treasure found · +15 gold','განძი · +15 ოქრო'),2.5);
   return true
@@ -88,7 +92,7 @@ const treasure=(()=>{
    if(opening&&(!burst||age>1.05))continue;
    const q=opening?burst.q:chests[i];
    if(Math.abs(q.x-viewX)>62||Math.abs(q.s-viewS)>62)continue;
-   const v=locationOf(q);if(v.s<-.8||Math.abs(v.x)>v.s*W/(2*F)+2)continue;
+   const v=locationOf(q,viewTreasure0);if(v.s<-.8||Math.abs(v.x)>v.s*W/(2*F)+2)continue;
    const {box,lid,spark}=rig??=model(),y=floorLevel(q.x,q.s);
    box.position.set(q.x,y-.032,-q.s);box.rotation.y=q.x*.3;
    box.scale.setScalar(opening?1-seaSmooth((age-.4)/.38):1);

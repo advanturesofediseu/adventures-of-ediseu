@@ -39,7 +39,7 @@ function load(q={}){keys={};start({...base,...q})}
   meteorTick(meteorWait+.01);assert(shower)
  }
  assert(times.size>1)
- console.log('Timed meteor showers, world projection and save persistence passed')
+ console.info('Timed meteor showers, world projection and save persistence passed')
  for(const level of [3,4]){
   load({camp:level-1})
   action('KeyE');step(60);assert.equal(offshore.boat,fleet[0])
@@ -68,7 +68,7 @@ function load(q={}){keys={};start({...base,...q})}
   }
   function kinDirection(root){return new T.Vector3(0,0,1).transformDirection(root.matrixWorld)}
   keys={KeyW:true};step(540)
-  console.log('Level',level,'fast rowing',top,'turtle',b.speed)
+  console.info('Level',level,'fast rowing',top,'turtle',b.speed)
   assert(Math.abs(b.speed-top*2)<.001)
   const tips=[]
   for(let j=0;j<24;j++){
@@ -96,6 +96,6 @@ function load(q={}){keys={};start({...base,...q})}
  assert(landingAt(offshore.boat));action('KeyE');step(54)
  assert(!offshore&&dryDistance(player.x,player.s)>0)
  assert(drawn>0)
- console.log('Seating, strokes, steering, dive, resurfacing and shore exit passed')
+ console.info('Seating, strokes, steering, dive, resurfacing and shore exit passed')
 })()
 `,ctx)

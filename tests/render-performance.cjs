@@ -43,7 +43,7 @@ g.computeBoundingBox=()=>{g.boundingBox={min:{x:-1,y:-1,z:-1},max:{x:1,y:1,z:1}}
 assert(!hidden(g,m));depth.fill(.2);assert(hidden(g,m))
 depth[60*240+120]=0;assert(!hidden(g,m))
 m[14]=-.3;assert(!hidden(g,m));m[14]=3;assert(hidden(g,m))
-console.log('Passed renderer batch reuse, single/multiple draw selection, fade and depth bounds')
+console.info('Passed renderer batch reuse, single/multiple draw selection, fade and depth bounds')
 
 const ranges=[]
 gl.getExtension=name=>name==='WEBGL_multi_draw'?{
@@ -65,12 +65,20 @@ const tiles=[patch(-10),patch(-12),patch(-15),patch(10)]
 function draw(visible){terrain.begin(0);for(const o of visible)terrain.queue(o,false,0);terrain.flush()}
 draw(tiles);draw([tiles[1]]);draw([tiles[0],tiles[2]]);draw([tiles[3]])
 assert.deepEqual(ranges,[[[9],[0]],[[3],[6]],[[3,3],[0,12]]])
+// Interleaved architecture materials share a VAO, never a draw state.
+const houses=[patch(-10),patch(-12),patch(-15),patch(-17)];
+for(const [i,o] of houses.entries()){
+ o.userData.staticArchitecture=true;
+ o.userData.ink={source:'solid',tint:i===1?0xabc123:0xffffff};
+}
+ranges.length=0;draw(houses);draw([houses[1],houses[3]]);
+assert.deepEqual(ranges,[[[3,6],[0,12]],[[3],[6]],[[3],[6]],[[3],[18]]]);
 const tree={children:[{geometry:a,userData:{ink:{source:'solid',tint:0xffffff},planted:true}}]}
 traces.length=0;terrain.begin(0)
 terrain.plant(tree,m,.25);terrain.plant(tree,m,.75);terrain.flush()
 assert.equal(traces[0][4],.25);assert.equal(traces[0][20],.75)
 assert.deepEqual(traces[1],['group',2])
-console.log('Passed visible ranges, merged patches, skipped terrain and foliage fades')
+console.info('Passed visible ranges, merged patches, skipped terrain and foliage fades')
 
 const T=require('../dist/three.js')
 const village=read("village")
@@ -83,7 +91,7 @@ for(let t=0;t<100;t+=.5){
  ref.scale(new T.Vector3(o.h,o.h,o.h));ref.setPosition(o.x,o.y,-o.s)
  assert.deepEqual(actual,new Float32Array(ref.elements))
 }
-console.log('Passed 200 wind poses against Three.js')
+console.info('Passed 200 wind poses against Three.js')
 
 // A long visit to one biome must allow an unused atlas to leave GPU
 // memory, while preserving the four landscape slots and the visible map.
@@ -114,7 +122,7 @@ assert.equal(tracked.textureBytes,one)
 frame('old')
 assert.equal(uploads,count+1)
 assert.equal(tracked.textureBytes,both)
-console.log('Passed landscape binding reuse, mip accounting, cold eviction and re-upload')
+console.info('Passed landscape binding reuse, mip accounting, cold eviction and re-upload')
 
 const fireCalls=[]
 gl.depthMask=v=>fireCalls.push(v)
@@ -125,4 +133,4 @@ renderer.flushFire()
 renderer.flushFire()
 assert.deepEqual(fireCalls,[false,['TRIANGLE_STRIP',4,2],true])
 assert.equal(traces.at(-1)[9],6)
-console.log('Passed batched fire submission and depth write restoration')
+console.info('Passed batched fire submission and depth write restoration')

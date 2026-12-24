@@ -12,7 +12,7 @@ function display(s){
  for(const id of ['verify','restore','check'])$(id).disabled=busy;
  $('restore').hidden=!s.rollback;
  $('play').disabled=s.phase==='working';
- $('play').querySelector('em').textContent=s.phase==='available'?'Play current':s.phase==='ready'||s.phase==='working'?'Play':'Play offline';
+ $('play').querySelector('em').textContent=s.phase==='available'?'Skip & play':s.phase==='ready'||s.phase==='working'?'Play':'Play offline';
  meter.hidden=s.phase!=='download';meter.value=s.total?s.done/s.total:0;
  $('detail').textContent=s.phase==='download'?units(s.done)+' / '+units(s.total)+(s.speed?'   •   '+units(s.speed)+'/s':''):
   s.phase==='available'?units(s.total)+' to download • Optional':s.phase==='ready'?'Version '+s.version+' installed   •   '+(s.source||'Local game'):'Your saves stay on this computer.';

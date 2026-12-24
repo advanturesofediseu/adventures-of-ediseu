@@ -1,3 +1,4 @@
+const viewForaging0={};
 // Orchard coordinates and node IDs are deterministic across checkpoint reloads.
 // This generator never advances the campaign's random stream.
 const forageRules={reach:3,near:1.85,aim:.8,maxFruit:3};
@@ -78,7 +79,7 @@ function createForaging(){
     for(const p of plots){
       const far=p.tree?100:36;
       if(Math.abs(viewX-p.x)>far||Math.abs(viewS-p.s)>far)continue;
-      const q=locationOf(p);
+      const q=locationOf(p,viewForaging0);
       if(q.s< -2||q.s>far||Math.abs(q.x)>q.s*W/(2*F)+3)continue;
       const distant=q.s>detailRange;
       if(p.tree)render(p.item+(distant?'TreeFar':'Tree'),p);

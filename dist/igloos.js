@@ -1,3 +1,4 @@
+const viewIgloos0={};
 // The snow houses cluster on the east shelf of the third lake. The courtyard
 // stays clear of the fishing ledge and the bear's approach on the south bank.
 const snowVillage=(()=>{
@@ -314,7 +315,7 @@ const snowVillage=(()=>{
  function draw(){
   if(Math.abs(viewS-pin.s)>82||Math.abs(viewX-pin.x)>82)return;
   for(const a of people){
-   const p=locationOf(a);
+   const p=locationOf(a,viewIgloos0);
    if(p.s< -1||p.s>(gpu?65:32)||Math.abs(p.x)>Math.max(0,p.s)*W/(2*F)+1)continue;
    const {body,face,coat}=a.rig??=makeHunter(a);
    const t=now+(a.woman?2:0),breath=.006*sin(t*1.89);

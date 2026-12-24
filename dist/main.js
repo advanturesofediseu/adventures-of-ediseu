@@ -122,12 +122,32 @@ function strike(){
  let p=player;if(p.attack>0||p.dodge>0||p.stamina<13||p.guard)return;
  p.attack=.49;p.stamina-=13;p.struck=false;combo=now-p.lastSwing<1.01?(combo+1)%3:0;p.lastSwing=now;noise(.32,.32,1550);tone(280,.21,.086,'triangle',65)
 }
+const moveAxes=[0,0];
 function input(){
  let x=+(keys.KeyD||keys.ArrowRight||0)-+(keys.KeyA||keys.ArrowLeft||0)+stickX,z=+(keys.KeyW||keys.ArrowUp||0)-+(keys.KeyS||keys.ArrowDown||0)+stickY;
- let n=Math.max(1,Math.hypot(x,z));return [x/n,z/n]
+ let n=Math.max(1,Math.hypot(x,z));moveAxes[0]=x/n;moveAxes[1]=z/n;return moveAxes
 }
 function face(a,x,z,dt){if(Math.abs(x)+Math.abs(z)<.015)return;let ang=Math.atan2(-x,z)-a.angle;a.angle+=Math.atan2(sin(ang),cos(ang))*Math.min(1,dt*16)}
-function sparksAt(a){for(let j=0;j<14;j++)burst.push({x:a.x,s:a.s,y:1.38,vx:rand()*6-3,v:rand()*4,life:.17+rand()*.24})}
+// Active particles occupy the prefix. Recycle expired slots in place.
+const sparkPool=Array.from({length:224},()=>({x:0,s:0,y:0,vx:0,v:0,life:0}));
+function sparksAt(a){
+ for(let j=0;j<14&&burst.length<sparkPool.length;j++){
+  const o=sparkPool[burst.length];
+  o.x=a.x;o.s=a.s;o.y=1.38;o.vx=rand()*6-3;o.v=rand()*4;o.life=.17+rand()*.24;
+  burst.push(o)
+ }
+}
+function advanceSparks(dt){
+ for(let i=burst.length-1;i>=0;i--){
+  const o=burst[i];
+  if((o.life-=dt)<=0){
+   const last=burst.pop();
+   if(i<burst.length){burst[i]=sparkPool[i]=last;sparkPool[burst.length]=o}
+   continue
+  }
+  o.x+=o.vx*dt;o.y+=o.v*dt;o.v-=dt*12
+ }
+}
 function hit(a,d){
  let p=player;if(p.struck||d>(p.mounted?3.45:2.84))return;
  let power=(combo===2?45:28)+Math.floor(coins/3)*4;
@@ -145,14 +165,17 @@ function enemyHit(a,d){
  p.hp-=(a.boss?24:13)*[.48,1,1.52][opts.difficulty];p.hurt=.41;p.immune=.59;shake=.123;noise(.4,.54,740);tone(115,.28,.23,'sawtooth',39);
  if(p.hp<=0){p.hp=0;menu('dead');tone(123,.93,.3,'triangle',48)}
 }
-function update(dt){
+function update(dt,draw=true){
  now+=dt;let p=player;
  toastTime-=dt;if(toastTime<=0)$('toast').textContent='';
  if(!combat&&camp<4&&p.s>camps[camp]-11){
  combat=true;p.mounted=false;p.dodge=p.attack=0;announce(camp===3?'Defeat the Iron Captain':'Ambush!',1.55);tone(90,.75,.28,'triangle',46);
  if(camp===3){story(2);return}
  }
- let [x,z]=input(),target=enemies.filter(a=>a.hp>0).sort((a,b)=>distance(p,a)-distance(p,b))[0],d=target?distance(p,target):999;
+ let [x,z]=input(),target,d=999;
+ for(const a of enemies)if(a.hp>0){
+  const range=distance(p,a);if(range<d){target=a;d=range}
+ }
  for(let k of ['attack','hurt','immune','cooldown','dodge'])p[k]=Math.max(0,p[k]-dt);
  p.guard=!!(keys.KeyK||keys.mouseGuard||keys.guardUntil>now)&&p.attack<=0&&p.dodge<=0&&p.stamina>3;
  let dash=(keys.ShiftLeft||keys.ShiftRight)&&p.stamina>2&&!p.guard&&(x||z)&&!combat;
@@ -209,18 +232,20 @@ function update(dt){
  cam.y+=((p.mounted?3.32:2.58)+surge*1.53-cam.y)*k;
  cam.s=Math.min(p.s-3.81,cam.s);
  cam.hz=H*(.316-.133*surge);shake*=Math.exp(-12*dt);cam.x+=shake*(rand()-.5);cam.hz+=H*shake*(rand()-.5)*.56;
+ advanceSparks(dt);
+ if(!draw)return;
  render();
  for(let o of burst){
- o.x+=o.vx*dt;o.v-=dt*12;o.y+=o.v*dt;o.life-=dt;let q=F/(o.s-cam.s);
+ let q=F/(o.s-cam.s);
  ctx.fillStyle=rand()>.5?'#fffac7':'#ffad27';ctx.fillRect(W*.5+(o.x-cam.x)*q,cam.hz+(cam.y-o.y)*q,3,4)
  }
- burst=burst.filter(o=>o.life>0);hud(target)
+ hud(target)
 }
 function hud(a){
  let p=player;
  $('hp').style.width=p.hp+'%';$('energy').style.width=p.stamina+'%';
  $('damage').style.opacity=p.hurt*1.65;
- $('zone').textContent=zones[camp];$('task').textContent=combat?(camp===3?'Defeat the Iron Captain':'Raiders left  ·  '+enemies.filter(a=>a.hp>0).length):camp===4?'Enter the city':'Reach the '+['forest pass','watchtower','outpost','city gate'][camp]+'  ·  '+Math.max(0,Math.round(camps[camp]-p.s))+' m';
+ $('zone').textContent=zones[camp];$('task').textContent=combat?(camp===3?'Defeat the Iron Captain':'Raiders left  ·  '+enemies.reduce(countLiving,0)):camp===4?'Enter the city':'Reach the '+['forest pass','watchtower','outpost','city gate'][camp]+'  ·  '+Math.max(0,Math.round(camps[camp]-p.s))+' m';
  $('foe').hidden=!combat||!a;if(combat&&a){$('enemyName').textContent=a.boss?'Iron Captain':'Raider';$('enemyHP').style.width=clamp(a.hp/a.max*100,0,100)+'%'}
  $('hint').textContent=touch?(combat?'Block when the diamond appears':''):combat?'J  Strike     ·     K  Block     ·     Space  Dodge':camp===4?'W   Enter the city':!p.mounted?'E   Call horse':p.s<15?'W A S D   Move     ·     Shift   Gallop     ·     E   Dismount':camp===0&&p.s<34?'Collect three sun shards to strengthen your sword':'';
  let c=$('radar').getContext('2d');c.clearRect(0,0,330,330);c.save();c.translate(165,165);
@@ -233,7 +258,16 @@ function hud(a){
  if(!combat){let goal=camps[camp]||263;c.save();c.translate((road(goal)-p.x)*6,-Math.min(117,(goal-p.s)*6));c.rotate(.785);c.strokeStyle='#ffdf93';c.lineWidth=5;c.strokeRect(-10,-10,20,20);c.restore()}
  c.rotate(-p.angle);c.beginPath();c.moveTo(0,-19);c.lineTo(12,13);c.lineTo(0,8);c.lineTo(-12,13);c.closePath();c.fillStyle='#fffce3';c.fill();c.restore()
 }
-function tick(t){let dt=Math.min(.065,(t-last)*.001);last=t;if(mode==='play')update(Math.max(.001,dt))}
+function countLiving(n,a){return n+(a.hp>0)}
+let siegeDebt=0;
+function tick(t){
+ const gap=(t-last)*.001;last=t;
+ if(mode!=='play'||document.hidden){siegeDebt=0;return}
+ siegeDebt+=Math.min(gap>.5?1/60:Math.max(gap,0),0.05);
+ const steps=Math.min(12,Math.floor((siegeDebt+1e-9)*240));
+ siegeDebt=Math.max(0,siegeDebt-steps/240);
+ for(let i=0;i<steps&&mode==='play';i++)update(1/240,i===steps-1)
+}
 addEventListener('contextmenu',e=>e.preventDefault())
 addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&mode==='play'&&!e.target.closest('button')){if(e.button===0){keys.KeyJ=true;action('KeyJ')}}})
 addEventListener('mousedown',e=>{if(e.button===2&&mode==='play'&&!e.target.closest('button')){keys.mouseGuard=true;keys.guardUntil=now+.38;player.attack=0}})

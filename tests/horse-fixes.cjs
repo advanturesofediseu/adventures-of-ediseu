@@ -28,12 +28,12 @@ reset({mounted:true});action('KeyE');step(45);action('KeyE');step(70)
 assert(player.mounted&&saba.mounted)
 
 for(let i=0;i<4;i++){action('KeyE');step(4);action('KeyE');step(48);assert(!player.mounted);action('KeyE');step(120);assert(player.mounted&&saba.mounted);assert(distance(player,saba)>1.2)}
-console.log('Momentum, midair sound, wait/follow, held movement, reload, rapid mount cycles passed')
+console.info('Momentum, midair sound, wait/follow, held movement, reload, rapid mount cycles passed')
 start({...base,mounted:true});keys={};step(15);
 let old={x:saba.x,s:saba.s,angle:saba.angle}
 keys={KeyC:true};step(100)
 assert.equal(distance(saba,old),0);assert.equal(saba.angle,old.angle);
-console.log('Turning the camera moved Saba by',distance(saba,old),'m and rotated him',saba.angle-old.angle)
+console.info('Turning the camera moved Saba by',distance(saba,old),'m and rotated him',saba.angle-old.angle)
 start({...base,mounted:true});keys={KeyW:true,ShiftLeft:true}
 let slide=0,turn=0,closest=100,maxGap=0
 for(let j=0;j<120;j++){
@@ -44,7 +44,7 @@ for(let j=0;j<120;j++){
  closest=Math.min(closest,d);maxGap=Math.max(maxGap,d)
  if(a.speed>.5)slide=Math.max(slide,Math.abs((a.x-x)*cos(a.angle)+(a.s-s)*sin(a.angle))*30)
 }
-console.log('Max slide',slide,'largest turn',turn,'distance from player',closest,maxGap)
+console.info('Max slide',slide,'largest turn',turn,'distance from player',closest,maxGap)
 
 assert(closest>=1.45&&turn<.16&&slide<.01&&maxGap<7,'riding formation')
 reset({mounted:true})
@@ -65,7 +65,7 @@ for(let [x,s] of [[0,0],[-104,78],[-103.8,61],[pathX(358),358],[-104,86],[157,43
  }
  assert.deepEqual(stats,[], 'mount at '+x+','+s+' '+stats.join(' '))
 }
-console.log('Both riders across 11 locations and 8 headings passed')
+console.info('Both riders across 11 locations and 8 headings passed')
 reset({mounted:true})
 const rig=human('ediseu'),pivot=joint(null,'Slope');pivot.add(rig.body)
 const neck=new T.Vector3(0,.52,-.15),hem=new T.Vector3()
@@ -81,5 +81,5 @@ for(let i=0;i<=60;i++){
   assert(hem.y<shoulder.y-.16,'cloak lifted above saddle at '+i)
  }
 }
-console.log('Cloak shoulder and hem passed through takeoff, crest and landing')
+console.info('Cloak shoulder and hem passed through takeoff, crest and landing')
 `,ctx)

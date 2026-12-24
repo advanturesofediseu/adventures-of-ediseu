@@ -1,0 +1,1 @@
+PC v66 improves camera collision queries, animation buffer reuse, effect pooling and static building batching. Gameplay uses bounded fixed time steps. Saves and graphics settings remain compatible.

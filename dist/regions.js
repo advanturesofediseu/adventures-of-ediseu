@@ -1,3 +1,4 @@
+const viewRegions0={}, viewRegions1={}, viewRegions2={}, viewRegions3={}, viewRegions4={}, viewRegions5={}, viewRegions6={}, viewRegions7={}, viewRegions8={};
 // Expansion regions preserve all existing campaign coordinates and checkpoint keys.
 const LIMITS={minX:-416,maxX:304,minS:-48,maxS:1040};
 const landmarks=[
@@ -475,8 +476,7 @@ const royalRug=ink('court-art',4,4,621,621,.04),
  vineGold=ink('court-art',633,6,1248,621,.32),
  fleeceMural=ink('court-art',4,630,621,1247,.05),
  marbleCourt=ink('court-art',632,632,1247,1247,.27,0xcdced6),
- plum=ink('mantle',184,316,365,513,.09,0x972938),
- obsidian=paint(0x26191b,.13);
+ plum=ink('mantle',184,316,365,513,.09,0x972938);
 const royalSeat={x:-104,s:100.72,top:.8};
 function royalRise(x,s){
  if(s<97.66)return 0;
@@ -1013,7 +1013,10 @@ function addRegions(){
  // separate articulated doors. Avoid a draw call for every stone or candle.
  for(let o of structures){
  if(o.palace||o.g.name==='Ksani Royal Palace · interior'||o.g.children.length<5)continue;
- o.g=bakeScenery(o.g);o.g.updateMatrixWorld()
+ o.g=bakeScenery(o.g);o.g.updateMatrixWorld();
+ // Only these meshes have all transforms baked into world-space vertices.
+ // The door, furniture, interiors and distance substitutes remain independent.
+ for(const child of o.g.children)child.userData.staticArchitecture=true
  }
 }
 // Static walls are indexed once. References retain the original barrier order
@@ -1024,7 +1027,7 @@ function localWalls(x,s){
  if(wallCount!==barriers.length){
   wallCells.clear();wallCount=barriers.length;
   for(const o of barriers){
-   const w=o.w*.5+2,d=o.d*.5+2;
+   const w=o.w*.5+12,d=o.d*.5+12;
    for(let j=Math.floor((o.s-d)/24);j<=Math.floor((o.s+d)/24);j++)
    for(let i=Math.floor((o.x-w)/24);i<=Math.floor((o.x+w)/24);i++){
     let k=i+j*64;if(!wallCells.has(k))wallCells.set(k,[]);wallCells.get(k).push(o)
@@ -1054,7 +1057,7 @@ function renderStructures(indoor=false){
  const soft=typeof gpu==='undefined'||!gpu;
  for(let o of structures){if(indoor&&!o.palace&&o.g.name!=='Ksani Royal Palace · interior'&&(U>-.2||viewS>99||Math.abs(viewX+104)>8))continue;
  if(!indoor&&o.outline&&(viewX-o.x)**2+(viewS-o.s)**2>=((typeof gpu==='undefined'||!gpu)?104:184)**2)continue;
- let q=locationOf(o);if(q.s< -o.r||q.s>((typeof gpu==='undefined'||!gpu)?185:341)+o.r||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+o.r)continue;
+ let q=locationOf(o,viewRegions0);if(q.s< -o.r||q.s>((typeof gpu==='undefined'||!gpu)?185:341)+o.r||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+o.r)continue;
  const low=o.mosini?(viewX-o.x)**2+(viewS-o.s)**2>(soft?18:72)**2:q.s>(soft&&opts.adaptive&&typeof scale3!=="undefined"&&scale3<.56?25:soft?38:99);
  drawTree(o.far&&low&&o.r<35?o.far:o.g);
  if(o.chamber&&!low&&q.s<16){drawTree(o.step);drawTree(o.chamber)}
@@ -1189,21 +1192,39 @@ function drawMountains(){
 
 // Shared by path planning, camera sweeps and combat occlusion. Work in the
 // existing world bins, testing only potentially blocking objects.
-function obstaclesNear(x,s,r){
- const obs=[];
- nearby(x,s,r+6,b=>{if(b.hit&&Math.abs(b.x-x)<r+b.hit&&Math.abs(b.s-s)<r+b.hit)obs.push(b)});
- for(let b of r<=2?localWalls(x,s):barriers)if(Math.abs(b.x-x)<r+b.w/2&&Math.abs(b.s-s)<r+b.d/2)obs.push(b);
+function obstaclesNear(x,s,r,obs=[]){
+ obs.length=0;
+ const reach=r+6;
+ for(let j=Math.floor((s-reach)/24);j<=Math.floor((s+reach)/24);j++)
+ for(let i=Math.floor((x-reach)/24);i<=Math.floor((x+reach)/24);i++){
+  const group=buckets.get(i+j*64);
+  if(!group)continue;
+  for(let k=0;k<group.length;k++){
+   const b=group[k];
+   if(b.hit&&Math.abs(b.x-x)<r+b.hit&&Math.abs(b.s-s)<r+b.hit)obs.push(b)
+  }
+ }
+ const walls=r<=12?localWalls(x,s):barriers;
+ for(let k=0;k<walls.length;k++){
+  const b=walls[k];
+  if(Math.abs(b.x-x)<r+b.w/2&&Math.abs(b.s-s)<r+b.d/2)obs.push(b)
+ }
  return obs
+}
+const sightObstacles=[],pointObstacles=[];
+function pointOpen(x,s,r,reach=2){
+ return clearPoint(x,s,r,obstaclesNear(x,s,reach,pointObstacles))
 }
 function clearPoint(x,s,r,obs,overWater=false){
  if((!overWater&&dryDistance(x,s)<(x< -448?.45:3.25))||x>worldEdge.maxX||s<worldEdge.minS||s>worldEdge.maxS||canyonWeight(s)>.7&&Math.abs(x-riverX(s))<19.2)return false;
- for(let b of obs){
+ for(let k=0;k<obs.length;k++){
+  const b=obs[k];
   let dx=x-b.x,dz=s-b.s;
   if(b.hit?dx*dx+dz*dz<(r+b.hit)**2:Math.abs(dx)<b.w/2+r&&Math.abs(dz)<b.d/2+r)return false
  }
  return true
 }
-function freeLine(a,b,r,obs=obstaclesNear(a.x,a.s,distance(a,b)+1)){
+function freeLine(a,b,r,obs=obstaclesNear(a.x,a.s,distance(a,b)+1,sightObstacles)){
  let n=Math.ceil(distance(a,b)/.27);
  for(let j=1;j<=n;j++)if(!clearPoint(a.x+(b.x-a.x)*j/n,a.s+(b.s-a.s)*j/n,r,obs))return false;
  return true
@@ -1218,23 +1239,34 @@ function safeSpot(a,r=.46,range=6){
 }
 // Bounded local search with a direct-path fast path. Compress the route
 // into visible corners to avoid zig-zags and keep turns away from walls.
+const pathMoves=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const routeQueue=[],routeSeen=new Set(),routeObstacles=[];
+const routeNodes=Array.from({length:128},()=>({x:0,s:0,i:0,j:0,g:0,f:0,parent:null}));
 function walkRoute(a,b,r=.46){
- let length=distance(a,b),step=length>18?1:.59,obs=obstaclesNear(a.x,a.s,length+9);
+ let length=distance(a,b),step=length>18?1:.59,obs=obstaclesNear(a.x,a.s,length+9,routeObstacles);
  if(!clearPoint(b.x,b.s,r,obs))return null;
  if(freeLine(a,b,r,obs))return [b];
- let queue=[],seen=new Set(),start={x:a.x,s:a.s,i:0,j:0,g:0,f:length};
+ const queue=routeQueue,seen=routeSeen,start=routeNodes[0];
+ queue.length=0;seen.clear();start.x=a.x;start.s=a.s;start.f=length;
+ let used=1;
  queue.push(start);
  for(let count=0;queue.length&&count<950;count++){
   let best=0;for(let i=1;i<queue.length;i++)if(queue[i].f<queue[best].f)best=i;
   let p=queue[best];queue[best]=queue.at(-1);queue.pop();
   if(distance(p,b)<step*4&&freeLine(p,b,r,obs)){
-   let route=[b];while(p){if(!freeLine(p,route[0],r,obs))route.unshift(nextCorner);var nextCorner=p;p=p.parent}return route
+   const route=[b];let nextCorner=p;
+   while(p){
+    if(!freeLine(p,route[0],r,obs))route.unshift({x:nextCorner.x,s:nextCorner.s});
+    nextCorner=p;p=p.parent
+   }
+   return route
   }
-  for(let [dx,ds] of [[1,0],[0,1],[-1,0],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+  for(let [dx,ds] of pathMoves){
    let i=p.i+dx,j=p.j+ds,id=i*2048+j;if(seen.has(id))continue;
-   let q={x:a.x+i*step,s:a.s+j*step,i,j,g:p.g+step*(dx*ds?1.4142:1),parent:p};
+   const q=routeNodes[used]??={};
+   q.x=a.x+i*step;q.s=a.s+j*step;q.i=i;q.j=j;q.g=p.g+step*(dx*ds?1.4142:1);q.parent=p;
    if(q.g>length+22||Math.hypot(i,j)*step>length+8||!freeLine(p,q,r,obs))continue;
-   q.f=q.g+distance(q,b)*1.14;seen.add(id);queue.push(q)
+   used++;q.f=q.g+distance(q,b)*1.14;seen.add(id);queue.push(q)
   }
  }
  return null
@@ -1318,7 +1350,7 @@ function royalCrest(g,x,y,z,r){
  button3(seal,'Garnet',paint(0xaf2117,.83),0,0,r*.36,r*.17)
 }
 function palaceExpansion(keep){
- const silk=ink('king-turnaround',1102,356,1198,652,0,0xb66a68),oak=ink('soils',642,673,1234,1174,.18,0x905f47),ivory=paint(0xd6bf92,.09);
+ const oak=ink('soils',642,673,1234,1174,.18,0x905f47),ivory=paint(0xd6bf92,.09);
  const flame=paint(0xffda7a,.94);
  for(let side of [-1,1]){
   let X=-104+side*9.5;
@@ -1972,7 +2004,7 @@ function swimSea(v,dt){
   p.x=Math.max(worldEdge.minX,q.x);p.s=clamp(q.s,worldEdge.minS,worldEdge.maxS)
  }
 }
-function seaTick(dt,draw){
+function seaTick(dt,draw,frameDt=dt){
  const v=offshore;
  if(toastTime>0&&(toastTime-=dt)<=0)$('toast').textContent='';
  if(v.diving&&(v.diving.time+=dt)>1.72)v.diving=null;
@@ -1982,7 +2014,7 @@ function seaTick(dt,draw){
  if(!offshore)return;
  if(!v.motion&&(autosave-=dt)<0)checkpoint();
  if(draw){
-  seaView(v,dt);lastDraw=now;
+  seaView(v,frameDt);lastDraw=now;
   if(now-lastHud>.1||now<lastHud){lastHud=now;seaHud(v)}
   drawMap(false)
  }
@@ -2060,7 +2092,7 @@ function drawFleet(){
  if(offshore?.buddy&&!offshore.motion&&!offshore.boat)seaArcher(null,0,offshore);
  if(!fleet.length||viewX> -210)return;
  for(let b of fleet){
-  let q=locationOf(b);
+  let q=locationOf(b,viewRegions1);
   if(q.s< -5||q.s>105||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+6)continue;
   const close=q.s<42;
   seaHull(b,close);
@@ -2105,45 +2137,49 @@ function swimCycle(state,speed,amount=1){
  const move=seaSmooth(speed/2.07),fly=state.swim,t=state.phase;
  const dip=.5+.5*cos(t-.56),dive=fly*move*dip;
  const pitch=.43+move*(.96+fly*(.36*dip-.19)+.022*sin(2*t));
- const c={t,move,fly,amount,pitch,
-  height:-.24+.153*move+.018*sin(2*t)-.174*dive**3+.054*fly*move*(1-dip),
-  head:.08+move*(.63+.13*sin(t))+.48*dive-.26*fly*move*(1-dip)-pitch,
-  roll:.47*move*(1-fly)*sin(t-.26),
-  breath:.97*move*(1-fly)*Math.max(0,-sin(t-.12))**2};
- c.limbs=[strokePath(c,-1),strokePath(c,1)];
+ const c=state.strokePose??=createStroke();
+ c.t=t;c.move=move;c.fly=fly;c.amount=amount;c.pitch=pitch;
+ c.height=-.24+.153*move+.018*sin(2*t)-.174*dive**3+.054*fly*move*(1-dip);
+ c.head=.08+move*(.63+.13*sin(t))+.48*dive-.26*fly*move*(1-dip)-pitch;
+ c.roll=.47*move*(1-fly)*sin(t-.26);
+ c.breath=.97*move*(1-fly)*Math.max(0,-sin(t-.12))**2;
+ strokePath(c,-1,c.limbs[0]);strokePath(c,1,c.limbs[1]);
  return c
 }
-function strokePath(c,side){
+function createStroke(){
+ return {limbs:Array.from({length:2},()=>({shoulder:new T.Quaternion(),elbow:new T.Quaternion()}))}
+}
+const swimAxis=new T.Vector3(),swimLower=new T.Quaternion(),swimTarget=new T.Quaternion();
+const strokeComponents=[0,0,0];
+function strokePath(c,side,out){
  const {t,move,fly,pitch,roll}=c,phase=t+(side>0?pi:0);
  const kick=(1-fly)*side*sin(3*t)+fly*sin(2*t-.62);
  const fold=(1-fly)*side*sin(3*t-.93)+fly*sin(2*t-1.54);
- const vectors=[];
+ const dir=strokeComponents;
  for(let j=0;j<6;j+=3){
-  const idle=j?[.16+.36*sin(t),-.5,.78]:[.79+.12*cos(t),-.49,.11+.39*sin(t)];
-  const dir=idle.map((x,k)=>{
+  dir[0]=j?.16+.36*sin(t):.79+.12*cos(t);
+  dir[1]=j?-.5:-.49;dir[2]=j?.78:.11+.39*sin(t);
+  for(let k=0;k<3;k++){
    const a=strokeSample(crawlKeys,phase,j+k),b=strokeSample(flyKeys,t,j+k);
    const fan=k===0?4*fly*(1-fly)*Math.abs(a-b)*.38:0;
-   return x+(a+fly*(b-a)+fan-x)*move
-  });
+   dir[k]+=(a+fly*(b-a)+fan-dir[k])*move
+  }
   if(j&&side>0)dir[0]+=.41*4*fly*(1-fly);
-  vectors.push(new T.Vector3(dir[0]*side,dir[1],dir[2]).normalize())
+  swimAxis.set(dir[0]*side,dir[1],dir[2]).normalize();
+  (j?swimLower:out.shoulder).setFromUnitVectors(swimDown,swimAxis)
  }
- // Undo torso pitch and roll, then solve each elbow relative to its upper
- // arm. Both the procedural hero and the imported archer use these targets.
- const shoulder=new T.Quaternion().setFromUnitVectors(swimDown,vectors[0]);
- const lower=new T.Quaternion().setFromUnitVectors(swimDown,vectors[1]);
- const elbow=shoulder.clone().invert().multiply(lower);
- shoulder.premultiply(strokeQ.setFromEuler(strokeEuler.set(pitch,roll,0)).invert());
- return {shoulder,elbow,wrist:.14+.17*sin(phase-.56)*(1-fly)+.11*fly*sin(t),
-  hip:(1-move)*(.55+.26*side*sin(t))+move*(.174*kick-.114),
-  knee:(1-move)*.56+move*(.07+.34*Math.max(0,fold)),
-  ankle:.43+.18*fold}
+ out.elbow.copy(out.shoulder).invert().multiply(swimLower);
+ out.shoulder.premultiply(strokeQ.setFromEuler(strokeEuler.set(pitch,roll,0)).invert());
+ out.wrist=.14+.17*sin(phase-.56)*(1-fly)+.11*fly*sin(t);
+ out.hip=(1-move)*(.55+.26*side*sin(t))+move*(.174*kick-.114);
+ out.knee=(1-move)*.56+move*(.07+.34*Math.max(0,fold));
+ out.ankle=.43+.18*fold
 }
 function strokeLimb(c,side){return c.limbs[side===1?1:0]}
 function archerArm(node,c,l,upper){
  // The imported skeleton uses +Y along its arm shafts.
  const flip=strokeQ.set(1,0,0,0);
- const target=upper?l.shoulder.clone().multiply(flip):flip.clone().multiply(l.elbow).multiply(flip);
+ const target=upper?swimTarget.copy(l.shoulder).multiply(flip):swimTarget.copy(flip).multiply(l.elbow).multiply(flip);
  node.quaternion.slerp(target,c.amount)
 }
 function seaArcher(b,pull,v){
@@ -2245,7 +2281,7 @@ function seaHero(v,b){
  r.cloak.rotation.x=0;
  root.updateMatrixWorld(true);
  if(b?.turtle){
-  root.quaternion.slerp(b.rig.g.quaternion.clone().multiply(strokeQ.setFromAxisAngle(oarUp,pi)),seat);
+  root.quaternion.slerp(swimTarget.copy(b.rig.g.quaternion).multiply(strokeQ.setFromAxisAngle(oarUp,pi)),seat);
   root.updateMatrixWorld(true);guideTurtle(b,r,seat)
  }
  else if(b&&seat>.97&&!m)for(let i=0;i<2;i++)setOar(b,1-i,oarHand.setFromMatrixPosition(r.arms[i].hand.matrixWorld));
@@ -2475,12 +2511,12 @@ function drawMire(){
  if(drownedGate&&Math.abs(viewX+207)<67&&Math.abs(viewS-505)<67)drawTree(drownedGate);
  const soft=typeof gpu==='undefined'||!gpu,range=soft?19:33;
  for(const tile of mireTiles){
-  const q=locationOf(tile);
+  const q=locationOf(tile,viewRegions2);
   if(q.s< -13||q.s>86||Math.abs(q.x)>q.s*.5*W/F+20)continue;
   if(tile.pool)drawGeometry(tile.pool,false,0);
   if(q.s>range+12)continue;
   for(const o of tile.plants){
-   const d=locationOf(o);
+   const d=locationOf(o,viewRegions3);
    if(d.s< -1||d.s>range||Math.abs(d.x)>d.s*.5*W/F+1.5)continue;
    if(!soft&&d.s>22&&o.kind==='Star lilies')continue;
    const g=marshPlant(o.kind,o.seed);
@@ -2493,10 +2529,10 @@ function mireLights(){
  if(mireMix<.01)return;
  ctx.save();ctx.globalCompositeOperation='screen';
  for(const tile of mireTiles){
-  const q=locationOf(tile);
+  const q=locationOf(tile,viewRegions4);
   if(q.s< -12||q.s>41||Math.abs(q.x)>q.s*.5*W/F+19)continue;
   for(const o of tile.lights){
-   const a=locationOf(o),d=a.s,t=o.phase+now*.68;
+   const a=locationOf(o,viewRegions5),d=a.s,t=o.phase+now*.68;
    if(d<2||d>30)continue;
    const f=F/d,x=W*.5+(a.x+.46*sin(t))*f;
    const h=.49+.63*sin(t*.69)**2+.13*cos(t*1.3);
@@ -2514,7 +2550,7 @@ function mireLights(){
  }
  // Concentric rings travel through the shallow water with each step.
  if(player&&mode==='play'&&mireDepth(player.x,player.s)>16&&altitude(player.x,player.s)<marshLevel){
-  const a=locationOf(player);
+  const a=locationOf(player,viewRegions6);
   if(a.s>1.25){
    const f=F/a.s,rate=player.mounted?1.37:1.08;
    ctx.lineWidth=.85;ctx.strokeStyle='#a8dfab';
@@ -2644,7 +2680,7 @@ function islandPlant(kind,far){
 function drawGrove(a,fov){
  const accelerated=typeof gpu!=='undefined'&&gpu;
  for(const o of a.trees){
-  const v=locationOf(o);
+  const v=locationOf(o,viewRegions7);
   if(v.s< -o.h||(o.kind===2?v.s>(accelerated?60:27):(o.x-viewX)**2+(o.s-viewS)**2>=(accelerated?215:88)**2)||Math.abs(v.x)>Math.max(0,v.s)*fov+o.h*.73)continue;
   const m=islandPlant(o.kind,v.s>(accelerated?39:16));
   m.position.set(o.x,o.y,-o.s);m.scale.setScalar(o.h);
@@ -2800,19 +2836,21 @@ function guardianRig(){
  }
  return {g,neck,flippers,eyes,reins,wake:bakeScenery(spray),inv:new T.Matrix4()}
 }
+const reinBase=new T.Vector3(),reinHand=new T.Vector3(),reinGripPoint=new T.Vector3();
+const reinDelta=new T.Vector3(),reinPoint=new T.Vector3(),reinPrevious=new T.Vector3();
 function guideTurtle(b,r,seat){
  const rig=b.rig;
  for(const {side,links} of rig.reins){
-  let last=new T.Vector3(side*.32,.248,-.69).applyMatrix4(rig.neck.matrix);
-  const hand=new T.Vector3(-.59+side*.23,1.44,-.12);
-  if(seat>.83)hand.lerp(new T.Vector3().setFromMatrixPosition(r.arms[side>0?0:1].hand.matrixWorld).applyMatrix4(rig.inv),seaSmooth((seat-.83)/.17));
-  const origin=last;
+  const origin=reinBase.set(side*.32,.248,-.69).applyMatrix4(rig.neck.matrix);
+  const hand=reinHand.set(-.59+side*.23,1.44,-.12);
+  if(seat>.83)hand.lerp(reinGripPoint.setFromMatrixPosition(r.arms[side>0?0:1].hand.matrixWorld).applyMatrix4(rig.inv),seaSmooth((seat-.83)/.17));
+  const last=reinPrevious.copy(origin);
   for(const [i,link] of links.entries()){
-   const t=(i+1)/links.length,point=origin.clone().lerp(hand,t);
+   const t=(i+1)/links.length,point=reinPoint.copy(origin).lerp(hand,t);
    point.y+=(.14+.028*sin(now*4))*sin(t*pi);
-   const d=point.clone().sub(last);
+   const d=reinDelta.copy(point).sub(last);
    link.position.copy(last);link.scale.y=d.length();link.quaternion.setFromUnitVectors(oarUp,d.normalize());
-   link.updateMatrixWorld(true);last=point
+   link.updateMatrixWorld(true);last.copy(point)
   }
  }
 }
@@ -2863,7 +2901,7 @@ function drawMartviliResidents(){
  if(viewX<43||viewX>224||viewS<222||viewS>530)return;
  const limit=typeof gpu==='undefined'||!gpu?17:36;
  for(const o of martviliResidents){
-  const q=locationOf(o);
+  const q=locationOf(o,viewRegions8);
   if(q.s< -12||q.s>limit||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+12)continue;
   drawHousehold(o.household)
  }
@@ -3212,8 +3250,8 @@ function newHousehold(a,watch,gap){
 }
 function villageTick(dt,p){
  if(p.s<244||p.s>530||p.x<39||p.x>237)return;
- for(const {household:o} of martviliResidents){
-  const {a,watch,home}=o;
+ for(let i=0;i<martviliResidents.length;i++){
+  const o=martviliResidents[i].household,{a,watch,home}=o;
   if(distance(p,a)>41)continue;
   const d=distance(o,p);
   o.talk=Math.max(0,o.talk-dt);

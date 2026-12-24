@@ -42,4 +42,4 @@ for(let combo of [0,1,2]){
 }
 assert.equal(weapon.size,3);
 for(let j=0;j<10;j++)for(const lod of [true,false])assert.ok(verify(libraryMesh(j,lod,0))>4);
-console.log('3D character, horse and scenery mesh checks passed')
+console.info('3D character, horse and scenery mesh checks passed')

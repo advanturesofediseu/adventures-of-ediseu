@@ -28,7 +28,7 @@ for(const a of islands){
  assert(Math.abs(surf(beach-10.5,a.s)-.16)<1e-8)
  assert.equal(surf(beach-22,a.s),0)
 }
-console.log('Passed 21m mainland and island surf fade, loop continuity and cutoff')
+console.info('Passed 21m mainland and island surf fade, loop continuity and cutoff')
 const W=12,H=10,depth=new Float32Array(W*H),seen=new Set()
 let clipped=false,drawn=false
 const ctx={save(){},restore(){},beginPath(){seen.clear()},clip(){clipped=true},
@@ -42,7 +42,7 @@ for(const d of [6,3]){
   for(let i=0;i<W*H;i++)assert.equal(drawn&&(!clipped||seen.has(i)),depth[i]<=1/d)
  }
 }
-console.log('Passed full, partial and clear fire occlusion in front of and behind actors')
+console.info('Passed full, partial and clear fire occlusion in front of and behind actors')
 
 env.riverX=()=>100
 function water(x,s=370){
@@ -75,4 +75,4 @@ horse.x=7.5;audio.wildlifeSound(horse,'bray',.5,30)
 assert.equal(audio.soundPool.bray[0].volume,.25)
 env.player.eagle={height:55};audio.updateVoices()
 assert.equal(audio.soundPool.bray[0].volume,0)
-console.log('Passed stream, waterfall, moving horse, animal and altitude falloff')
+console.info('Passed stream, waterfall, moving horse, animal and altitude falloff')

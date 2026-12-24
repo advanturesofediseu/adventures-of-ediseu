@@ -25,7 +25,7 @@ for(const s of fords){
   assert.ok(!freeLine({x,s},{x,s:s+sign*4},.65))
  }
 }
-console.log('Three bridges, mounted lanes, grades and rail collisions passed')
+console.info('Three bridges, mounted lanes, grades and rail collisions passed')
 landscape3()
 assert.equal(terrainChunks.length,51*74)
 assert(terrainChunks.every(c=>c.load&&!c.mesh));for(let c of terrainChunks)c.load()
@@ -66,13 +66,13 @@ function edge(x,s,dx,ds){
 }
 for(let s=-48;s<=1040;s++){edge(worldEdge.maxX,s,.6,0);edge(shoreX(s)+3.25,s,-.6,0)}
 for(let x=-314;x<=304;x++){edge(x,-48,0,-.6);edge(x,worldEdge.maxS,0,.6)}
-console.log(tileEdges,'terrain seams, mixed detail edges and',edgeTests,'boundary samples passed')
+console.info(tileEdges,'terrain seams, mixed detail edges and',edgeTests,'boundary samples passed')
 
 assert.ok(structures.length>35);assert.ok(barriers.length>20);
 for(let item of structures)item.g.traverse(o=>{if(o.isMesh){assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));assert.ok(o.geometry.index.array.every(i=>i<o.geometry.attributes.position.count))}})
 start({region:2,camp:0,x:0,s:0,found:[],potions:3,hp:100,mounted:false})
 assert.equal(traders.length,3);
-console.log('Trading routes',traders.length);
+console.info('Trading routes',traders.length);
 for(let w of traders){let cart=merchantCart(w.kind);assert.equal(cart.wheels.length,4);for(let i=0;i<400;i++){let p=roadPoint(w,w.total*i/400);assert.ok(Number.isFinite(p.x+p.s))}}
 assert.equal(folk.length,14);assert.equal(wild.length,62);assert.equal(wild.filter(a=>a.kind!==1).length,55);
 assert.equal(folk.filter(a=>a.female).length,5);
@@ -97,7 +97,7 @@ for(const a of [...folk.filter(a=>!a.royal),...visitors.filter(a=>a.model!=='Dal
 assert.equal(slots.size,14);assert.equal(faces.size,14)
 assert.deepStrictEqual(folk.filter(a=>a.gift).map(a=>a.giftKey).join(','),'Tamar,Mariam')
 let entry={x:-104,s:86,mounted:false};for(let i=0;i<100;i++)move(entry,0,.1);assert.ok(inRoyalHall(entry.x,entry.s));assert.ok(entry.s>95);
-console.log('Fourteen named portrait geometries, five women and walkable palace entrance passed');
+console.info('Fourteen named portrait geometries, five women and walkable palace entrance passed');
 
 whistleHorse();assert.equal(horseState.state,'coming');
 for(let j=0;j<500&&!player.mounted;j++)mountTick(.035)
@@ -105,12 +105,12 @@ assert.equal(player.mounted,true);assert.equal(save.mounted,true);
 whistleHorse();for(let j=0;j<50;j++)mountTick(.035)
 assert.equal(player.mounted,false);assert.equal(save.mounted,false);
 let coast={x:-400,s:340};resolveBarriers(coast,-300,340);assert.ok(coast.x>=shoreX(340)+3);
-console.log('Region meshes, wildlife, NPCs, horse approach and dismount passed')
+console.info('Region meshes, wildlife, NPCs, horse approach and dismount passed')
 start({camp:2,x:5,s:84,found:[0],potions:2,hp:71,mounted:false});
 assert.equal(player.s,198);assert.equal(player.hp,71);assert.equal(save.region,2);
 assert.equal(player.mounted,false);assert.equal(found[0],0);
 start({...save});assert.equal(player.s,198);
-console.log('Previous map checkpoint restored once')
+console.info('Previous map checkpoint restored once')
 
 // Verify every added chapter and checkpoint, independently of player combat skill.
 for(let i=5;i<=13;i++){
@@ -121,11 +121,11 @@ for(let i=5;i<=13;i++){
  start(JSON.parse(JSON.stringify(save)));assert.equal(mode,'story');assert.equal(sceneID,i+6);
  if(i<13){nextScene();assert.equal(mode,'play')}
 }
-console.log('All nine new chapter triggers and pending-scene saves passed');
+console.info('All nine new chapter triggers and pending-scene saves passed');
 ${read('navigation').split('function recalcRoute')[0]}
 let route=pathRoute(stages[4],stages[5]);assert.ok(route.length>2);assert.ok(distance(route.at(-1),stages[5])<16);
-assert.ok(route.every(p=>!isSea(p.x,p.s)));assert.ok(distance(route.at(-1),stages[5])<4);console.log('Post-Devi safe route to Ksani passed');
-console.log('Update 9 tests');
+assert.ok(route.every(p=>!isSea(p.x,p.s)));assert.ok(distance(route.at(-1),stages[5])<4);console.info('Post-Devi safe route to Ksani passed');
+console.info('Update 9 tests');
 function walkTo(p,x,s){
  let path=walkRoute(p,{x,s},.47);
  assert.ok(path,'No route to '+x+','+s+' from '+p.x+','+p.s);
@@ -142,13 +142,13 @@ for(let side of [-1,1]){
  for(let s of [92.5,99.5]){walkTo(hero,x,s);walkTo(hero,x,96)}
  walkTo(hero,-104,96)
 }
-walkTo(hero,-104,85);console.log('Both wings, four rooms, stairs, courtyard and return passed');
+walkTo(hero,-104,85);console.info('Both wings, four rooms, stairs, courtyard and return passed');
 for (let x of [-123.36,-104,-84.64])for(let s of [92.5,96,99.5])for(let heading of [0,pi/2,pi,-pi/2]){
  let pos=safeSpot({x,s},.49,3);assert.ok(pos)
  start({...pos,region:2,camp:6,heading,found:[0,1,2],potions:3,hp:97,mounted:false});
  assert.ok(saba&&distance(saba,player)>1&&freeLine(player,saba,.44),'Unreachable Saba after loading a palace save')
 }
-console.log('36 companion spawn checks passed')
+console.info('36 companion spawn checks passed')
 for(let i of [1,0]){
  let pos=landings[i];start({region:2,camp:6,x:pos.x,s:pos.s,found:[0,1,2],potions:3,hp:97,mounted:false});
  assert.ok(clearPoint(player.x,player.s,.52,obstaclesNear(player.x,player.s,5)))
@@ -162,7 +162,7 @@ for(let i of [1,0]){
  }
  assert.ok(!voyage);assert.equal(riverLanding(player),1-i);assert.equal(player.s,save.s)
 }
-console.log('Martvili skiff, abort, banks and two-way landing passed')
+console.info('Martvili skiff, abort, banks and two-way landing passed')
 for(let sp of [0,1,2,10]){
  let trunk=scenery.find(o=>o.species===sp&&o.s>210&&o.s<615&&Math.abs(o.x)<46&&freeLine({x:o.x,s:o.s+o.hit+.49},{x:o.x,s:o.s+o.hit+2.5},.38));
  assert.ok(trunk);let p={x:trunk.x,s:trunk.s+trunk.hit+1.5};
@@ -176,7 +176,7 @@ for(let sp of [0,1,2,10]){
  assert.ok(model.children.length&&model.children.every(o=>!o.userData.ink.cut&&o.geometry.attributes.position.array.every(Number.isFinite)))
  }
 }
-console.log('Four tree profiles, all detail tiers, horse and player collision and camera passed');
+console.info('Four tree profiles, all detail tiers, horse and player collision and camera passed');
 for(let [x,s,hx,hs] of [[0,0,2,-4],[-104,78,-117,79],[-103.8,61,-103,48],[pathX(358),358,pathX(350),350],[-104,86,-104,59],[157,431,157,418],[shoreX(335)+13,335,shoreX(341)+11,341]]){
  start({region:2,camp:14,x,s,found:[0,1,2],potions:3,hp:100,mounted:false});
  let spawn=safeSpot({x:hx,s:hs},.75);assert.ok(spawn);Object.assign(horseState,spawn);
@@ -188,14 +188,14 @@ for(let [x,s,hx,hs] of [[0,0,2,-4],[-104,78,-117,79],[-103.8,61,-103,48],[pathX(
  assert.ok(spin<Math.PI*3);whistleHorse();for(let j=0;j<45;j++)mountTick(.033);
  assert.ok(!player.mounted&&distance(player,horseState)>.95)
 }
-console.log('Road, market stall detour, gate, woods, palace, cave and coast mount tests passed')
+console.info('Road, market stall detour, gate, woods, palace, cave and coast mount tests passed')
 for(let f of folk.filter(o=>!o.royal)){
  Object.assign(player,{x:f.homeX+11,s:f.homeS+3});
  f.path=null;let walk=0;
  for(let i=0;i<490;i++){now=i*.04;let {x,s,angle}=f;townStep(f,.04);let d=distance(f,{x,s});assert.ok(d<.13, f.name+' step '+d);assert.ok(Math.abs(angle-f.angle)<.15);walk+=d}
  assert.ok(walk>1,f.name+' walked '+walk)
 }
-console.log('NPC walking distance and angular continuity passed')
+console.info('NPC walking distance and angular continuity passed')
 
 for(let a of visitors.slice(0,10)){
  Object.assign(player,{x:a.x+9,s:a.s+1});a.path=null;
@@ -206,7 +206,7 @@ for(let a of visitors.slice(0,10)){
  }
  assert.ok(sum>1,a.name+' blocked')
 }
-console.log('Ten new residents walked their routes')
+console.info('Ten new residents walked their routes')
 assert.equal(visitors.length,11)
 assert.equal(new Set(visitors.map(a=>a.model)).size,11)
 let goddess=visitors[10]
@@ -223,14 +223,14 @@ assert.equal(player.hunt,15);huntDialogue(goddess);assert.equal(potions,6);start
 assert.equal(camp,5);assert.equal(player.hunt,31)
 Object.assign(player,{x:0,s:0,guard:true,guardStart:now,immune:0,stamina:70})
 let foe={x:1,s:0,cooldown:0};enemyHit(foe,1);assert.ok(foe.stunned>1.4&&player.stamina===80)
-console.log('Hunt progress, reward once, old saves, timed parry passed')
+console.info('Hunt progress, reward once, old saves, timed parry passed')
 start({region:2,camp:14,x:0,s:0,found:[],potions:3,hp:100,mounted:true,endurance:.1})
 keys={KeyW:true,ShiftLeft:true}
 for(let i=0;i<4;i++)update(.04,false)
 assert.ok(player.tired);keys={}
 for(let i=0;i<70;i++)update(.04,false)
 assert.ok(!player.tired&&player.endurance>28);checkpoint();let stamina=player.endurance;start(save);assert.equal(player.endurance,stamina)
-console.log('Horse stamina limit, recovery and checkpoint passed')
+console.info('Horse stamina limit, recovery and checkpoint passed')
 for(let difficulty of [0,1,2]){
 opts.difficulty=difficulty;
 start({camp:0,x:0,s:0,found:[],potions:3,hp:100})
@@ -256,7 +256,7 @@ if(mode==='story')assert.ok(camp>=3||lines[sceneID][0]!=='Saba');
  }else{aim();keys={KeyW:true}}
  update(.035,false)
 }
-console.log('Difficulty',difficulty,'Reached',camp,player.hp,player.x,player.s)
+console.info('Difficulty',difficulty,'Reached',camp,player.hp,player.x,player.s)
 assert.equal(camp,5)
 assert.ok(saba)
 for(let levelIndex of [5,4,3,2,1,0,3]){
@@ -266,6 +266,6 @@ for(let levelIndex of [5,4,3,2,1,0,3]){
 }
 story(0);assert.equal(saba,null);nextScene()
 assert.equal(camp,0);assert.equal(saba,null);assert.equal(mode,'play')
-console.log("Checkpoint recovery and new game passed")
+console.info("Checkpoint recovery and new game passed")
 }
 `,ctx)

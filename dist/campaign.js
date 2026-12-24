@@ -1,3 +1,4 @@
+const viewCampaign0={};
 const $=id=>document.getElementById(id),clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),pi=Math.PI,sin=Math.sin,cos=Math.cos,rand=Math.random;
 const storage={
  get(k,f){try{return JSON.parse((globalThis.ediseuPC||localStorage).getItem('ediseuChains2'+k))??f}catch{return f}},
@@ -17,11 +18,12 @@ function motes(t){
  let w=innerWidth,h=innerHeight;if(emb.width!==w||emb.height!==h){emb.width=w;emb.height=h}else ec.clearRect(0,0,w,h);ec.globalCompositeOperation='lighter';
  for(let [x,y,r,p] of sparks){let a=r*r*2+.32,u=(x*w+t*.009*r+sin(p+t*.001)*17)%w,v=h-((y*h+t*.022*(.25+r))%h);ec.fillStyle='rgba(255,152,49,'+(.39+sin(t*.002+p)*.29)+')';ec.shadowBlur=a*4;ec.shadowColor='#f73d05';ec.beginPath();ec.ellipse(u,v,a*.58,a*1.3,.6,0,7);ec.fill()}
 }
-let player,enemies=[],pickups=[],camp,coins,combat,now=0,last=0,toastTime=0,shake=0,stickX=0,stickY=0,combo=0,burst=[],surge=0;
+let player,enemies=[],camp,combat,now=0,last=0,toastTime=0,shake=0,stickX=0,stickY=0,combo=0,burst=[],surge=0;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.s-b.s),touch=matchMedia('(pointer:coarse)').matches;
 function announce(s,t=2.3){$('toast').textContent=s;toastTime=t}
 const L=(en,ka)=>opts.ka?ka:en;
-let headingSave=0,saba=null,found=[],potions,shot=null,drag=null,autosave=0,barkTime=0,voice=null,library={},begun=false,sceneID,panelIndex=0;
+const arrowShot={life:0,target:null};
+let saba=null,found=[],potions,shot=null,drag=null,autosave=0,barkTime=0,voice=null,library={},begun=false,sceneID,panelIndex=0;
 // The rest scene is transient. It never advances a quest or enters a save.
 const gallopSpeed=13.8;
 let idleSeconds=0,concert=null,fluteTrack=null;
@@ -31,10 +33,11 @@ function wakePlayer(){
  concert.state='IDLE_REWIND';
  return true
 }
+function heldInput(){for(const k in keys)if(keys[k])return true;return false}
 function restTick(dt,p){
  if(mode!=='play'||document.hidden||p.petFox||p.petPenguin||p.eagle||p.launch||offshore||voyage||p.tavern||inSnowHome(p)||inCottage(p,1)||inRoyalHall(p.x,p.s)||p.speed>.035||p.mounted||p.attack||p.guard||p.dodge||p.hurt||p.traverse||
     p.flight||p.roof||p.whistle>0||p.rally||rideTransition||combat||p.spirit||p.mireTime||p.hp<=0||
-    horseState?.state==='coming'||horseState?.state==='aligning'||stickX||stickY||Object.values(keys).some(Boolean)){
+    horseState?.state==='coming'||horseState?.state==='aligning'||stickX||stickY||heldInput()){
   wakePlayer();return
  }
  idleSeconds+=dt;
@@ -278,7 +281,7 @@ function start(data){
  if(player.mounted&&Number.isFinite(data.rideAngle))player.angle=data.rideAngle;
  player.endurance=Number.isFinite(data.endurance)?clamp(data.endurance,0,100):100;player.tired=player.endurance<3;
  player.hunt=[1,3,5,7,9,11,13,15,31].includes(data.hunt)?data.hunt:0;player.herb=!!data.herb;
- lastDraw=now;player.ending=data.ending||null;
+ ambientDebt=0;lastDraw=now;player.ending=data.ending||null;
  player.winter=Number.isInteger(data.winter)?clamp(data.winter,0,5):0;
  player.crown=player.winter===5&&Number.isInteger(data.crown)?clamp(data.crown,0,8):0;
  player.vow=['watch','river'].includes(data.vow)?data.vow:null;
@@ -407,12 +410,32 @@ function strike(){
  noise(point?.18:.31,point?.24:.32,point?2360:1550);
  tone(point?416:280,.21,.086,'triangle',point?115:65)
 }
+const moveAxes=[0,0];
 function input(){
  let x=+(keys.KeyD||keys.ArrowRight||0)-+(keys.KeyA||keys.ArrowLeft||0)+stickX,z=+(keys.KeyW||keys.ArrowUp||0)-+(keys.KeyS||keys.ArrowDown||0)+stickY;
- let n=Math.max(1,Math.hypot(x,z));return [(x*cos(heading)+z*sin(heading))/n,(z*cos(heading)-x*sin(heading))/n]
+ let n=Math.max(1,Math.hypot(x,z));moveAxes[0]=(x*cos(heading)+z*sin(heading))/n;moveAxes[1]=(z*cos(heading)-x*sin(heading))/n;return moveAxes
 }
 function face(a,x,z,dt){if(Math.abs(x)+Math.abs(z)<.015)return;let ang=Math.atan2(-x,z)-a.angle;a.angle+=Math.atan2(sin(ang),cos(ang))*Math.min(1,dt*16)}
-function sparksAt(a){for(let j=0;j<14;j++)burst.push({x:a.x,s:a.s,y:1.38,vx:rand()*6-3,v:rand()*4,life:.17+rand()*.24})}
+// Active particles occupy the prefix. Recycle expired slots in place.
+const sparkPool=Array.from({length:224},()=>({x:0,s:0,y:0,vx:0,v:0,life:0}));
+function sparksAt(a){
+ for(let j=0;j<14&&burst.length<sparkPool.length;j++){
+  const o=sparkPool[burst.length];
+  o.x=a.x;o.s=a.s;o.y=1.38;o.vx=rand()*6-3;o.v=rand()*4;o.life=.17+rand()*.24;
+  burst.push(o)
+ }
+}
+function advanceSparks(dt){
+ for(let i=burst.length-1;i>=0;i--){
+  const o=burst[i];
+  if((o.life-=dt)<=0){
+   const last=burst.pop();
+   if(i<burst.length){burst[i]=sparkPool[i]=last;sparkPool[burst.length]=o}
+   continue
+  }
+  o.x+=o.vx*dt;o.y+=o.v*dt;o.v-=dt*8
+ }
+}
 function hit(a,d){
  if(a.immortal)return;
  let p=player,thrust=p.combo===3;
@@ -697,9 +720,9 @@ function follow(dt,target){
  a.aimYaw=clamp(Math.atan2(sin(Math.atan2(a.x-target.x,target.s-a.s)-a.angle),cos(Math.atan2(a.x-target.x,target.s-a.s)-a.angle)),-1.18,1.18);
  a.drawing=a.shot<=.68&&freeLine(a,target,.06);
  if(a.shot<=0&&a.drawing){
- a.drawing=false;a.shot=a.mounted?3.65:4.3;shot={life:.26,target};tone(420,.23,.08,'triangle',100);target.hp=Math.max(1,target.hp-9)
+ a.drawing=false;a.shot=a.mounted?3.65:4.3;shot=arrowShot;shot.life=.26;shot.target=target;tone(420,.23,.08,'triangle',100);target.hp=Math.max(1,target.hp-9)
  }}
-let lastDraw=0;
+let lastDraw=0,ambientDebt=0;
 // Exposure belongs to a single uninterrupted visit, counted in game
 // seconds. Apply only the fraction of a simulation step past the deadline.
 function mireWarning(p){
@@ -731,7 +754,9 @@ function mireTick(p,dt){
  }
  return false
 }
-function update(dt,draw=true,elapsed=dt){
+const heroTimers=['attack','hurt','immune','cooldown','dodge'],noMotion=[0,0];
+const markerReach=[4.7,11,5,12,5];
+function update(dt,draw=true,elapsed=dt,frameDt=dt){
  // Suspend world simulation, quest timers and controls for both directions.
  const resting=!!concert;
  if(typeof household!=='undefined'&&player.s>1040&&player.x<=304)household.tick(elapsed);
@@ -740,33 +765,42 @@ function update(dt,draw=true,elapsed=dt){
  else if(!resting)restTick(elapsed,player);
  if(concert){
   if(resting)advanceCampfire(elapsed);
-  if(draw&&mode==='play'){paintWorld(dt);if(!concert)hud(nearest())}
+  if(draw&&mode==='play'){paintWorld(frameDt);if(!concert)hud(nearest())}
   lastDraw=now;return
  }
  now+=dt;
+ if(burst.length)advanceSparks(dt);
+ if(shot&&shot.life>0)shot.life-=dt;
  if(typeof riverTour!=='undefined'&&riverTour.boat.state==='return')riverTour.advance(dt);
  if(typeof easternPass!=='undefined')easternPass.tick(dt,player);
  // Flight and boarding bypass the ground simulation. Keep the surf fade
  // continuous on those paths too, including when flying back inland.
  if(positionalVoices.size)updateVoices();
  if(!player.tavern&&!voyage&&(ambientKind==='surf'||ambientKind==='stream'||player.x< -286||canyonWeight(player.s)>0||now%1<dt))updateAmbient();
- if(typeof woodYard!=='undefined')woodYard.tick(dt);
- if(typeof birdTick==='function')birdTick(dt);
- villageTick(dt,player);
+ // Background actors share a fixed 60 Hz cadence. Combat and player
+ // movement retain the smaller integration step even on fast displays.
+ ambientDebt+=dt;
+ const ambientDt=ambientDebt+1e-9>=1/60?ambientDebt:0;
+ if(ambientDt){
+  ambientDebt=0;
+  if(typeof woodYard!=='undefined')woodYard.tick(ambientDt);
+  if(typeof birdTick==='function')birdTick(ambientDt);
+  villageTick(ambientDt,player)
+ }
  if(player.fishing)fishTick(player,dt);
  if(player.reeling&&((player.reeling.t+=dt)>.72||player.attack||player.guard||player.mounted||player.eagle||player.traverse||player.fishing))player.reeling=null;
- if(player.s>986&&player.x<390&&typeof polarTick==='function')polarTick(dt);
- satchel?.tick(elapsed);meteorTick(elapsed);if(offshore){seaTick(dt,draw);return}if(voyage?.tour){riverTour.tick(dt,draw);return}if(voyage){riverTick(dt,draw);return}let p=player;let ridingLocked=p.launch||mountTick(dt);p.rear=Math.max(0,(p.rear||0)-dt);if(p.rear)ridingLocked=true;
+ if(ambientDt&&player.s>986&&player.x<390&&typeof polarTick==='function')polarTick(ambientDt);
+ satchel?.tick(elapsed);meteorTick(elapsed);if(offshore){seaTick(dt,draw,frameDt);return}if(voyage?.tour){riverTour.tick(dt,draw);return}if(voyage){riverTick(dt,draw);return}let p=player;let ridingLocked=p.launch||mountTick(dt);p.rear=Math.max(0,(p.rear||0)-dt);if(p.rear)ridingLocked=true;
  if(toastTime>0&&(toastTime-=dt)<=0)$('toast').textContent='';
  if(barkTime>0&&(barkTime-=dt)<=0)$('bark').hidden=true;
  if(p.launch){
   advanceVault(p,dt);
-  if(draw){paintWorld(clamp(now-lastDraw,.001,.14));lastDraw=now;if(p.launch)$('hint').textContent='';else hud(null)}
+  if(draw){paintWorld(clamp(now-lastDraw,.001,.05));lastDraw=now;if(p.launch)$('hint').textContent='';else hud(null)}
   return
  }
  if(p.eagle){
   eagleTick(p,dt);
-  if(draw){paintWorld(clamp(now-lastDraw,.001,.14));lastDraw=now;hud(null)}
+  if(draw){paintWorld(clamp(now-lastDraw,.001,.05));lastDraw=now;hud(null)}
   return
  }
  if(p.tavern){innTick(p.tavern,dt,draw);return}
@@ -774,8 +808,8 @@ function update(dt,draw=true,elapsed=dt){
  let delta=Math.atan2(enemy.x-p.x,enemy.s-p.s)-heading;
  heading+=Math.atan2(sin(delta),cos(delta))*Math.min(1,dt*4.6)
  }else heading+=((keys.KeyC?1:0)-(keys.KeyQ?1:0))*dt*1.98;
- let [x,z]=ridingLocked?[0,0]:input(),target=enemy,d=target?distance(p,target):999;
- for(let k of ['attack','hurt','immune','cooldown','dodge'])p[k]=Math.max(0,p[k]-dt);
+ let [x,z]=ridingLocked?noMotion:input(),target=enemy,d=target?distance(p,target):999;
+ for(const k of heroTimers)p[k]=Math.max(0,p[k]-dt);
  // The draw finishes during wind-up, before the first damage frame.
  // Hold through a combo, then return the point to the scabbard.
  if(p.mounted)p.stow=.64;
@@ -829,7 +863,7 @@ function update(dt,draw=true,elapsed=dt){
  if(airborne)flightTick(p,dt);
  else if(!ridingLocked&&!roofMotion(p,x*vel,z*vel,dt,dash))move(p,x*vel*dt,z*vel*dt);
  if(maySwim(p)&&dryDistance(p.x,p.s)<0&&!onJetty(p.x,p.s)){
-  openSea();seaTick(dt,draw);return
+  openSea();seaTick(dt,draw,frameDt);return
  }
  if(mireTick(p,dt))return;
  if(p.mireTime&&!combat){
@@ -846,11 +880,11 @@ function update(dt,draw=true,elapsed=dt){
  if(!p.tired&&p.endurance<=.01){p.tired=true;effect('snort',.5);announce(L('Horse winded · Slow down','ცხენი დაიღალა · შეანელე'))}
  p.odometer=(p.odometer||0)+covered;
  if(combat&&target&&d<6.8)face(p,target.x-p.x,target.s-p.s,dt);else if(!p.mounted&&!airborne&&!p.traverse&&(x||z))face(p,x,z,dt);
- lifeTick(dt);swingDoors(dt);trailConversation(dt);
+ if(ambientDt){lifeTick(ambientDt);swingDoors(ambientDt);trailConversation(ambientDt)}
  if(typeof headwaters!=='undefined')headwaters.tick(p,dt);
  if(!p.freshWater&&advanceWalk(p,covered,dt)&&p.speed>1&&!rideTransition&&!p.dodge)bootStep(p,1)
  if(!combat&&!p.flight&&!rideTransition&&p.traverse?.kind!=='hop'){
- for(let [i,o] of stones.entries())if(!found.includes(i)&&distance(o,p)<3.1){
+ for(let i=0;i<stones.length;i++)if(!found.includes(i)&&distance(stones[i],p)<3.1){
  found.push(i);potions++;p.hp=100;bell(880);announce(L('Blade strengthened','ხმალი გაძლიერდა')+'  ·  '+found.length+' / 3');checkpoint()
  }
  // Keep the last safe checkpoint while crossing poisonous ground.
@@ -861,7 +895,7 @@ function update(dt,draw=true,elapsed=dt){
  if(camp===10||camp===12){engage();return}
  let old=camp++;p.hp=Math.min(100,p.hp+18);potions++;story(old+6);return
  }
- if(camp<5&&distance(p,stages[camp])<([4.7,11,5,12,5][camp])&&!waitForSaba(stages[camp])){
+ if(camp<5&&distance(p,stages[camp])<markerReach[camp]&&!waitForSaba(stages[camp])){
  if(camp===1)engage();
  else if(camp===3){story(6);return}
  else{let i=[1,0,3,0,8][camp++];syncCompanion();story(i);return}
@@ -900,7 +934,7 @@ function update(dt,draw=true,elapsed=dt){
  story(camp===2?2:camp===4?7:camp===11?16:18);return
  }
  surge+=((combat?1:0)-surge)*Math.min(1,dt*4);shake*=Math.exp(-10*dt);if(shake<.00001)shake=0;if(surge<.00001)surge=0;
- if(draw){paintWorld(clamp(now-lastDraw,.001,.14));lastDraw=now;hud(nearest())}
+ if(draw){paintWorld(clamp(now-lastDraw,.001,.05));lastDraw=now;hud(nearest())}
 }
 function objective(){return nearest()||(inCrown()?crownGoal():winterActive()?winterGoal():stages[camp]||stones.find((_,i)=>!found.includes(i)))}
 function goalText(){
@@ -1018,7 +1052,7 @@ function drawGoalDiamond(o){
  // Use the actual aerial camera, including its orbit. Fly straight to a
  // custom pin instead of steering towards the next turn of a walking route.
  const q=project(o,2.72),ahead=q.d>.01;
- const x=clamp(ahead?q.x:locationOf(o).x>0?W:0,W*.06,W*.94);
+ const x=clamp(ahead?q.x:locationOf(o,viewCampaign0).x>0?W:0,W*.06,W*.94);
  const y=clamp(ahead?q.y:H*.46,H*.24,H*(player.eagle?.78:.56))+sin(now*2)*3;
  ctx.save();ctx.translate(x,y);ctx.scale(H/700,H/700);ctx.rotate(pi/4);ctx.shadowColor='#ffac20';ctx.shadowBlur=14;ctx.fillStyle='#6e2508';ctx.fillRect(-8,-8,16,16);ctx.strokeStyle='#ffe9a5';ctx.lineWidth=2;ctx.strokeRect(-9,-9,18,18);ctx.fillStyle='#ffcf61';ctx.fillRect(-4,-4,8,8);ctx.restore()
 }
@@ -1153,7 +1187,13 @@ function drawMap(full){
   c.save();c.scale(1,-1);c.imageSmoothingEnabled=true;
   c.drawImage(tile,tile.anchor.x-80,-tile.anchor.s-80,160,160);c.restore()
  }
- if(!full)for(let f of folk.concat(visitors.filter(present),crownPeople))if(distance(f,p)<47)circle(f.x,f.s,1.09,f.royal?'#ffbd41':'#dbceb4','#2a180d',.3);
+ if(!full)for(let i=0;i<3;i++){
+  const group=i===0?folk:i===1?visitors:crownPeople;
+  for(let j=0;j<group.length;j++){
+   const f=group[j];
+   if((f.x-p.x)**2+(f.s-p.s)**2<2209&&(i!==1||present(f)))circle(f.x,f.s,1.09,f.royal?'#ffbd41':'#dbceb4','#2a180d',.3)
+  }
+ }
  if(full||p.s>622)for(let [i,o] of snowFires.entries())circle(o.x,o.s,full?3:1.45,p.winter>=[2,4,5][i]?'#ff9428':'#45382b','#ebd088',.5)
  if(full)huntMap(circle);
  for(let y of yards)if(full||distance(player,y)<42)circle(y.x,y.s,full?3.3:1.5,'#e1b77b','#3c2716',1);
@@ -1355,6 +1395,7 @@ function joystick(e){let r=joy.getBoundingClientRect(),x=(e.clientX-r.left-r.wid
 joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);joystick(e)}
 joy.onpointermove=e=>{if(joy.hasPointerCapture(e.pointerId))joystick(e)}
 joy.onlostpointercapture=()=>{stickX=stickY=0;joy.firstChild.style.transform=''}
+let simulationDebt=0;
 let fpsTime=0,fpsCount=0,fpsAvg=60,scale3=1;
 // Keep detail and screen resolution independent. A tab switch, a loading
 // hitch, or a 30 Hz browser must not progressively shrink the canvas.
@@ -1367,13 +1408,14 @@ function scaleQuality(raw){
  else if((scale3===1&&fpsAvg<42)||(scale3===.50&&fpsAvg>=31))scale3=.63
 }
 function animate(t){
- if(document.hidden){last=0;fpsCount=fpsTime=0;requestAnimationFrame(animate);return}
+ if(document.hidden){last=0;simulationDebt=0;fpsCount=fpsTime=0;requestAnimationFrame(animate);return}
  if(screenCanvas&&renderDpr!==(window.devicePixelRatio||1))resizeGame();
  // Pace to the display. Discard suspended time and bound the cost of
  // recovering from shader compilation, window moves and other stalls.
  const gap=(t-last)*.001,resumed=!last||gap>.5;
- const raw=resumed?1/60:Math.max(.001,gap),dt=Math.min(.1,raw);last=t;
- const releasePad=typeof pollPad==="function"?pollPad(Math.min(dt,.1)):null;
+ const raw=resumed?1/60:Math.max(0,gap),dt=Math.min(raw,0.05);last=t;
+ if(resumed)simulationDebt=0;
+ const releasePad=typeof pollPad==="function"?pollPad(dt):null;
  if(mode==='play'){
   if(resumed){fpsCount=0;fpsTime=0}
   else{
@@ -1387,11 +1429,16 @@ function animate(t){
   }
  }else{fpsTime=0;fpsCount=0}
  if(mode==='play'){
-  // Integrate in equal steps, sample controls once and paint once per RAF.
-  const steps=Math.max(1,Math.ceil(dt/.02-1e-8));
-  for(let i=0;i<steps&&mode==='play';i++)update(dt/steps,i===steps-1,raw/steps)
+  // Accumulate fractional ticks across irregular RAF intervals. Use the
+  // same quantum at 60, 144 and 240 Hz, with at most twelve catch-up ticks.
+  const step=1/240;
+  simulationDebt+=dt;
+  const steps=Math.min(12,Math.floor((simulationDebt+1e-9)*240));
+  simulationDebt=Math.max(0,simulationDebt-steps*step);
+  for(let i=0;i<steps&&mode==='play';i++)update(step,i===steps-1,step,steps*step)
  }else{
- if(ready&&['story','inspect'].includes(mode)){now+=dt;cinema(dt)}
+ simulationDebt=0;
+ if(ready&&(mode==='story'||mode==='inspect')){now+=dt;cinema(dt)}
  if(mode!=='inspect'&&mode!=='inventory')motes(t)
  }
  releasePad?.();

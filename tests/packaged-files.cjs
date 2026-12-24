@@ -9,4 +9,4 @@ const dist=path.resolve(__dirname,'../dist');
 for(const f of m.files)assert.equal(hash(fs.readFileSync(path.join(dist,f.name))),f.sha,f.name);
 const actual=fs.readdirSync(dist,{recursive:true,withFileTypes:true}).filter(e=>e.isFile()).map(e=>path.relative(dist,path.join(e.parentPath,e.name)).replaceAll('\\','/')).filter(e=>!e.startsWith('pc/'));
 assert.deepEqual(actual.sort(),m.files.map(f=>f.name).sort());
-console.log('Verified',actual.length,'signed files in version',m.version);
+console.info('Verified',actual.length,'signed files in version',m.version);

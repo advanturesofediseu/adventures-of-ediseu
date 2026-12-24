@@ -58,7 +58,7 @@ function seaSmooth(x){x=clamp(x,0,1);return x*x*(3-2*x)}
     assert(!p.bootContacts&&p.walkSpeed<.001)
    }
   }
-  console.log(name,'run cycle, knees, arm drive, speed reversals and planted boots passed')
+  console.info(name,'run cycle, knees, arm drive, speed reversals and planted boots passed')
  }
  const rig=human('ediseu'),cloth=rig.cloak.geometry.attributes.position;
  const a=actor('ediseu'),seam=rig.base.slice(0,39*6);
@@ -99,6 +99,6 @@ function seaSmooth(x){x=clamp(x,0,1);return x*x*(3-2*x)}
  sample(82.8,false,true,-.4,60);assert(rig.clothState.side>.15);
  const landing=sample(0,false,false);
  assert(Math.abs(rest.high-landing.high)<.035&&Math.abs(rig.clothState.side)<.01);
- console.log('Cowl, panel length, footfall, trot, gallop, eagle speed, banking and settling passed')
+ console.info('Cowl, panel length, footfall, trot, gallop, eagle speed, banking and settling passed')
 })()
 `,env).catch(error=>{console.error(error);process.exitCode=1})

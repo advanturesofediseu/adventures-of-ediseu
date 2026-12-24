@@ -1,7 +1,7 @@
 const fs=require('fs'),assert=require('assert'),vm=require('vm'),crypto=require('crypto')
 process.chdir(require('path').resolve(__dirname,'../dist'))
 const ctx={T:require(process.cwd()+'/three.js'),assert,Blob,TextDecoder,console,performance,
- read:file=>{const data=fs.readFileSync(file);console.log(file,crypto.createHash('sha256').update(data).digest('hex'));return data.buffer.slice(data.byteOffset,data.byteOffset+data.length)}}
+ read:file=>{const data=fs.readFileSync(file);console.info(file,crypto.createHash('sha256').update(data).digest('hex'));return data.buffer.slice(data.byteOffset,data.byteOffset+data.length)}}
 vm.runInNewContext(['figures','village','cast'].map(x=>fs.readFileSync(x+'.js','utf8')).join('\n')+`
 const pi=Math.PI,cos=Math.cos,sin=Math.sin,clamp=(x,l,h)=>Math.min(h,Math.max(l,x)),textures={},mode='play';
 (async()=>{
@@ -43,7 +43,7 @@ const pi=Math.PI,cos=Math.cos,sin=Math.sin,clamp=(x,l,h)=>Math.min(h,Math.max(l,
  assert(box.max.y>1.8&&box.max.y<1.93&&Math.abs(box.min.y)<.06,JSON.stringify(box))
  }
  }
- console.log(key,tier,tris,((performance.now()-t)/12).toFixed(2),'ms')
+ console.info(key,tier,tris,((performance.now()-t)/12).toFixed(2),'ms')
  }
  }
 })()`,ctx)

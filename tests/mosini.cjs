@@ -39,5 +39,5 @@ for(const b of decks){
  assert.equal(mosiniLadder(player),b)
  start({...state,x:b.x,s:b.s});assert(clearPoint(player.x,player.s,.39,obstaclesNear(player.x,player.s,2)))
 }
-console.log('Coastal houses, road and quest clearance, gallery access, save/restore, descent and old checkpoints passed')
+console.info('Coastal houses, road and quest clearance, gallery access, save/restore, descent and old checkpoints passed')
 `,ctx)

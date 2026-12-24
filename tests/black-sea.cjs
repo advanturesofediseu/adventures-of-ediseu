@@ -25,7 +25,7 @@ const step=n=>{for(let t=0;t<n;t++)update(1/60,false)}
 const base={region:2,camp:3,x:shoreX(325)+1,s:325,hp:100,mounted:false,heading:-pi/2,potions:4,found:[]}
 function load(q={}){keys={};start({...base,...q})}
 load()
-console.log('Black Sea fleet',fleet.map(b=>[b.x,b.s,hullClear(b,b.x,b.s,b.yaw)]))
+console.info('Black Sea fleet',fleet.map(b=>[b.x,b.s,hullClear(b,b.x,b.s,b.yaw)]))
 for(const b of fleet)assert(hullClear(b,b.x,b.s,b.yaw))
 assert.equal(fleet.length,3)
 for(let id=0;id<3;id++){
@@ -37,7 +37,7 @@ for(let id=0;id<3;id++){
  assert.equal(offshore?.boat?.id,id);assert.equal(offshore.crew,b)
  const x=player.x
  keys={KeyW:true};step(160);keys={}
- console.log('Rowed boat',id,x-player.x)
+ console.info('Rowed boat',id,x-player.x)
  assert(player.x<x-10)
  action('Space');step(43)
  assert(offshore&&!offshore.boat);assert(nearSkiff(player,true)===b)
@@ -78,7 +78,7 @@ load({x:shoreX(325)+1});action('KeyE');step(55);action('Space');step(48)
 assert(offshore&&!offshore.boat&&nearSkiff(player,true))
 load({x:landings[0].x,s:landings[0].s});action('KeyT');assert(voyage&&!offshore)
 action('KeyT');assert(!voyage&&!offshore)
-console.log('All three boats, both save states, Saba gating, swimming, deck and horse boundary passed')
+console.info('All three boats, both save states, Saba gating, swimming, deck and horse boundary passed')
 ;(async()=>{
  castModels.saba=await readCast('saba',bytes('Saba-Archer(1)'),async()=>({}))
  W=960;H=540;F=556
@@ -106,7 +106,7 @@ console.log('All three boats, both save states, Saba gating, swimming, deck and 
    low[j]=Math.min(low[j],tip.y-seaY);high[j]=Math.max(high[j],tip.y-seaY)
   })
  }
- console.log('Oar travel vs water',low,high,drawn)
+ console.info('Oar travel vs water',low,high,drawn)
  for(let i=0;i<4;i++)assert(low[i]<-.05&&high[i]>.03,'oar must submerge and recover '+i)
  assert(drawn>0)
  const facing=o=>new T.Vector3(0,0,1).transformDirection(o.matrixWorld)
@@ -158,6 +158,6 @@ for(let [x,s] of [[-4,2.2],[-4,-2.1],[4,-2.1],[4,2.1],[0,2.1],[-12,11]]){
  assert(Math.hypot(b.x+x-player.x,b.s+s-player.s)<.11)
 }
  assert(max<3.2,'partner should follow around the hull')
- console.log('Opposing seats, swim strokes, diving, partner and reboarding passed')
+ console.info('Opposing seats, swim strokes, diving, partner and reboarding passed')
 })()
 `,ctx)

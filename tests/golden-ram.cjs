@@ -84,7 +84,7 @@ assert(drinker.cup.getWorldPosition(new T.Vector3()).y>down.y+.3)
 assert(drinker.cup.rotation.x<-.85)
 Object.assign(t,{x:0,s:-4});action('KeyE')
 assert(!player.tavern&&$('bark').hidden&&distance(saba,outdoor)===0)
-console.log('Seated patrons, mug lift, localized chatter, Saba entry, yielding, seating and return passed')
+console.info('Seated patrons, mug lift, localized chatter, Saba entry, yielding, seating and return passed')
 load({x:-207,s:498})
 step(70)
 let q=player.spirit;q.s=player.s+14;q.x=player.x
@@ -95,5 +95,5 @@ for(let j=0;j<55;j++){
  gait.push(left.foot.matrixWorld.elements[13]-right.foot.matrixWorld.elements[13])
 }
 assert(q.running>.91&&Math.min(...gait)<-.11&&Math.max(...gait)>.11)
-console.log('Golden Ram entry, collisions, pouring, five jokes, localization, return, save and alternating stride passed')
+console.info('Golden Ram entry, collisions, pouring, five jokes, localization, return, save and alternating stride passed')
 `,ctx)

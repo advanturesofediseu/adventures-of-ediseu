@@ -1,7 +1,7 @@
-Adventures of Ediseu  |  v59  |  Windows x64
-Portable test build. The game package is unsigned.
+Adventures of Ediseu  |  v66  |  Windows x64
+Windows executables are unsigned. Game content has a signed manifest.
 
-Extract the whole folder and launch Adventures of Ediseu.exe.
+Launch Adventures of Ediseu.exe after installation or extraction.
 Keep the resources folder and supporting files beside the executable.
 The game runs locally and needs no internet connection.
 
@@ -16,7 +16,9 @@ Windows Documents folder under Advantures of Ediseu\SaveGame.json.
 SaveGame.bak.json holds the previous successful save when available.
 Close the game before copying your saves to another computer.
 
-The launcher checks for updates every time you start. Choose Update now
-to install or Play current to skip the update. You can always play offline.
+The launcher checks for updates on a normal launch. Choose Update now
+to install or Skip & play to skip the update. You can always play offline.
 Settings lets you verify game files and restore the previous release.
 The launcher backs up existing saves before changing game versions.
+
+To skip network checks entirely, launch "Adventures of Ediseu.exe" --offline.

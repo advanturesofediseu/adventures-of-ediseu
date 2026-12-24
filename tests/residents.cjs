@@ -25,7 +25,7 @@ const pi=Math.PI,cos=Math.cos,sin=Math.sin,clamp=(x,l,h)=>Math.min(h,Math.max(l,
  }
  }
  }
- console.log(m.key,m.height.toFixed(2),'m')
+ console.info(m.key,m.height.toFixed(2),'m')
  }
- assert.ok(totals[2]<totals[0]);console.log('Triangles by tier',totals,'Material batches',original,'to',files.length*2)
+ assert.ok(totals[2]<totals[0]);console.info('Triangles by tier',totals,'Material batches',original,'to',files.length*2)
 })()`,ctx)

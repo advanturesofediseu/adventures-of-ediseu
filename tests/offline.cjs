@@ -1,0 +1,62 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),vm=require('node:vm');
+const base=path.resolve(__dirname,'../dist');
+process.chdir(base);
+const files=fs.readdirSync('.',{recursive:true}).map(n=>n.replaceAll('\\','/')).filter(n=>!n.startsWith('pc/')&&fs.statSync(n).isFile());
+const destinations=new Set(files),used=new Set();
+function local(name,from='index.html'){
+ if(name.startsWith('#')||name.startsWith('data:'))return;
+ assert(name&&!/^(?:[a-z]+:|[\\/])|\\/i.test(name),from+' has nonlocal path '+name);
+ const n=path.posix.join(path.posix.dirname(from),decodeURIComponent(name.split(/[?#]/)[0]));
+ assert(destinations.has(n),from+' references missing file '+n);
+ used.add(n);
+}
+const read=n=>fs.readFileSync(n,'utf8');
+let text='',models=0;
+for(const file of files){
+ assert(fs.statSync(file).size>0,file);
+ if(file.endsWith('.glb')){
+  const b=fs.readFileSync(file);
+  assert.equal(b.toString('ascii',0,4),'glTF');assert.equal(b.readUInt32LE(8),b.length);
+  const json=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)));
+  for(const a of [...json.buffers,...json.images||[]])if(a.uri)local(a.uri,file);
+  models++;continue;
+ }
+ if(!/\.(html|css|js)$/.test(file))continue;
+ const body=read(file);
+ if(file.endsWith('.html')){
+  for(const m of body.matchAll(/\b(?:src|href|poster)=["']([^"']*)/gi))local(m[1],file);
+  const scripts=Array.from(body.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)/gi),m=>read(m[1]));
+  new vm.Script(scripts.join('\n;\n'),{filename:file});
+ }
+ if(!file.endsWith('.js')){
+  for(const m of body.matchAll(/url\(\s*["']?([^)"']+)/g))local(m[1],file);
+ }else{
+  assert(!/\bconsole\.log\b|\bdebugger\b/.test(body),file);
+  if(file==='three.js')continue; // Vendored documentation and XML namespace strings.
+  assert(!/https?:\/\/|(?:fetch\(|new Audio\(|\.src\s*=\s*)["'`]\//i.test(body),file);
+  for(const m of body.matchAll(/['"]([^'"\n]+\.(?:mp3|glb|webp|png|woff2|html))['"]/g))local(m[1],file);
+ }
+ text+='\n'+body;
+}
+// Both languages and all gait surfaces are selected dynamically.
+for(let n=0;n<=30;n++)for(const dir of ['audio/','audio/en/'])local(dir+n+'.mp3');
+for(const n of ['wind','royal','drums','reed','ediseu-wait'])local('audio/'+n+'.mp3');
+for(const surface of ['grass','stone','snow','forest','wood','water','gravel'])
+ for(let i=0;i<5;i++)local('audio/fx/hp-'+surface+i+'.mp3');
+for(const name of 'axle bear-chuff bear-growl bear-grumble bear-pleased bray breath bridle caw0 caw1 chirrup fish-splash forest gallop giggle hearth hoof huff0 huff1 mountain-air neigh paddle0 paddle1 peep pub saddle snort stream surf tack treasure urge whistle wings'.split(' '))local('audio/fx/'+name+'.mp3');
+for(const name of 'Blacksmith Boatwoman Dali Fisherman Herbalist Huntress Merchant Palace-Guard Priestess Shepherd Stablehand'.split(' '))local('citizens/'+name+'.glb');
+for(const n of ['Onyx','Tusheti'])local(n+'.glb');
+for(const file of files){
+ if(used.has(file)||file.endsWith('.html')||file.endsWith('-license.txt'))continue;
+ const id=path.parse(file).name;
+ assert(text.includes("'"+id+"'")||text.includes('"'+id+'"'),'Unaccounted file '+file);
+}
+for(const file of ['launcher.html','launcher.css']){
+ const code=read('../desktop/launcher/'+file);
+ for(const m of code.matchAll(/(?:url\(|src=|href=)["']([^"']+)/g)){
+  if(m[1].startsWith('../game/'))local(m[1].slice(8));
+  else assert(fs.existsSync('../desktop/launcher/'+m[1]),m[1]);
+ }
+}
+console.info(files.length,'offline files checked including',models,'binary glTF models');

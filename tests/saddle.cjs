@@ -23,7 +23,7 @@ function drawSteed(){}
  assert.equal(attrs.position.array,chunk.pos);
  assert.equal(attrs.normal.array,chunk.nor);
  const memory=castTier(m,0).reduce((n,p)=>n+p.pos.byteLength+p.nor.byteLength,0);
- console.log('Saba tier 0 avoids',memory,'bytes of software buffers on WebGL');
+ console.info('Saba tier 0 avoids',memory,'bytes of software buffers on WebGL');
  for(const name of ['ediseu','saba']){
   const a=player={...actor(name),mounted:true,x:0,s:1,speed:6.3,gait:6.3,ridePhase:0};
   let maxRise=0,maxStep=0,lastLean=0,minKnee=1,maxSlip=0;
@@ -46,7 +46,7 @@ function drawSteed(){}
     assert(s*boot.x>.385,'feet crossed the barrel at '+i);
    }
   }
-  console.log(name,{maxStep,maxRise,minKnee,maxSlip});
+  console.info(name,{maxStep,maxRise,minKnee,maxSlip});
   assert(minKnee>.30&&maxSlip<.082);
   assert(maxRise>.068&&maxRise<.08&&maxStep<.024);
  }

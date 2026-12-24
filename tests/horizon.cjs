@@ -52,7 +52,7 @@ for(const {x,s,count,y} of edges.values()){
 assert.equal(joined,2*612+889)
 for(let x=-416;x<=600;x+=.5)assert(Math.abs(altitude(x,1040)-altitude(x,1040.001))<.02,'northern join')
 for(let s=-48;s<=1300;s+=.5)assert(Math.abs(altitude(304,s)-altitude(304.001,s))<.02,'eastern join')
-console.log(count,'vertices,',joined,'junction samples, terrain area',area)
+console.info(count,'vertices,',joined,'junction samples, terrain area',area)
 W=212;H=120;F=114;cam={y:1.55,hz:38,fog:0xffb5a792};darkness=0;coastMix=1
 pixels=new Uint32Array(W*H);depth=new Float32Array(W*H);setHaze()
 for(const s of [-47,330,1039])for(const angle of [-pi/2,-2.65,0,pi/2,pi]){
@@ -60,5 +60,5 @@ for(const s of [-47,330,1039])for(const angle of [-pi/2,-2.65,0,pi/2,pi]){
  pixels.fill(0);depth.fill(0);drawMountains()
  assert(depth.subarray(W*40).every(d=>d>0),'uncovered water or mountain base at '+s+' '+angle)
 }
-console.log('15 skyline views and',edges.size,'shared ridge samples passed')
+console.info('15 skyline views and',edges.size,'shared ridge samples passed')
 `,ctx)

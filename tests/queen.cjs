@@ -111,5 +111,5 @@ assert(Math.abs(player.hp-29)<.00001)
 let dead=false;menu=m=>{dead=m==='dead'}
 for(let i=0;i<400&&!dead;i++)step(1)
 assert(dead&&player.hp===0&&!save.queenWon&&save.s===344)
-console.log('Smoke, immunity, repeated entry, previous victories, horse, timing, dodge, parry, poison and checkpoint passed')
+console.info('Smoke, immunity, repeated entry, previous victories, horse, timing, dodge, parry, poison and checkpoint passed')
 `,ctx)

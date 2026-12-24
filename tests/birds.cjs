@@ -34,7 +34,7 @@ for(let i=0;i<840;i++){
  }
 }
 assert.equal(launched.size,30);assert.equal(landed.size,30);assert.equal(player.hp,100);
-console.log('30 crows, 90 unique trees, all sectors and islands, 30 successful flights')
+console.info('30 crows, 90 unique trees, all sectors and islands, 30 successful flights')
 const swimmers=penguins.filter(b=>b.mode==='swim'),sleepers=penguins.filter(b=>b.mode==='sleep');
 assert.equal(penguins.length,50);assert.equal(sleepers.length,8);assert.equal(swimmers.length,16);
 assert.equal(new Set(penguins.map(b=>b.variant)).size,5);
@@ -66,7 +66,7 @@ for(let i=0;i<200;i++){
   assert(distance(a,b)<2.2&&distance(a,b)>.57)
  }
 }
-console.log('50 penguins, 6 coherent families, dry walking routes, swimmers and sleepers at all 8 lakes')
+console.info('50 penguins, 6 coherent families, dry walking routes, swimmers and sleepers at all 8 lakes')
 for(const far of [true,false]){
  const seen=new Set();
  for(const root of [poseCrow(crows[0],far),...penguins.map(b=>posePenguin(b,far)),branchModel()]){
@@ -116,7 +116,7 @@ for(let i=0;i<135;i++)update(1/60,false);
 assert(player.mounted&&player.s>8);checkpoint();start(save);
 assert.equal(crows.length,30);assert.equal(penguins.length,50);
 assert(!divingCrow&&crows.every(c=>c.mode==='perch'));
-console.log('Valid near/far models, rear attacks at trot and gallop, dismount cancellation, walking safety, restart')
+console.info('Valid near/far models, rear attacks at trot and gallop, dismount cancellation, walking safety, restart')
 const audioEvents=[];
 const playEffect=effect;
 begun=true;effect=(name,level,rate=1,pan=0)=>audioEvents.push({name,level,rate,pan,t:now});
@@ -134,7 +134,7 @@ const count=audioEvents.length;
 player.x=5000;
 for(let i=0;i<300;i++){now+=.05;birdTick(.05)}
 assert.equal(audioEvents.length,count);
-console.log('Spaced perched caws, stereo direction, wingbeats and distance attenuation passed');
+console.info('Spaced perched caws, stereo direction, wingbeats and distance attenuation passed');
 start({...base,mounted:false,heading:0});
 const unit=penguins.filter(b=>b.family===8);
 const chick=unit[2],parent=unit[0];
@@ -167,7 +167,7 @@ function checkReach(b){
  const r=rigs.get(player),glove=r.arms[1].hand.localToWorld(new T.Vector3(0,-.058,0));
  const crown=penguinModels.get(b.variant).head.localToWorld(new T.Vector3(0,.255,.018));
  const delta=glove.distanceTo(crown);
- console.log('Hand distance',b.mode,b.variant,delta);
+ console.info('Hand distance',b.mode,b.variant,delta);
  assert(delta<.14)
 }
 checkReach(chick);ticks(112);
@@ -190,7 +190,7 @@ assert.equal(penguinTarget(player),floe);
 bear.x=player.x-.4;
 assert.equal(penguinTarget(player),undefined);
 action('KeyE');assert.equal(player.petBear,bear);assert(!player.petPenguin);
-console.log('E priority, family pause and resume, petting poses and cancellation passed');
+console.info('E priority, family pause and resume, petting poses and cancellation passed');
 audioEvents.length=0;
 start({...base,heading:0});keys={ShiftLeft:true};ticks(12);
 assert.equal(numSounds('urge'),0);
@@ -203,7 +203,7 @@ opts.dub=2;keys.ShiftRight=false;ticks(1);keys.ShiftLeft=true;ticks(14);assert.e
 opts.dub=0;opts.sound=false;keys.ShiftLeft=false;ticks(1);keys.ShiftLeft=true;ticks(9);assert.equal(numSounds('urge'),2);
 opts.sound=true;
 start({...base,mounted:false});keys={KeyW:true,ShiftLeft:true};ticks(20);assert.equal(numSounds('urge'),2);
-console.log('One cue per gallop, both Shift keys, cooldown, voice mute and no cue on foot passed');
+console.info('One cue per gallop, both Shift keys, cooldown, voice mute and no cue on foot passed');
 start({...base,mounted:false,heading:0});
 keys={};audioEvents.length=0;
 for(const b of polarBears){
@@ -233,7 +233,7 @@ keys.KeyW=true;polarTick(.03);keys={};
 assert(!player.petBear);
 for(let j=0;j<30;j++)polarTick(1/60);
 assert.equal(numSounds('bear-pleased'),8);
-console.log('All eight bears growl in range and hum once on contact. Early cancellation stays quiet.');
+console.info('All eight bears growl in range and hum once on contact. Early cancellation stays quiet.');
 audioEvents.length=0;
 for(const b of penguins.filter(b=>b.mode==='swim')){
  const start=audioEvents.length;
@@ -249,7 +249,7 @@ for(const b of penguins.filter(b=>b.mode==='swim')){
 player.x=1000;const beforeFar=audioEvents.length;
 for(let j=0;j<600;j++){now+=1/60;birdTick(1/60)}
 assert.equal(audioEvents.length,beforeFar);
-console.log('Sixteen swimmers, varied splashes timed to strokes, silent at distance');
+console.info('Sixteen swimmers, varied splashes timed to strokes, silent at distance');
 effect=playEffect;
 let played=0,stopped=0,balance;
 ac={state:'running',destination:{},createGain:()=>({gain:{},connect(){},disconnect(){}}),
@@ -260,6 +260,6 @@ wildlifeSound({x:player.x+3,s:player.s},'caw0',.5,30);
 assert(played===1&&balance>0&&playingEffects.size===1);
 opts.sound=false;soundMix();assert.equal(stopped,1);assert.equal(playingEffects.size,0);
 effect('caw0');assert.equal(played,1);
-console.log('Decoded playback, stereo pan and master mute passed');
+console.info('Decoded playback, stereo pan and master mute passed');
 
 `,ctx)

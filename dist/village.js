@@ -2,7 +2,7 @@
 const geoCache=new Map(),terrainChunks=[];
 const rockFace=ink('soils',16,649,612,1215),bark3=ink('soils',642,650,1234,1234),
  stone3=ink('grove',184,550,214,756),roof3=ink('grove',556,514,685,541),
- wood3=ink('grove',609,722,666,778),grass3=ink('grove',547,981,663,1104);
+ wood3=ink('grove',609,722,666,778);
 function block3(g,n,m,x,y,z,w,h,d,top=1){
  let f=joint(g,n,x,y,z);
  for(let k=0;k<4;k++){

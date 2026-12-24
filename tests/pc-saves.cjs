@@ -26,7 +26,7 @@ async function test(){
   await fs.unlink(folder);await fs.rename(folder+'-hold',folder);
   assert.equal((await openSaves(tmp)).load()[key],make(44));
   await disk.flush();assert.equal((await openSaves(tmp)).load()[key],make(66));
-  console.log('Offline saves, queued writes, separate campaigns, recovery, disk error and retry passed');
+  console.info('Offline saves, queued writes, separate campaigns, recovery, disk error and retry passed');
   const status={classList:{toggle(){}}};
   let quit,exits=0,safe=true,accept=false,x=67,blocked=false,bridge;
   const native={sendSync:()=>disk.load(),send:(type,k,v)=>{if(type==='ediseu:write')disk.put(k,v)},
@@ -51,7 +51,7 @@ async function test(){
   game.mode='title';x=92;await quit();assert.equal((await openSaves(tmp)).load()[key],make(71));
   const web=vm.runInNewContext(ui+';let buttons=[];saveMenu.add(buttons,"pause");buttons',{window:{},document:doc,setTimeout(){},clearTimeout(){}});
   assert.deepEqual(Array.from(web,i=>i[0]),['Save Game']);
-  console.log('Manual save, safe fallback confirmation, denied close, simulated window close, title and browser passed')
+  console.info('Manual save, safe fallback confirmation, denied close, simulated window close, title and browser passed')
  }finally{await fs.rm(tmp,{recursive:true,force:true})}
 }
 test().catch(e=>{console.error(e);process.exitCode=1})

@@ -57,7 +57,7 @@ for(let i=0;i<60*60;i++){
 }
 assert(seen>0);assert.equal(contacts.size,2);assert.equal(cuts.size,2);assert(woodYard.stock>=4)
 drawTree=record
-console.log('Koxi, both trees, deliveries, lumber rack collision, one-time coins, full inventory, purchase and reload passed')
+console.info('Koxi, both trees, deliveries, lumber rack collision, one-time coins, full inventory, purchase and reload passed')
 }
 {
  assert.equal(wild.filter(isForestFox).length,55)
@@ -89,7 +89,7 @@ console.log('Koxi, both trees, deliveries, lumber rack collision, one-time coins
  assert(crash.loose.stride>sleeping.stride)
  assert(clearPoint(crash.center-11,109,.65,obstaclesNear(crash.center-11,109,2)))
  drawTree=render
- console.log('Bridge accident, driver dialogue and free horse passed')
+ console.info('Bridge accident, driver dialogue and free horse passed')
  for(const f of wild.filter(isForestFox)){
   const reachable=Array.from({length:24},(_,i)=>i*pi/12).some(t=>{
    const p={...player,x:f.x+1.25*sin(t),s:f.s+1.25*cos(t),speed:0};
@@ -108,7 +108,7 @@ console.log('Koxi, both trees, deliveries, lumber rack collision, one-time coins
  animateFigure(player,1/60)
  const glove=rigs.get(player).arms[1].hand.localToWorld(new T.Vector3(0,-.058,0))
  const top=fox.rig.head.localToWorld(new T.Vector3(0,.15,.016))
- console.log('Distance between hand and fox',glove.distanceTo(top))
+ console.info('Distance between hand and fox',glove.distanceTo(top))
  assert(glove.distanceTo(top)<.14)
  assert(fox.rig.lashes[0].visible&&!fox.rig.eyes[0].visible)
  assert(fox.rig.smile[0].rotation.x>0)
@@ -121,7 +121,7 @@ console.log('Koxi, both trees, deliveries, lumber rack collision, one-time coins
  keys={KeyW:true};update(1/60,false);assert(!player.petFox)
  fox.joy=0;poseFox(fox);assert(fox.rig.smile[0].rotation.x<0&&fox.rig.eyes[0].visible)
  drawTree=draw
- console.log('Fox pet, reach, wagging, smile, release and movement cancel passed')
+ console.info('Fox pet, reach, wagging, smile, release and movement cancel passed')
 }
 {
  const w=bridgeTeam(),d=w.driver,bank={x:d.x-1,s:d.s-1};
@@ -175,6 +175,6 @@ console.log('Koxi, both trees, deliveries, lumber rack collision, one-time coins
  assert.equal(save.inventory.slots[3],null);assert.equal(save.inventory.slots[4],'wood')
  assert.equal(satchel.coins,0);assert.equal(player.kupre,'horse')
  drawTree=render
- console.log('Kupre quest, Koxi purchase, waking and leading horse, reload, single payout and old saves passed')
+ console.info('Kupre quest, Koxi purchase, waking and leading horse, reload, single payout and old saves passed')
 }
 `,ctx)

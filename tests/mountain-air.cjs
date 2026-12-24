@@ -11,7 +11,7 @@ world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions()
 const step=n=>{for(let t=0;t<n;t++)update(1/60,false)}
 const base={region:2,camp:3,x:shoreX(325)+1,s:325,hp:100,mounted:false,heading:-pi/2,potions:4,found:[]}
 function load(q={}){keys={};start({...base,...q})}
-const log=console.log
+const log=console.info
 const hearth=structures.filter(o=>o.g.name==='Ksani courtyard home'||o.g.name==='McLaren’s Pub')
 assert.equal(hearth.length,9)
 for(const b of hearth)assert(Math.abs(b.x+104)>27||b.s+4.6<89||b.s-4.6>107,"House overlaps palace or curtain wall")

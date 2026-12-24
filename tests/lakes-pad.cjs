@@ -102,5 +102,5 @@ for(const [id,key] of [['DualSense Wireless Controller','□'],['Xbox Wireless C
 
  navigator.getGamepads=()=>[];tap();assert(paused);back=original
 }
-console.log('Passed polar sky boundaries, all eight lakes, bear reservation, missed bites, walking, full bag, save/restore, simulated DualSense and Xbox inputs, inventory move and eat, dead zones and disconnect.')
+console.info('Passed polar sky boundaries, all eight lakes, bear reservation, missed bites, walking, full bag, save/restore, simulated DualSense and Xbox inputs, inventory move and eat, dead zones and disconnect.')
 `,ctx)

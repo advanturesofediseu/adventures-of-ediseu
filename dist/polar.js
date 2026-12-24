@@ -1,3 +1,4 @@
+const viewPolar0={}, viewPolar1={}, viewPolar2={};
 // Arctic wildlife is ambient. It has no combat actor, target, loot or save slot.
 const polarBears=[];
 function lakePoint(l,a,r){
@@ -513,13 +514,13 @@ async function prepareLakes(yieldStage){
 }
 function drawPolarLife(){
  for(const b of polarBears){
-  const l=b.l,d=Math.hypot(viewX-l.x,viewS-l.s),q=locationOf(l);
+  const l=b.l,d=Math.hypot(viewX-l.x,viewS-l.s),q=locationOf(l,viewPolar0);
   if(d>1080||q.s< -65||Math.abs(q.x)>q.s*W/(2*F)+110)continue;
   iceTextures();
   drawTree(l.mesh??=lakeMesh(l));
   if(d>132)continue;
   for(const f of b.school){
-   if(f.hidden||Math.hypot(viewX-f.x,viewS-f.s)>50||locationOf(f).s<-.45)continue;
+   if(f.hidden||Math.hypot(viewX-f.x,viewS-f.s)>50||locationOf(f,viewPolar1).s<-.45)continue;
    const {root,tail}=charRig??=makeChar();
    const beat=b.clock*10+f.j*5;
    root.position.set(f.x,l.y-.014+.022*sin(beat*.49),-f.s);
@@ -529,7 +530,7 @@ function drawPolarLife(){
    const t=(b.clock*.73+.363*f.j)%1;if(t<.48)drawWake(f.x,l.y,f.s,t,.81)
   }
   if(distance(player,l)<58&&polarPool(player.x,player.s)===l&&!player.eagle)drawWake(player.x,l.y,player.s,now%1,.63);
-  if(Math.hypot(viewX-b.x,viewS-b.s)>103||locationOf(b).s< -2)continue;
+  if(Math.hypot(viewX-b.x,viewS-b.s)>103||locationOf(b,viewPolar2).s< -2)continue;
   const {root,meal}=posePolar(b);
   drawTree(root,true);
   if(b.mode==='eat'&&b.time<3.06)drawTree(meal.root,true);
@@ -594,26 +595,29 @@ function fishTick(p,dt){
 }
 // Track the moving crown in the local space of Ediseu's spine. Solve
 // both links so the palm brushes the fur even on a sloping bank.
+const petWorldPoint=new T.Vector3(),petDirection=new T.Vector3(),petPole=new T.Vector3(),petUpper=new T.Vector3();
+const petQ=new T.Quaternion(),petLower=new T.Quaternion(),petDown=new T.Vector3(0,-1,0);
+const rodStart=new T.Vector3(),rodOffset=new T.Vector3(),rodTip=new T.Vector3(),rodDelta=new T.Vector3(),rodUp=new T.Vector3(0,1,0);
 function strokeBear(r,b){
  const w=strokeMix(b.stroke);
  if(!w)return;
  const {neck}=posePolar(b);
  const z=.69+.08*cos(6.7*b.stroke);
- const point=neck.localToWorld(new T.Vector3(-.067,.306-(z-.55)*.71,z));
+ const point=neck.localToWorld(petWorldPoint.set(-.067,.306-(z-.55)*.71,z));
  reachForPet(r,point,w)
 }
 function reachForPet(r,point,w){
  const {shoulder,elbow,hand}=r.arms[1];
  const delta=r.torso.worldToLocal(point).sub(shoulder.position);
- const dir=delta.clone().normalize(),a=.326,len=.348,d=clamp(delta.length(),.09,a+len-.001);
+ const dir=petDirection.copy(delta).normalize(),a=.326,len=.348,d=clamp(delta.length(),.09,a+len-.001);
  const along=(d*d+a*a-len*len)/(2*d);
- const pole=new T.Vector3(.48,-1,0);
+ const pole=petPole.set(.48,-1,0);
  pole.addScaledVector(dir,-dir.dot(pole)).normalize();
- const upper=dir.clone().multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)));
+ const upper=petUpper.copy(dir).multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)));
  const lower=dir.multiplyScalar(d).sub(upper).normalize();
- const down=new T.Vector3(0,-1,0),q=new T.Quaternion().setFromUnitVectors(down,upper.normalize());
+ const down=petDown,q=petQ.setFromUnitVectors(down,upper.normalize());
  shoulder.quaternion.slerp(q,w);
- elbow.quaternion.slerp(q.clone().invert().multiply(new T.Quaternion().setFromUnitVectors(down,lower)),w);
+ elbow.quaternion.slerp(q.invert().multiply(petLower.setFromUnitVectors(down,lower)),w);
  hand.rotation.z+=w*.16;
  r.torso.updateMatrixWorld(true)
 }
@@ -637,17 +641,18 @@ function buildTackle(){
 }
 function drawFishingRod(r,f){
  const {root,shaft,line,cork}=fishingGear??=buildTackle();
- const start=new T.Vector3().setFromMatrixPosition(r.arms[0].hand.matrixWorld);
- const off=new T.Vector3(f.x,start.y,-f.s).sub(start).normalize();
+ const start=rodStart.setFromMatrixPosition(r.arms[0].hand.matrixWorld);
+ const off=rodOffset.set(f.x,start.y,-f.s).sub(start).normalize();
  const reel=!f.shoal,bite=f.t>=f.bite,cast=reel?1-seaSmooth(f.t/.65):seaSmooth(f.t/.65);
  const pitch=.34+(reel?.72:1.21)*sin(pi*seaSmooth(f.t/.61))+(bite?.066*sin(17*f.t):.018*sin(4*f.t));
- const tip=start.clone().addScaledVector(off,2.35*cos(pitch));tip.y+=2.35*sin(pitch);
+ const tip=rodTip.copy(start).addScaledVector(off,2.35*cos(pitch));tip.y+=2.35*sin(pitch);
  const water=reel?f.y:f.shoal.l.y;
  cork.position.set(f.x,water+(bite?.111*sin(17*f.t):.02*sin(4*f.t)),-f.s).lerp(tip,1-cast);
  cork.position.y+=(reel?.76:1.25)*sin(pi*cast);
- for(const [part,a,b] of [[shaft,start,tip],[line,tip,cork.position]]){
-  const dir=b.clone().sub(a);part.position.copy(a);part.scale.y=dir.length();
-  if(part.scale.y>.0001)part.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())
+ for(let i=0;i<2;i++){
+  const part=i?line:shaft,a=i?tip:start,b=i?cork.position:tip;
+  const dir=rodDelta.copy(b).sub(a);part.position.copy(a);part.scale.y=dir.length();
+  if(part.scale.y>.0001)part.quaternion.setFromUnitVectors(rodUp,dir.normalize())
  }
  root.updateMatrixWorld(true);drawTree(root,true);
  if(reel&&cast>.01){

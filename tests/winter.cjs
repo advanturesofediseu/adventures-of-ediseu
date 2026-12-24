@@ -10,7 +10,7 @@ for(let i=1;i<snowRoad.length;i++){
  let a={x,s},b={x:X,s:S};
  if(i<=10)assert(freeLine(a,b,.72),'Winter road blocked at '+i+' '+JSON.stringify(obstaclesNear(x,s,65).filter(o=>!freeLine(a,b,.72,[o])).slice(0,3)))
 }
-console.log('Winter road open through Enguri')
+console.info('Winter road open through Enguri')
 for(let ending of ['liberator','guardian','sacrifice']){
  start({region:2,x:45,s:692,hp:99,mounted:false,potions:3,found:[1],camp:14,ending})
  assert.equal(level(),15);assert.equal(winterGoal().s,743)
@@ -40,7 +40,7 @@ assert(!winterAction())
 assert.equal(JSON.stringify(save),original)
 assert.equal(storage.get('game').ending,'sacrifice')
 assert.equal(storage.get('winter').winter,5)
-console.log('Three endings, independent saves, winter dialogue, battle, both fires and bell passed')
+console.info('Three endings, independent saves, winter dialogue, battle, both fires and bell passed')
 start({...winterSave,x:-151.5,s:793,mounted:false,heading:-pi/2})
 keys={KeyW:true,ShiftLeft:true};let seen=new Set(),route=new Set()
 for(let i=0;i<480;i++){
@@ -49,7 +49,7 @@ for(let i=0;i<480;i++){
  if(player.roof)route.add(player.roof.id)
  if(player.runner)break
 }
-console.log('Course',seen,route,player.x,player.s)
+console.info('Course',seen,route,player.x,player.s)
 assert(player.runner);assert.equal(route.size,5)
 for(let kind of ['jump','climb','vault'])assert(seen.has(kind))
 start(JSON.parse(JSON.stringify(winterSave)))
@@ -58,5 +58,5 @@ action('Space')
 for(let i=0;i<55;i++)update(.032,false)
 assert(!player.roof&&!player.traverse)
 assert(clearPoint(player.x,player.s,.34,obstaclesNear(player.x,player.s,3)))
-console.log('Roof checkpoint and descent passed')
+console.info('Roof checkpoint and descent passed')
 `,ctx)

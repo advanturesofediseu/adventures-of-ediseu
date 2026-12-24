@@ -11,7 +11,7 @@ world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions()
 const step=n=>{for(let t=0;t<n;t++)update(1/60,false)}
 const base={region:2,camp:3,x:shoreX(325)+1,s:325,hp:100,mounted:false,heading:-pi/2,potions:4,found:[]}
 function load(q={}){keys={};start({...base,...q})}
-const log=console.log
+const log=console.info
 load()
 log('Adults',pastures.map(a=>[Math.floor(a.x),Math.floor(a.s)]))
 let slept=false,moved=false,grazed=false

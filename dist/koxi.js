@@ -1,3 +1,4 @@
+const viewKoxi0={};
 // The map pin is the open side of the rack, clear of its collision footprint.
 const woodYard=(()=>{
  const pin={id:'koxi',x:-320,s:326,en:'Koxi’s Wood Yard',ka:'კოქსის შეშის საწყობი'};
@@ -130,7 +131,7 @@ const woodYard=(()=>{
    g.position.set(b.x,b.y+.36,-b.s);g.scale.setScalar(size);
    g.rotation.x=-b.sign*b.fall*1.48;g.updateMatrixWorld();drawTree(g)
   }
-  const v=locationOf(a);
+  const v=locationOf(a,viewKoxi0);
   if(v.s<.25||v.s>48||Math.abs(v.x)>v.s*W/(2*F)+2)return;
   const r=rig??=makeRig(),run=Math.min(1,a.step/3),stride=sin(a.phase)*run;
   const chop=a.mode==='chop',beat=a.t%1,hit=chop?seaSmooth((beat-.43)/.24)*(1-seaSmooth((beat-.71)/.28)):0;

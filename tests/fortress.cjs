@@ -24,7 +24,7 @@ for(let [x,s] of rooms){
   }
   assert(distance(hero,dest)<.07,'Blocked '+JSON.stringify(hero))
  }
- console.log(x,s,regionName(x,s),floorLevel(x,s))
+ console.info(x,s,regionName(x,s),floorLevel(x,s))
 }
 for(const [x,s] of rooms.slice(2,-2)){
  start({...base,x,s,camp:6,region:2})
@@ -46,7 +46,7 @@ assert(player.s>99.3&&player.s<100.19,'Dais climb and throne collision '+player.
 assert.equal(ruler.s,royalSeat.s)
 assert.equal(ruler.angle,pi)
 assert(interlocutor()===ruler,'King should be available for conversation on the dais')
-console.log('Dais climb, throne collision and royal audience checked')
+console.info('Dais climb, throne collision and royal audience checked')
 assert.equal(structures.filter(o=>o.g.name==='Ksani square tower').length,4)
 for(const o of structures)if(o.palace||o.g.name.includes('Ksani')||o.g.name.includes('Golden Ram')){
  o.g.traverse(m=>{if(m.isMesh){
@@ -54,5 +54,5 @@ for(const o of structures)if(o.palace||o.g.name.includes('Ksani')||o.g.name.incl
   assert(m.geometry.attributes.uv.array.every(Number.isFinite))
  }})
 }
-console.log('Castle routes, elevation, followers, saves, meshes and mounted approach checked')
+console.info('Castle routes, elevation, followers, saves, meshes and mounted approach checked')
 `,ctx)

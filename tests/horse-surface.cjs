@@ -57,7 +57,7 @@ vm.runInNewContext(['world','lines','figures','village','regions','realm','life'
   }
   assert.deepEqual(c.uv,originalUV,'distant meshes must leave full detail UVs unchanged')
   for(const {tier,p,worst,peak} of surfaces){
-   console.log(key,'tier',tier,'112 poses, maximum edge growth (m)',worst.toFixed(3),'over 3x (m)',peak.toFixed(3))
+   console.info(key,'tier',tier,'112 poses, maximum edge growth (m)',worst.toFixed(3),'over 3x (m)',peak.toFixed(3))
    assert(worst<.32&&peak<.02,'skin stretched across moving parts')
    const ink=p.o.userData.ink.source,uv=p.o.geometry.attributes.uv.array
    assert(uv.every(v=>v>=0&&v<=1))

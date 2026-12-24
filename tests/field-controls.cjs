@@ -19,7 +19,7 @@ assert(player.guard);enemyHit(foe,1);assert.equal(player.hp,100);assert(foe.stun
 step(60);assert(!player.guard);enemyHit(foe,1);assert(player.hp<100)
 load(open);pressGuard(right);step(45);assert(player.guard);enemyHit(foe,1);assert.equal(player.hp,100);
 releaseGuard(right);step(1);assert(!player.guard)
-console.log('Tap parry, expired guard and held guard passed')
+console.info('Tap parry, expired guard and held guard passed')
 for(const h of [.96,1.39,1.4,3,undefined]){
  load(open);barriers.push({x:850,s:502,w:4,d:.3,h});wallCount=-1;
  keys={KeyW:true,ShiftLeft:true};action('Space');
@@ -33,14 +33,14 @@ for(const h of [.96,1.39,1.4,3,undefined]){
 load(open);const rock={j:6,x:850,s:502,hit:.63,h:1.25},cell=bin(850,502)
 buckets.set(cell,[...(buckets.get(cell)||[]),rock])
 keys={KeyW:true,ShiftLeft:true};action('Space');step(52);assert(player.s>503);buckets.get(cell).pop()
-console.log('Running jump over rails and rock, torso cutoff and unknown solids passed')
+console.info('Running jump over rails and rock, torso cutoff and unknown solids passed')
 load({...open,camp:0});player.eagle={height:60};lastHud=now;
 let marks=0;W=1280;H=720;viewX=850;viewS=500;cam={y:66,hz:360};F=750;
 ctx={save(){},restore(){},translate(x,y){assert(x>0&&x<W&&y>0&&y<H)},rotate(){},scale(){},strokeRect(){},fillRect(){if(this.fillStyle==='#ffcf61')marks++}}
 drawMap=()=>{};
 for(const sign of [1,-1]){U=sign;V=0;hud(null)}
 assert.equal(marks,2)
-console.log('Gold mission marker at max altitude in both directions passed')
+console.info('Gold mission marker at max altitude in both directions passed')
 mode='map';globalThis.requestAnimationFrame=cb=>cb();
 const atlas=$('atlas');atlas.getBoundingClientRect=()=>({left:10,top:20,width:500,height:390});atlas.setPointerCapture=()=>{}
 for(const wide of [true,false]){
@@ -52,7 +52,7 @@ for(const wide of [true,false]){
  atlas.onclick(e);assert.equal(waypoint,null)
  e.deltaY=100;for(let i=0;i<18;i++)zoomAtlas(e);assert.equal(atlasView.zoom,1)
 }
-console.log('Both maps, cursor anchor, zoom limits, drag without pin passed')
+console.info('Both maps, cursor anchor, zoom limits, drag without pin passed')
 assert.equal(martviliLots.length,10)
 drawTree=body=>body.traverse(m=>assert(m.matrixWorld.elements.every(Number.isFinite)))
 let gardeners=0,watchers=0;
@@ -73,7 +73,7 @@ for(const a of martviliLots){
  }
  for(let z=a.s-a.w/2;z<=a.s+a.w/2;z+=.25)assert(Math.abs(eastern(z)-a.x)>a.d/2+1.1,'road '+a.i)
 }
-console.log('All lot corners and road clearances passed',watchers,'window residents',gardeners,'gardeners')
+console.info('All lot corners and road clearances passed',watchers,'window residents',gardeners,'gardeners')
 
 let rooms=0
 for(const a of martviliLots){
@@ -130,7 +130,7 @@ for(const {household:o} of martviliResidents){
  }
  assert(back,'walk and return '+a.i+' distance '+range)
 }
-console.log('Passed all seven room entrances, exits, saves, furniture contacts, mounted exclusions, three shut doors and nine resident interactions and routines')
+console.info('Passed all seven room entrances, exits, saves, furniture contacts, mounted exclusions, three shut doors and nine resident interactions and routines')
 
 
 `,ctx)

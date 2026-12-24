@@ -13,7 +13,7 @@ for(let i=1;i<ridgeWay.length;i++){
   assert(Math.abs(altitude(X0,S0)-altitude(X0+(X-x)/100,S0+(S-s)/100))<.31,'slope '+i)
  }
 }
-console.log('High road and mountain gates clear')
+console.info('High road and mountain gates clear')
 const orig={camp:14,winter:5,ending:'liberator',x:-187,s:783,found:[],potions:4,region:2,hp:100}
 start(orig);assert.equal(level(),16);assert.equal(objective().s,802)
 const prev=JSON.stringify(save)
@@ -41,7 +41,7 @@ for(let vow of ['river','watch']){
  }
  assert.equal(player.vow,vow);assert.equal(storage.get('crown').vow,vow)
  assert.equal(objective(),undefined)
- console.log('8 chapters and ending',vow,goalText())
+ console.info('8 chapters and ending',vow,goalText())
 }
 start({...orig,x:-151,s:784,mounted:false})
 action('KeyY');assert.equal(player.coat,1);start({...crownSave});assert.equal(player.coat,1)
@@ -57,6 +57,6 @@ for(let h of [horseState,partnerHorse()]){
 action('KeyE');assert.equal(horseState.state,'waiting')
 start({...orig,x:-65,s:955,crown:4,mounted:true});action('KeyB');assert(player.rear>0);action('Space');assert(!player.flight);for(let i=0;i<42;i++)update(.03,false);assert(!player.rear);move(player,0,1);assert(!inAudience(player.x,player.s))
 action('KeyE');for(let i=0;i<75;i++)update(.03,false);assert(!player.mounted)
-console.log('Palace checkpoints and hitching passed')
-console.log('Stable save, Saba commands and ledge traversal OK')
+console.info('Palace checkpoints and hitching passed')
+console.info('Stable save, Saba commands and ledge traversal OK')
 `,ctx)

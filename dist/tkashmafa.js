@@ -1,3 +1,4 @@
+const viewTkashmafa0={}, viewTkashmafa1={}, viewTkashmafa2={};
 // Tkashmafa. Local +Z faces Ediseu. The mesh uses the turnaround's units
 // (pixels) until the single uniform scale at the root. Keep the simulation
 // pivots independent of graphics initialization, frame skipping and LOD.
@@ -110,30 +111,45 @@ function queenPose(a){
  if(a.revel)revelPose(a.rig,a.revel,true);
  root.updateMatrixWorld(true);
  const point=arms[active].palm.matrixWorld.elements;
- a.hand={x:point[12],y:point[13],s:-point[14]};a.charge=charge
+ const hand=a.hand??={};hand.x=point[12];hand.y=point[13];hand.s=-point[14];a.charge=charge
+}
+// Only one Queen is active. Bolts expire after 2.6 s at a 2 s cadence.
+const spellPool=Array.from({length:4},()=>({})),impactPool=Array.from({length:16},()=>({}));
+const thornTarget={},queenStep={};
+function recycleSpell(list,pool,i){
+ const removed=list[i],last=list.pop();
+ if(i<list.length){list[i]=pool[i]=last;pool[list.length]=removed}
+}
+function spellImpact(a,location,y){
+ const q=impactPool[a.effects.length];
+ if(!q)return;
+ q.x=location.x;q.s=location.s;q.y=y;q.age=0;a.effects.push(q)
 }
 function releaseThorn(a){
  const p=player,hand=a.hand,dx=p.x-hand.x,dz=p.s-hand.s;
  const dist=Math.max(.1,Math.hypot(dx,dz)),speed=9.4;
- a.bolts.push({...hand,vx:speed*dx/dist,vs:speed*dz/dist,vy:speed*(ediseuHeight(p)+(p.mounted?1.64:1.16)-hand.y)/dist,
-  age:0,from:a.casts%2});
+ const b=spellPool[a.bolts.length];
+ if(!b)return;
+ b.x=hand.x;b.s=hand.s;b.y=hand.y;b.vx=speed*dx/dist;b.vs=speed*dz/dist;
+ b.vy=speed*(ediseuHeight(p)+(p.mounted?1.64:1.16)-hand.y)/dist;b.age=0;b.from=a.casts%2;
+ a.bolts.push(b);
  a.casts++;noise(.29,.14,1410);tone(1010,.32,.09,'sine',156)
 }
 function advanceThorns(a,dt){
  const p=player;
- for(let j=a.effects.length-1;j>=0;j--)if((a.effects[j].age+=dt)>.39)a.effects.splice(j,1);
+ for(let j=a.effects.length-1;j>=0;j--)if((a.effects[j].age+=dt)>.39)recycleSpell(a.effects,impactPool,j);
  for(let j=a.bolts.length-1;j>=0;j--){
   const b=a.bolts[j],dx=p.x-b.x,dz=p.s-b.s;
   const u=clamp((dx*b.vx+dz*b.vs)/(b.vx*b.vx+b.vs*b.vs||1),0,dt);
   const h=b.y+u*b.vy-ediseuHeight(p);
   const hit=h>-.06&&h<(p.mounted?2.7:2.15)&&Math.hypot(dx-u*b.vx,dz-u*b.vs)<.56;
   const step=hit?u:dt;
-  const to={x:b.x+step*b.vx,s:b.s+step*b.vs};
+  const to=thornTarget;to.x=b.x+step*b.vx;to.s=b.s+step*b.vs;
   const blocked=!freeLine(b,to,.105)||b.y+step*b.vy<floorLevel(to.x,to.s)+.035;
   b.x=to.x;b.s=to.s;b.y+=step*b.vy;b.age+=dt;
   if(!blocked&&!hit&&b.age<2.6)continue;
-  a.bolts.splice(j,1);
-  a.effects.push({x:b.x,s:b.s,y:b.y,age:0});
+  recycleSpell(a.bolts,spellPool,j);
+  spellImpact(a,b,b.y);
   if(blocked||!hit||p.dodge>0||p.immune>0)continue;
   if(p.guard&&p.stamina>=8){
    p.stamina-=8;bell(1620);announce(L('Spell deflected','შელოცვა მოგერიებულია'),.8);continue
@@ -153,7 +169,7 @@ function queenTick(a,dt){
  let covered=0;
  if(a.appearance>1.05&&d>6.25){
   const v=Math.min(d-6.25,dt*2.68)/d;
-  const q={x:a.x+(p.x-a.x)*v,s:a.s+(p.s-a.s)*v};
+  const q=queenStep;q.x=a.x+(p.x-a.x)*v;q.s=a.s+(p.s-a.s)*v;
   if(mireDepth(q.x,q.s)>0&&freeLine(a,q,.36)){covered=distance(a,q);a.x=q.x;a.s=q.s}
  }
  a.running+=((covered>0?1:0)-a.running)*(1-Math.exp(-dt*9));
@@ -161,7 +177,7 @@ function queenTick(a,dt){
  face(a,p.x-a.x,p.s-a.s,dt);
  if(a.appearance>1&&p.attack<.289&&p.attack>.14&&!p.struck&&d<2.96&&freeLine(p,a,.03)){
   p.struck=true;bell(1240);sparksAt(a);
-  a.effects.push({x:a.x,s:a.s,y:queenGround(a)+1.52,age:0});
+  spellImpact(a,a,queenGround(a)+1.52);
   announce(L('Your blade passes through her','შენი ხმალი მას ვერ ვნებს'),1.1)
  }
  const next=(a.casts+1)*2,stop=a.elapsed+dt;
@@ -340,7 +356,7 @@ function queenGlow(a){
  ctx.save();ctx.globalCompositeOperation='screen';
  const time=a.elapsed;
  function flame(p,k,trail=0){
-  const q=locationOf(p);if(q.s<.35)return;
+  const q=locationOf(p,viewTkashmafa0);if(q.s<.35)return;
   const f=F/q.s,x=W*.5+q.x*f,y=cam.hz+(cam.y-p.y)*f,r=f*k;
   halo(x,y,.69*r,'#30ed42',.5);halo(x,y,.27*r,'#65ff26',.88);
   halo(x,y,.135*r,'#efff9a',1);
@@ -363,7 +379,7 @@ function queenGlow(a){
   flame(p,1)
  }
  for(const p of a.effects){
-  const t=p.age/.39,q=locationOf(p);if(q.s<.35)continue;
+  const t=p.age/.39,q=locationOf(p,viewTkashmafa1);if(q.s<.35)continue;
   const f=F/q.s,x=W*.5+q.x*f,y=cam.hz+(cam.y-p.y)*f;
   halo(x,y,f*(.4+t),'#70ff30',.79*(1-t));
   for(let i=0;i<23;i++){
@@ -397,7 +413,7 @@ function smokeBillow(){
  c.putImageData(img,0,0);return c.canvas
 }
 function queenSmoke(a){
- const t=a.appearance,q=locationOf(a);
+ const t=a.appearance,q=locationOf(a,viewTkashmafa2);
  if(q.s<.6)return;
  const f=F/q.s,x=W*.5+q.x*f,y=cam.hz+(cam.y-queenGround(a))*f;
  if(x< -3*f||x>W+3*f)return;

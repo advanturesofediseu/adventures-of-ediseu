@@ -6,7 +6,7 @@ const ctx={gpu:null,Blob,TextDecoder,bytes:key=>{const b=fs.readFileSync(key+'.g
 vm.runInNewContext(['world','lines','figures','village','regions','realm','life','hunt','winter','polar','birds','navigation','cast'].map(read).join('\n')+read('campaign').split("$('leaveBoat').onclick")[0]+`
 world=new T.Scene();ready=true;createScenery();addRegions();
 ;(async()=>{
-console.log('Grazing horses',pastures.length,'rails',barriers.filter(b=>b.rail).map(o=>[o.x,o.s]))
+console.info('Grazing horses',pastures.length,'rails',barriers.filter(b=>b.rail).map(o=>[o.x,o.s]))
 assert.equal(pastures.length,8);assert(pastures.length+traders.length+2<=15)
 for(let key of ['Onyx','Tusheti']){
  let c=horseSkins[key]=await readCast(key,bytes(key),async blob=>({}))
@@ -17,7 +17,7 @@ for(let key of ['Onyx','Tusheti']){
  for(let u of [0,.25,.5,.75,1]){
   horsePose(r,u,10,1,{flight:{u}});r.g.updateMatrixWorld(true);drawSteed(r)
  }
- assert.equal(count,5);console.log(key,c.pos.length/3,'vertices',c.idx.length/3,'triangles')
+ assert.equal(count,5);console.info(key,c.pos.length/3,'vertices',c.idx.length/3,'triangles')
 }
 let base={region:2,x:pathX(10),s:10,mounted:false,camp:3,hp:100,found:[],potions:3,heading:0}
 start({...base,camp:2});action('KeyE');assert(!saba&&!companionMount)
@@ -29,7 +29,7 @@ for(let j=0;j<280&&(!a.mounted||!p.mounted);j++){
  step();states.add(companionMount.state)
  if(a.mountBlend>0&&a.mountBlend<1)blends.push(a.mountBlend)
 }
-console.log('Saba',states,blends.length,'frames',p.mounted,a.mounted)
+console.info('Saba',states,blends.length,'frames',p.mounted,a.mounted)
 assert(p.mounted&&a.mounted&&states.has('coming')&&states.has('mounting')&&blends.length>32)
 assert(sounds.includes('whistle'));assert(distance(a,p)>1.4)
 action('KeyE');step(52);assert(!p.mounted&&!a.mounted);assert.equal(companionMount.state,'waiting')
@@ -41,7 +41,7 @@ assert(a.flight);action('KeyE');action('Space');checkpoint();assert.equal(JSON.s
 assert.equal(sounds.filter(x=>x.startsWith('hp-')).length,0)
 step(19);assert(!p.flight&&p.mounted&&sounds.some(x=>x.startsWith('hp-')));action('Space');assert(!p.flight)
 step(12);assert(!a.flight);let persisted=save;start(persisted);assert(player.mounted&&saba.mounted&&!player.flight)
-console.log('Dual call, mount, dismount, synchronised jumps, cooldown, sounds and landing save OK')
+console.info('Dual call, mount, dismount, synchronised jumps, cooldown, sounds and landing save OK')
 let rail=barriers.find(b=>b.rail);assert(rail)
 start({...base,x:rail.x,s:rail.s-2,mounted:true});keys={KeyW:true};assert(!freeLine(player,{x:rail.x,s:rail.s+2},.64))
 action('Space');assert(player.flight);step(26);assert(player.s>rail.s+.8)
@@ -49,13 +49,13 @@ start({...base,x:rail.x,s:rail.s-2,mounted:true});keys={KeyW:true};rail.rail=fal
 start({...base,mounted:true,endurance:8});action('Space');assert(!player.flight)
 start({...base,mounted:true});keys={};action('Space');assert(player.flight);step(30);assert(!player.flight&&player.s>base.s+2)
 start({...base,mounted:false});action('Space');assert(player.traverse?.kind==='hop'&&!player.dodge&&!player.flight)
-console.log('Rails, wall rejection, stamina, standing jump and ground jump passed')
+console.info('Rails, wall rejection, stamina, standing jump and ground jump passed')
 for(let [x,s] of [[0,0],[-104,78],[-103.8,61],[pathX(358),358],[-104,86],[157,431],[shoreX(335)+13,335],[22,743],[-151,783]]){
  start({...base,camp:14,x,s});keys={};action('KeyE')
  let i=0;while(i++<450&&(!player.mounted||!saba.mounted))step()
  assert(player.mounted&&saba.mounted&&distance(saba,player)>1.2,'pair mount '+x+','+s)
  action('KeyE');step(64);assert(!player.mounted&&!saba.mounted&&!rideTransition&&!companionMount.transition,'pair dismount '+x+','+s)
 }
-console.log('Dual mount and dismount in nine locations passed')
+console.info('Dual mount and dismount in nine locations passed')
 })()
 `,ctx)

@@ -33,7 +33,7 @@ for(const p of easternPass.dens){
  easternPass.tick(.75,p);assert(Math.abs(p.t-.75)<1e-8)
  easternPass.tick(.76,p);assert(p.t>=1.5)
 }
-console.log("Sector masks, steppe relief, all 25 burrows and 1.5 second cycles passed")
+console.info("Sector masks, steppe relief, all 25 burrows and 1.5 second cycles passed")
 const original=treasure.snapshot()
 const originalCoins=satchel.coins
 const jump=q=>Object.assign(player,{x:q.x,s:q.s,speed:0})
@@ -56,13 +56,13 @@ for(let i=0;i<15;i++){
 const positions=treasure.snapshot()
 start(save);assert.equal(satchel.coins,227)
 assert.deepEqual(treasure.snapshot(),positions)
-console.log("All chests, new locations, gold and reload passed")
+console.info("All chests, new locations, gold and reload passed")
 for(const a of snowVillage.people){
  jump({x:a.x-1,s:a.s});action('KeyE');assert($('bark').textContent.includes(a.name))
  viewX=player.x-2;viewS=a.s;U=0;V=1;snowVillage.draw()
 }
 assert.equal(snowVillage.homes.length,4)
-console.log("Liza and Dachi greetings and render transforms passed")
+console.info("Liza and Dachi greetings and render transforms passed")
 for(const point of [player,...positions,...snowVillage.people]){
  const label=mapPosition(point)
  assert(Math.abs((parseFloat(label.lat)-42)*111320-point.s)<.056)
@@ -70,7 +70,7 @@ for(const point of [player,...positions,...snowVillage.people]){
 }
 showPosition(player)
 assert($('mapPosition').querySelector('span:first-child').textContent.includes(mapPosition(player).lat))
-console.log("Coordinates reproduce saved locations to within 6 cm per axis")
+console.info("Coordinates reproduce saved locations to within 6 cm per axis")
 keys={};now=0;nightMix=0
 const [liza,dachi]=snowVillage.people
 jump({x:liza.x-.45,s:liza.s+.18})
@@ -128,13 +128,13 @@ for(const r of snowVillage.rooms){
  assert(distance(entry,player)<.07)
 }
 jump({x:65,s:1448})
-console.log('Four entrances, family passage, three sleeping children and dawn exit passed')
+console.info('Four entrances, family passage, three sleeping children and dawn exit passed')
 checkpoint();start(save);assert(household.arrived)
 nightMix=0;now=86
 assert(household.snow()>.9)
 for(let j=0;j<500;j++)household.tick(.05)
 for(const a of all)assert(distance(a,household.fire)<2.6,a.name+' away in snow '+a.task)
-console.log('F actions, return visit, 90s arrival, family animation, fire clearance, retrieval, night and reload passed')
+console.info('F actions, return visit, 90s arrival, family animation, fire clearance, retrieval, night and reload passed')
 Math.random=oldRandom;nightMix=0;now=0;household.reset()
 
 viewX=118;viewS=981;U=1;V=0
@@ -160,7 +160,7 @@ for(const q of headwaters.springs){
  assert(headwaters.drawActor(player))
  action("KeyE");assert(!player.bathing)
 }
-console.log("Source, pool, strokes, both springs, rest pose and full recovery passed")
+console.info("Source, pool, strokes, both springs, rest pose and full recovery passed")
 for(const f of wild.filter(isForestFox)){
  jump({x:f.x-8,s:f.s})
  let travelled=0
@@ -173,7 +173,7 @@ for(const f of wild.filter(isForestFox)){
  }
  assert(travelled>2,'stuck '+f.x+' '+f.s+' '+travelled)
 }
-console.log("All 55 foxes travelled on clear paths")
+console.info("All 55 foxes travelled on clear paths")
 {
 const tour=riverTour,b=tour.boat
 assert.deepEqual(mapPosition(tour.start),{lat:'42.008854° N',lon:'42.001392° E'})
@@ -241,7 +241,7 @@ action('KeyE');assert(!voyage.crew)
 for(let i=0;i<4700&&voyage;i++)tour.tick(dt,false)
 assert(!voyage);assert.equal(b.state,'return')
 start(save);assert.equal(player.x,tour.exit.x);assert.equal(b.state,'ready')
-console.log('Tour passed. Seating, clearance, landing, walk-off, empty return, solo, auto-exit and reload.',frames/60,'sec')
+console.info('Tour passed. Seating, clearance, landing, walk-off, empty return, solo, auto-exit and reload.',frames/60,'sec')
 }
 
 `,ctx)

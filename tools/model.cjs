@@ -104,4 +104,4 @@ file.buffers[0].byteLength=length;
 let json=Buffer.from(JSON.stringify(file)),txt=Buffer.concat([json,Buffer.alloc((-json.length)&3,32)]);
 let u32=(...a)=>Buffer.from(new Uint32Array(a).buffer);
 fs.writeFileSync(out,Buffer.concat([u32(0x46546c67,2,28+txt.length+length,txt.length,0x4e4f534a),txt,u32(length,0x004e4942),...chunks]));
-console.log(file.meshes.length,'meshes',triangles,'triangles',file.animations?.map(x=>x.name))
+console.info(file.meshes.length,'meshes',triangles,'triangles',file.animations?.map(x=>x.name))

@@ -1,3 +1,4 @@
+const viewRiver0={};
 // Highland Falls to the Martvili bridge. Distances are metres east/north
 // of 42°E / 42°N. The pier is just upstream of the downstream bridge rail.
 const riverTour=(()=>{
@@ -90,7 +91,7 @@ const riverTour=(()=>{
  function water(){
   if(viewS< -60||viewS>1380||Math.abs(viewX-100)>415)return;
   for(const a of channels){
-   const q=locationOf(a);
+   const q=locationOf(a,viewRiver0);
    if(q.s>=-32&&q.s<(gpu?365:203)&&Math.abs(q.x)<Math.max(0,q.s)*W/(2*F)+42)drawTree(a.g)
   }
  }

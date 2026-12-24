@@ -207,6 +207,9 @@ function makeFireKit(){
  });
  return {wood,stones}
 }
+const sparkMid=new T.Vector3();
+const flintPoints=Array.from({length:7},()=>new T.Vector3());
+const flintRotations=Array.from({length:5},()=>new T.Quaternion());
 function drawCampProps(c){
  const t=c.time;
  if(t<.59)return;
@@ -219,7 +222,7 @@ function drawCampProps(c){
  if(a&&t>2&&t<4.06){
   const m=castModels.saba;
   if(m?.pose){
-   const mid=new T.Vector3();
+   const mid=sparkMid.set(0,0,0);
    for(const [i,stone] of stones.entries()){
     const hand=m.bones.find(b=>b.node.name===(i?'Hand.L':'Hand.R'))?.node;
     if(!hand)continue;
@@ -318,25 +321,25 @@ function flintGrips(m,f){
   const suffix=side>0?'.L':'.R';
   const [arm,elbow,hand]=['Arm','Forearm','Hand'].map(n=>m.root.getObjectByName(n+suffix));
   if(!arm||!elbow||!hand)continue;
-  const position=b=>new T.Vector3().setFromMatrixPosition(b.matrixWorld);
-  const origin=position(arm),from=position(elbow),end=position(hand);
-  const target=f.reach>f.hands?new T.Vector3(side*.21,.98,.41):
-   new T.Vector3(side*(.21-.157*f.strike),1.16+side*.12*(1-f.strike),.451);
+  const position=(b,i)=>flintPoints[i].setFromMatrixPosition(b.matrixWorld);
+  const origin=position(arm,0),from=position(elbow,1),end=position(hand,2);
+  const target=f.reach>f.hands?flintPoints[3].set(side*.21,.98,.41):
+   flintPoints[3].set(side*(.21-.157*f.strike),1.16+side*.12*(1-f.strike),.451);
   const line=target.sub(origin),upper=from.distanceTo(origin),lower=end.distanceTo(from);
   const d=clamp(line.length(),.03,upper+lower-.0001);
   line.normalize();
   const u=(d*d+upper*upper-lower*lower)/(2*d);
-  const bend=new T.Vector3(side*.72,-1,-.22);
+  const bend=flintPoints[4].set(side*.72,-1,-.22);
   bend.addScaledVector(line,-bend.dot(line)).normalize().multiplyScalar(Math.sqrt(Math.max(0,upper*upper-u*u)));
   const joint=bend.addScaledVector(line,u).add(origin);
   function aim(b,child,goal){
-   const center=position(b),source=position(child).sub(center).normalize();
-   const q=new T.Quaternion().setFromUnitVectors(source,goal.sub(center).normalize());
-   const parent=b.parent.getWorldQuaternion(new T.Quaternion());
-   b.quaternion.premultiply(parent.clone().invert().multiply(q).multiply(parent));
+   const center=position(b,5),source=position(child,6).sub(center).normalize();
+   const q=flintRotations[0].setFromUnitVectors(source,goal.sub(center).normalize());
+   const parent=b.parent.getWorldQuaternion(flintRotations[1]);
+   b.quaternion.premultiply(flintRotations[2].copy(parent).invert().multiply(q).multiply(parent));
    b.updateMatrixWorld(true)
   }
-  const start=arm.quaternion.clone(),hinge=elbow.quaternion.clone();
+  const start=flintRotations[3].copy(arm.quaternion),hinge=flintRotations[4].copy(elbow.quaternion);
   aim(arm,elbow,joint);aim(elbow,hand,line.multiplyScalar(d).add(origin));
   arm.quaternion.slerp(start,1-mix);elbow.quaternion.slerp(hinge,1-mix);
   arm.updateMatrixWorld(true)

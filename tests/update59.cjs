@@ -58,7 +58,7 @@ async function main(){
  await u.install(await u.plan(await u.latest(sig),sig),sig,()=>{});await u.rollback();
  assert.equal(u.active.m.version,60);assert.equal(await fs.readFile(save,'utf8'),bytes);
  release=sign(60,game);await assert.rejects(u.latest(sig));
- console.log('Passed changed-only update, partial resume, corrupt download rejection, signature and path checks, backups, repair, crash recovery, manual rollback and downgrade rejection.');
+ console.info('Passed changed-only update, partial resume, corrupt download rejection, signature and path checks, backups, repair, crash recovery, manual rollback and downgrade rejection.');
  }finally{await fs.rm(tmp,{recursive:true,force:true})}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

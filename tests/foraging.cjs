@@ -100,5 +100,5 @@ const normal=player.speed
 start({...base,mounted:false,inventory:{speed:[['pearElixir',30]]}})
 keys.KeyW=true; update(1/60,false)
 assert(Math.abs(player.speed/normal-1.25)<.0001)
-console.log('Passed starter nodes, duplicate rejection, double taps, potion, capacity, old and new saves, timers, player movement.')
+console.info('Passed starter nodes, duplicate rejection, double taps, potion, capacity, old and new saves, timers, player movement.')
 `,ctx)

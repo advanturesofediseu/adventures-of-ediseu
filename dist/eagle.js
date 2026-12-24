@@ -326,6 +326,7 @@ function eagleFlap(e,escort){
  const incoming=e.stage==='approach'?1-seaSmooth(e.time/2.18):0;
  return (1-.36*rush)*(1-.44*incoming)*(1-.91*glide)
 }
+const clawTarget=new T.Vector3(),clawOffset=new T.Vector3(0,-.65,.105);
 function drawEagle(p){
  const e=p.eagle,escort=p===saba;
  goldenEagle??=eagleRig();
@@ -362,13 +363,13 @@ function drawEagle(p){
  if(escort&&track)model.talonAnchors??=['Arm.R','Arm.L'].map(name=>model.bones.find(b=>b.node.name===name).node);
  for(const {leg,toes,s} of feet){
   // Lock the toe base to the wool on each shoulder while turning or banking.
-  const anchor=!track?new T.Vector3():escort?
-   new T.Vector3(s*.028,.045,0).applyMatrix4(model.talonAnchors[s>0?1:0].matrixWorld).applyMatrix4(model.pose.matrixWorld):
-   new T.Vector3(s*.246,.57,0).applyMatrix4(torso.matrixWorld);
+  const anchor=!track?clawTarget.set(0,0,0):escort?
+   clawTarget.set(s*.028,.045,0).applyMatrix4(model.talonAnchors[s>0?1:0].matrixWorld).applyMatrix4(model.pose.matrixWorld):
+   clawTarget.set(s*.246,.57,0).applyMatrix4(torso.matrixWorld);
   root.worldToLocal(anchor);
   const reach=track?e.grip:0;
   leg.rotation.x=.86*(1-reach);
-  leg.position.set(s*.255,-.2,-.11).lerp(anchor.sub(new T.Vector3(0,-.65,.105)),reach);
+  leg.position.set(s*.255,-.2,-.11).lerp(anchor.sub(clawOffset),reach);
   for(const {toe,z} of toes)toe.rotation.x=z*(e.grip*.27-.32*(1-e.grip))
  }
  root.updateMatrixWorld(true);drawTree(root,true)

@@ -126,7 +126,7 @@ function castPose(m,a,t,seat=a.mounted?saddleMotion(a,m.ride??={}):null){
   else (path==='translation'?b.position:b.scale).fromArray(value,i*3).lerp(castV.fromArray(value,j*3),k)
  }
  let s=a.gait||0,phase=a.phase||0,walking=a.mounted?0:clamp(s/1.65,0,1),riding=ridingOffset(a);
- const cycle=a.name==='saba'&&onFoot(a)?walkCycle(a,walkerBuild.saba):null;
+ const cycle=a.name==='saba'&&onFoot(a)?walkCycle(a,walkerBuild.saba,poseCycle):null;
  if(cycle){
   const legs=m.legs??=archerLegs(m),pelvis=legs[0].hip.parent;
   pelvis.position.x=cycle.sway;pelvis.position.y-=cycle.drop;

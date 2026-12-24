@@ -1,3 +1,4 @@
+const viewWinter0={};
 // Northern Svaneti. All coordinates use the same continuous valley terrain.
 const snowRoad=[[45,692],[39,718],[22,743],[-4,756],[-31,769],[-55,764],[-79,754],[-103,761],[-126,777],[-145,783],[-187,783],[-211,788]];
 const winterGoals=[2,4,6,8,10].map(i=>({x:snowRoad[i][0],s:snowRoad[i][1]}));
@@ -833,7 +834,7 @@ function drawTracks(){
   oval3(trackStamp,'Mud',paint(0x57412d),0,0,0,.085,.012,.14,7,4)
  }
  for(let o of snowTracks){
-  if(now-o.time>28||distance(player,o)>18||locationOf(o).s<.3)continue;
+  if(now-o.time>28||distance(player,o)>18||locationOf(o,viewWinter0).s<.3)continue;
   let snow=o.s>710;
   trackStamp.children[0].visible=snow;trackStamp.children[1].visible=!snow;
   trackStamp.scale.set(o.mounted?1.23:.8,1,o.mounted?.71:1);

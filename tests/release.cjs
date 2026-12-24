@@ -14,9 +14,9 @@ for(const fx of ['caw0','caw1','wings','bray','peep','chirrup','huff0','huff1','
 }
 const checklist=JSON.parse(fs.readFileSync('update-9.html','utf8').split('const rows=')[1].split('];')[0]+']').filter(r=>r[0]!=='#')
 assert.equal(checklist.length,154)
-console.log('Asset and audio paths passed. Checklist:',checklist.length,'items,',checklist.filter(r=>r.startsWith('~')).length,'open')
+console.info('Asset and audio paths passed. Checklist:',checklist.length,'items,',checklist.filter(r=>r.startsWith('~')).length,'open')
 const navigation = ['campaign.js','navigation.js','chains.css'].map(f=>fs.readFileSync(f,'utf8')).join('\n')+index
 assert.doesNotMatch(navigation,/navline|#73cbde|#78e6ed|#84f3ff|#87dfed|blue: route/i)
 assert.match(navigation,/drawPinRoute\(c,full,p\)/)
 assert.match(navigation,/if\(full&&waypoint\)/)
-console.log('No blue guidance overlay. Gold route on the world map and radar.')
+console.info('No blue guidance overlay. Gold route on the world map and radar.')

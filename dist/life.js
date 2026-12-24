@@ -1,3 +1,4 @@
+const viewLife0={}, viewLife1={}, viewLife2={}, viewLife3={}, viewLife4={};
 // Independent living actors and mount state. Transitions advance in simulation time.
 let companionMount=null,horseState=null,rideTransition=null,hoofClock=0,breathClock=0,worldAmbience=null,ambientKind='';
 const soundPool={},effectCache=new Map(),playingEffects=new Set();
@@ -154,7 +155,7 @@ function resetLife(){
   x=pathX(s)+(i%2?1:-1)*(i>=52?40+4*sin(i):20+12*cos(n*3.7)**2)
  }
  const a={x,s,kind:i<22?i%3:i%2*2,phase:i*.81,speed:0,angle:i*2.399,rig:null};
- if(a.kind!==1&&!clearPoint(x,s,.48,obstaclesNear(x,s,2))){
+ if(a.kind!==1&&!pointOpen(x,s,.48)){
   Object.assign(a,safeSpot(a,1.25,7))
  }
  a.homeX=a.x;a.homeS=a.s;wild.push(a)
@@ -404,17 +405,21 @@ function urgeHorse(p,dash){
  breathClock=Math.max(breathClock,1.35);
  effect('urge',.76)
 }
+const visibleFolk=[];
 function nearbyFolk(){
- if(combat)return [];
- const visible=[];
- for(const group of [folk,visitors])for(const a of group){
+ const visible=visibleFolk;visible.length=0;
+ if(combat)return visible;
+ const limit=gpu?9:5;
+ for(let j=0;j<2;j++)for(const a of j?visitors:folk){
   const d=(a.x-player.x)**2+(a.s-player.s)**2;
   if(d>=26*26||!present(a)||!citizenReady(a))continue;
   if((a.s-viewS)*U+(a.x-viewX)*V<=.4)continue;
-  a.viewRange2=d;visible.push(a)
+  let i=visible.length;
+  if(i===limit&&d>=visible[i-1].viewRange2)continue;
+  if(i===limit)i--;
+  while(i>0&&visible[i-1].viewRange2>d){visible[i]=visible[i-1];i--}
+  a.viewRange2=d;visible[i]=a
  }
- visible.sort((a,b)=>a.viewRange2-b.viewRange2);
- if(visible.length>(gpu?9:5))visible.length=gpu?9:5;
  return visible
 }
 function talk(){
@@ -440,10 +445,12 @@ const schedules=[
 const localCrowd=[];
 function gatherCrowd(){
  localCrowd.length=0;
- for(const group of [folk,visitors,crownPeople])for(const b of group){
+ for(let i=0;i<3;i++){
+ const group=i===0?folk:i===1?visitors:crownPeople;
+ for(const b of group){
   if((b.x-player.x)**2+(b.s-player.s)**2>68*68)continue;
   if(group!==visitors||present(b))localCrowd.push(b)
- }
+ }}
  localCrowd.push(player);
  if(horseState&&!player.mounted)localCrowd.push(horseState);
  if(saba)localCrowd.push(saba);
@@ -776,15 +783,15 @@ function drawLife(dt){
  if(typeof drawBirds==='function')drawBirds();
  drawTracks();drawCrown(dt);renderTrade();drawHerd();drawPastures();
  for(let h of [horseState,saba&&companionMount]){
- if(h&&h.state!=='ridden'&&(!inRoyalHall(player.x,player.s)||inRoyalHall(h.x,h.s))&&distance(player,h)<42&&locationOf(h).s>.1&&!(player.dialoguePan>.12&&locationOf(h).s<3.35)){
- let projected=locationOf(h);
+ if(h&&h.state!=='ridden'&&(!inRoyalHall(player.x,player.s)||inRoyalHall(h.x,h.s))&&distance(player,h)<42&&locationOf(h,viewLife0).s>.1&&!(player.dialoguePan>.12&&locationOf(h,viewLife1).s<3.35)){
+ let projected=locationOf(h,viewLife2);
  if(Math.abs(projected.x)>projected.s*W/(2*F)+2.4)continue;
  let r=h.rig??=h===companionMount?ridingHorse(true):personalSteed(player);horsePose(r,h.phase,h.speed?(h.saddleSpeed??h.speed):0,now,h);
  let plane=r.plane||mountGrade(h);
  r.g.position.set(h.x,plane.y,-h.s);r.g.rotation.set(plane.pitch,pi+h.angle,plane.roll,'YXZ');r.g.updateMatrixWorld();actorTier=gpu?0:2;drawTree(r.g,true,0);drawSteed(r);actorTier=0
  }}
  for(let a of wild){
- let p=locationOf(a);if(p.s<.3||p.s>24||Math.abs(p.x)>p.s*.85)continue;
+ let p=locationOf(a,viewLife3);if(p.s<.3||p.s>24||Math.abs(p.x)>p.s*.85)continue;
  if(typeof isForestFox==='function'&&isForestFox(a)){drawTree(poseFox(a).g,true);continue}
  let r=a.rig??=littleCreature(a);let stride=a.stride||0;
  r.g.position.set(a.x,altitude(a.x,a.s)+Math.abs(sin(stride))*.07*Math.min(1,a.speed),-a.s);r.g.rotation.y=pi+a.angle;
@@ -1298,7 +1305,8 @@ function birth(mare){
  mare.expect=2; // Try again when the surrounding ground clears.
 }
 function pastureTick(elapsed){
- for(const [i,a] of pastures.entries()){
+ for(let i=0;i<pastures.length;i++){
+  const a=pastures[i];
   const d2=(a.x-player.x)**2+(a.s-player.s)**2,close=d2<3.2**2;
   let dt=elapsed;
   const mate=!a.mother&&i%2===0&&pastures[i+1];
@@ -1341,7 +1349,7 @@ function pastureTick(elapsed){
   if(pace<.03)continue;
   if(distance({x,s},a.home)>18||Math.abs(x-riverX(s))<7||mireDepth(x,s)>0||
    Math.abs(floorLevel(x,s)-floorLevel(a.x,a.s))>pace*dt*.73||
-   !clearPoint(x,s,.82,obstaclesNear(x,s,2))||
+   !pointOpen(x,s,.82)||
    pastures.some(b=>b!==a&&Math.hypot(x-b.x,s-b.s)<Math.min(1.68,distance(a,b)))){
    a.hold=0;continue
   }
@@ -1361,7 +1369,7 @@ function pastureRest(h,a,t){
  h.g.scale.setScalar(a.size);
  h.g.rotation.set(plane.pitch,pi+a.angle,plane.roll,'YXZ');
  h.g.position.set(dx,dy,0).applyQuaternion(h.g.quaternion);
- h.g.position.add(new T.Vector3(a.x,plane.y,-a.s));
+ h.g.position.x+=a.x;h.g.position.y+=plane.y;h.g.position.z-=a.s;
  h.g.rotateZ(angle);
  h.neck.rotation.x+=fold*(.90+breath)-roll*.59;
  h.neck.rotation.y+=-side*settle*.36;
@@ -1379,7 +1387,7 @@ function pastureRest(h,a,t){
 function drawPastures(){
  if(inRoyalHall(player.x,player.s))return;
  for(let a of pastures){
-  let v=locationOf(a);if(v.s<.1||v.s>(gpu?102:38)||Math.abs(v.x)>v.s*W/(2*F)+1.7)continue;
+  let v=locationOf(a,viewLife4);if(v.s<.1||v.s>(gpu?102:38)||Math.abs(v.x)>v.s*W/(2*F)+1.7)continue;
   const h=a.rig??=ridingHorse(true,true,a.tint),t=now+a.phase,near=distance(player,a)<4;
   const elapsed=clamp(now-(a.lastPose??now-.033),0,.15);a.lastPose=now;
   const graze=near||a.sleep>0||a.mode!=='graze'?0:1.53+.052*sin(t*1.7);

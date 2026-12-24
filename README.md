@@ -2,7 +2,7 @@
 
 An open-world adventure through the forests, coast and mountains of mythical Georgia. Explore Ksani Fortress, ride with Saba, and travel north to the frozen lakes.
 
-[Play the web game](https://adventures-of-ediseu.adeptmoat32.chatgpt.site)
+[Download for Windows x64](https://github.com/advanturesofediseu/adventures-of-ediseu/releases/latest) · [Play the web game](https://adventures-of-ediseu.adeptmoat32.chatgpt.site)
 
 ![Ediseu and the mountain fortress](dist/cover.webp)
 
@@ -36,11 +36,15 @@ node tests/release.cjs
 node tests/pc-saves.cjs
 node tests/update59.cjs
 node tests/launcher-choice.cjs
+node tests/production.cjs
+node tests/pre-export.cjs
+node tests/render-performance.cjs
+node tests/offline.cjs
 node tests/packaged-files.cjs
 ```
 
 ## Windows releases
 
-This snapshot contains game v59 and launcher v59.1 plus the custom Windows icon from project revision 60. The Windows runtime and installer binaries are separate downloads. Use the PC export command in the release instructions to publish each full installer on GitHub. See [desktop release instructions](desktop/RELEASE.md) for packaging prerequisites.
+This source snapshot contains the v66 PC game and launcher 66.0.0. See [the production audit](PRODUCTION-AUDIT.md) for measurements, known costs and the release checklist. Launch with `--offline` to bypass all launcher network checks. The Windows runtime and installer binaries are separate downloads. Use the PC export command in the release instructions to publish each full installer on GitHub. See [desktop release instructions](desktop/RELEASE.md) for packaging prerequisites.
 
-Keep the private release key outside this repository. Only the public verification key belongs in source control. The launcher checks GitHub Releases and uses the signed website feed for players without private repository access. Publishing this repository does not deploy the game or change the update feed.
+Keep the private release key outside this repository. Only the public verification key belongs in source control. The launcher checks GitHub Releases and uses the signed website feed when GitHub is unavailable. Publishing this repository does not deploy the game or change the update feed.

@@ -1,3 +1,4 @@
+const viewRealm0={}, viewRealm1={}, viewRealm2={};
 // Elevation bands in metres. Forest, ridge and floodplain share a continuous surface.
 const pathX=s=>17*Math.sin(s*.023)+7*Math.sin(s*.047);
 const riverX=s=>96+18*Math.sin(s*.027)+8*Math.sin(s*.045);
@@ -5,17 +6,36 @@ const western=s=>{let k=Math.max(0,Math.min(1,1.46-Math.abs(s-68)/57));return (-
 const eastern=s=>riverX(s)+32;
 const fords=[109,310,603];
 const coastalRoad=s=>shoreX(s)+34+4*sin(s*.038);
-const junctions=[42,109,310,344,430,603];
-function roadInfo(s){let main=pathX(s),west=western(s),east=eastern(s),coast=coastalRoad(s),cross=Math.min(...junctions.map(j=>Math.abs(s-j)));return {main,west,east,coast,cross,ford:crossings(s),coastCross:Math.abs(s-344),ksaniCross:Math.abs(s-42)}}
-function roadDistance(x,s,r=roadInfo(s)){if(s>812)return highRoad(x,s);if(s>721&&x<60&&x> -228)return winterRoad(x,s);return Math.min(s>682?winterRoad(x,s):999,
- s>44&&s<116&&x<-119?Math.abs(x+143):999,
- s>40&&s<48&&x>=-143&&x<=r.west?Math.abs(s-43):999,
- s>=109&&s<121&&x>=-143&&x<=r.main?Math.abs(s-115):999,
- x>Math.min(r.east,157)&&x<=Math.max(r.east,157)?Math.abs(s-408):999,x>152&&x<162&&s>=405&&s<=448?Math.abs(x-157):999,Math.abs(x-r.main),Math.abs(x-r.west),Math.abs(x-r.east),Math.abs(x-r.coast),x>=r.west&&x<=r.main?r.cross:999,x>r.main&&x<=r.east?r.ford:999,x>=r.coast&&x<=r.west?r.coastCross:999)}
+// Only the texture baker needs persistent row data. Point samples use
+// one private result, consumed synchronously before the next terrain query.
+const roadScratch={};
+function roadInfo(s,out={}){
+ out.main=pathX(s);out.west=western(s);out.east=eastern(s);out.coast=coastalRoad(s);
+ out.ford=crossings(s);out.coastCross=Math.abs(s-344);out.ksaniCross=Math.abs(s-42);
+ out.cross=Math.min(out.ford,out.coastCross,out.ksaniCross,Math.abs(s-430));
+ return out
+}
+function roadDistance(x,s,r){
+ if(s>812)return highRoad(x,s);
+ if(s>721&&x<60&&x> -228)return winterRoad(x,s);
+ if(!r)r=roadInfo(s,roadScratch);
+ let d=Math.min(Math.abs(x-r.main),Math.abs(x-r.west),Math.abs(x-r.east),Math.abs(x-r.coast));
+ if(s>682)d=Math.min(d,winterRoad(x,s));
+ if(s>44&&s<116&&x<-119)d=Math.min(d,Math.abs(x+143));
+ if(s>40&&s<48&&x>=-143&&x<=r.west)d=Math.min(d,Math.abs(s-43));
+ if(s>=109&&s<121&&x>=-143&&x<=r.main)d=Math.min(d,Math.abs(s-115));
+ if(x>Math.min(r.east,157)&&x<=Math.max(r.east,157))d=Math.min(d,Math.abs(s-408));
+ if(x>152&&x<162&&s>=405&&s<=448)d=Math.min(d,Math.abs(x-157));
+ if(x>=r.west&&x<=r.main)d=Math.min(d,r.cross);
+ if(x>r.main&&x<=r.east)d=Math.min(d,r.ford);
+ if(x>=r.coast&&x<=r.west)d=Math.min(d,r.coastCross);
+ return Math.min(d,999)
+}
 // Keep quest/placement distances stable. Round the ends of the road cut
 // for the surface and texture so their falloff never stops at a box edge.
-function terrainRoad(x,s,r=roadInfo(s)){
+function terrainRoad(x,s,r){
  if(s>812)return highRoad(x,s);
+ if(!r)r=roadInfo(s,roadScratch);
  if(s>670){
   const retreat=Math.max(0,s-799,Math.min(s-711,72-x,x+240));
   const valley=Math.min(Math.abs(x-r.main),Math.abs(x-r.west),Math.abs(x-r.east),Math.abs(x-r.coast));
@@ -119,8 +139,11 @@ const assets=Promise.all(['liza.webp','dachi.webp','court-art.webp','colchis-sto
 })));
 function sample(img,x,y,w,h,size=256,ht=size){let c=canvas(size,ht);c.drawImage(img,x,y,w,h,0,0,size,ht);
  const result=tex(c);c.canvas.width=c.canvas.height=1;return result}
-function locationOf(o){let a=o.x-viewX,b=o.s-viewS;return {x:a*U-b*V,s:b*U+a*V}}
-function project(o,h=0){let p=locationOf(o),f=F/p.s;return {x:W*.5+p.x*f,y:cam.hz+(cam.y-floorLevel(o.x,o.s)-h)*f,d:p.s,f}}
+function locationOf(o,out={}){const a=o.x-viewX,b=o.s-viewS;out.x=a*U-b*V;out.s=b*U+a*V;return out}
+function project(o,h=0,out={}){
+ const a=o.x-viewX,b=o.s-viewS,d=b*U+a*V,f=F/d;
+ out.x=W*.5+(a*U-b*V)*f;out.y=cam.hz+(cam.y-floorLevel(o.x,o.s)-h)*f;out.d=d;out.f=f;return out
+}
 // Retain painted colours and selectively lift fine detail in the original atlas.
 // The skin, beard and lamellar crops need different local contrast.
 function finishHeroAtlas(im){
@@ -431,7 +454,7 @@ function initSky(){
 }
 // Sun and moon sit on opposite sides of a tilted orbit in world space.
  // Project with the same camera basis, focal length and horizon as the ridges.
-function projectSkyBody(clock,yaw){
+function projectSkyBody(clock,yaw,out={}){
  const phase=clock*.0046,day=cos(phase),moon=day<0,sign=moon?-1:1;
  const along=Math.abs(day)*cos(.254),across=sign*sin(phase),delta=.42-yaw;
  const forward=along*cos(delta)-across*sin(delta);
@@ -440,7 +463,7 @@ function projectSkyBody(clock,yaw){
  const x=W*.5+F*lateral/forward,y=cam.hz-F*Math.abs(day)*sin(.254)/forward;
  const radius=.019*F/forward,margin=radius*7;
  if(x< -margin||x>W+margin||y< -margin||y>H+margin)return null;
- return {x,y,radius,moon,opacity:clamp(Math.abs(day)*13,0,1)}
+ out.x=x;out.y=y;out.radius=radius;out.moon=moon;out.opacity=clamp(Math.abs(day)*13,0,1);return out
 }
 // Meteors travel along fixed celestial bearings. The view only selects
 // the direction of the shower at its onset, never its subsequent motion.
@@ -457,23 +480,29 @@ function meteorTick(elapsed){
   span:direction*(.39+Math.random()*.28)
  }))}
 }
+const noMeteors=Object.freeze([]),trailLists=[[],[]];
+const trailPools=trailLists.map(()=>Array.from({length:8},()=>({head:[0,0],tail:[0,0],light:0})));
+let trailBuffer=0;
+function streakPoint(out,angle,path,u){
+ const a=angle+u*path.span,depth=cos(a);
+ if(depth<.25)return false;
+ out[0]=W*.5+F*Math.tan(a);out[1]=cam.hz-F*(path.h-.132*u)/depth;
+ return true
+}
 function meteors(yaw){
- if(!shower||mode!=='play')return [];
+ if(!shower||mode!=='play')return noMeteors;
  shower.yaw??=yaw;
- const streaks=[];
- for(const path of shower.paths){
-  const t=(shower.age-path.start)/path.duration;
+ trailBuffer^=1;
+ const streaks=trailLists[trailBuffer],pool=trailPools[trailBuffer];
+ let count=0;
+ for(let j=0;j<shower.paths.length;j++){
+  const path=shower.paths[j],t=(shower.age-path.start)/path.duration;
   if(t<0||t>=1)continue;
-  const angle=shower.yaw-yaw+path.bearing;
-  const point=u=>{
-   const a=angle+u*path.span;
-   if(cos(a)<.25)return null;
-   return [W*.5+F*Math.tan(a),cam.hz-F*(path.h-.132*u)/cos(a)]
-  };
-  const head=point(t),tail=point(Math.max(0,t-.39));
-  if(!head||!tail)continue;
-  streaks.push({head,tail,light:Math.min(1,t*7,(1-t)*4)})
+  const angle=shower.yaw-yaw+path.bearing,o=pool[count];
+  if(!streakPoint(o.head,angle,path,t)||!streakPoint(o.tail,angle,path,Math.max(0,t-.39)))continue;
+  o.light=Math.min(1,t*7,(1-t)*4);streaks[count++]=o
  }
+ streaks.length=count;
  return streaks
 }
 function drawMeteors(yaw){
@@ -559,7 +588,7 @@ function horizon(yaw){
  }
  ctx.globalAlpha=1;
  if(forest){ctx.fillStyle='rgba(7,28,32,'+forest*.19+')';ctx.fillRect(0,0,W,H)}
- pixels.set(new Uint32Array(ctx.getImageData(0,0,W,H).data.buffer));
+ frame.data.set(ctx.getImageData(0,0,W,H).data);
 }
 let stillKey='',staticColor,staticDepth;
 function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
@@ -569,7 +598,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  skyClock=now;dayLight=.5+.5*cos(now*.0046);exposure(x,s);darkness=roomMix?.12:clamp(.009+.14*woodsMix+.06*rainMix+.42*caveMix+nightMix*(.65+.09*woodsMix),0,.86);forestFog=nightMix*.65;
  let baseline=height+floorLevel(x,s);
  let rise=voyage?.tour&&Math.abs(viewS-603)<3.1?0:Math.max(0,floorLevel(viewX,viewS)+.81-baseline);
- cam={x:0,s:0,y:baseline+rise,hz:H*horizonY-rise*F/zoom,fog:(146-darkness*112)|((167-darkness*100)<<8)|((181-darkness*93)<<16)};
+ cam??={};cam.x=cam.s=0;cam.y=baseline+rise;cam.hz=H*horizonY-rise*F/zoom;cam.fog=(146-darkness*112)|((167-darkness*100)<<8)|((181-darkness*93)<<16);
  let indoor=!player?.eagle&&inRoyalHall(x,s);
  if(indoor)cam.fog=0x293d54;
  else if(woodsMix>.01){
@@ -610,7 +639,7 @@ function characterPass(cast,dt,show=null){
  const cameraHeight=cam.y;
  if(mode==='play'&&!gpu&&viewS>1100&&typeof polarBears!=='undefined'){
   for(const b of polarBears){
-   const q=locationOf(b);
+   const q=locationOf(b,viewRealm0);
    if(q.s<1||q.s>39||Math.abs(q.x)>q.s*W/(2*F)+2)continue;
    cam.y=cameraHeight-floorLevel(b.x,b.s);
    if(cam.y>0)shadow(q.x,q.s,.91,.95)
@@ -618,7 +647,7 @@ function characterPass(cast,dt,show=null){
   cam.y=cameraHeight
  }
  if(typeof gpu==='undefined'||!gpu)for(let a of cast)if(a.root.visible){
- let q=locationOf(a);cam.y=cameraHeight-floorLevel(a.x,a.s);
+ let q=locationOf(a,viewRealm1);cam.y=cameraHeight-floorLevel(a.x,a.s);
  if(q.s>.32&&cam.y>.02){
  if(a.roof||a.traverse)continue;
  shadow(q.x,q.s,a.boss?1.62:a.mounted?.716:.552,a.mounted?1.7:.667);
@@ -626,7 +655,7 @@ function characterPass(cast,dt,show=null){
  }}
  cam.y=cameraHeight;
  if(saba?.eagle)saba.eagle.poseReady=false;
- for(let a of cast)if(a.root.visible&&(a!==player||locationOf(a).s>1.18)){
+ for(let a of cast)if(a.root.visible&&(a!==player||locationOf(a,viewRealm2).s>1.18)){
   if(show)stageFade=a.campFade||0;
   if(typeof headwaters!=='undefined'&&headwaters.drawActor(a))continue;
   animateFigure(a,dt)
@@ -642,11 +671,19 @@ function characterPass(cast,dt,show=null){
  if(mode==='play'&&typeof household!=='undefined')household.overlay();
  weather()
 }
+const frameCast=[],sparkProjection={};
+function speakingNearby(p){
+ for(let i=0;i<3;i++){
+  const group=i===0?folk:i===1?visitors:crownPeople;
+  for(let j=0;j<group.length;j++)if(group[j].talking>0&&distance(group[j],p)<4.5)return true
+ }
+ return false
+}
 function paintWorld(dt){
  let p=player,z=combat?1:fieldZoom;
  let inside=inRoyalHall(p.x,p.s),zoom=(inside?3.1:p.mounted?5.58:4.28)*z+surge*(camp===3?3.12:1.8),shoulder=.404*z+surge*.48;
  let focus=!combat&&(fallenDriver(p)||nearbyElder(p)?.talk>0||
-  [folk,visitors,crownPeople].some(group=>group.some(a=>a.talking>0&&distance(a,p)<4.5)));
+  speakingNearby(p));
  p.dialoguePan=(p.dialoguePan||0)+((focus?1:0)-(p.dialoguePan||0))*(1-Math.exp(-dt*5));
  if(Math.abs(p.dialoguePan-(focus?1:0))<.002)p.dialoguePan=focus?1:0;
  shoulder+=1.06*p.dialoguePan;
@@ -707,23 +744,33 @@ function paintWorld(dt){
   const u=seaSmooth(p.bathing.time/1.3);height+=1.04*u;zoom+=.59*u;hz-=.25*u;shoulder*=1-u;cameraYaw+=1.17*u
  }
  frameWorld(p.x,p.s,cameraYaw,zoom,shoulder,height+ediseuHeight(p)-floorLevel(p.x,p.s),hz,.132+.868*shadeForest(p.s));
- let cast=[p,...enemies];if(saba)cast.push(saba);
+ const cast=frameCast;cast.length=0;cast.push(p);
+ for(let i=0;i<enemies.length;i++)cast.push(enemies[i]);
+ if(saba)cast.push(saba);
  if(p.spirit)cast.push(p.spirit);
- characterPass(cast.concat(nearbyFolk()).filter(a=>!inside||inRoyalHall(a.x,a.s)||a===p),dt);
+ const locals=nearbyFolk();
+ for(let i=0;i<locals.length;i++)cast.push(locals[i]);
+ if(inside){
+  let n=1;
+  for(let i=1;i<cast.length;i++)if(inRoyalHall(cast[i].x,cast[i].s))cast[n++]=cast[i];
+  cast.length=n
+ }
+ characterPass(cast,dt);
  if(p.spirit)queenGlow(p.spirit);
  for(let o of burst){
- o.life-=dt;let pt=project(o,o.y);if(pt.d<=0)continue;
- o.y+=o.v*dt;o.v-=dt*8;o.x+=o.vx*dt;
+ const pt=project(o,o.y,sparkProjection);if(pt.d<=0)continue;
  ctx.strokeStyle='#ffce62';ctx.beginPath();ctx.moveTo(pt.x,pt.y);ctx.lineTo(pt.x+o.vx*3,pt.y-o.v*3);ctx.stroke()
  }
- burst=burst.filter(o=>o.life>0)
  if(saba&&shot&&shot.life>0){
- shot.life-=dt;let a=project(saba,saba.mounted?2.29:1.46),b=project(shot.target,2.7);
- if(a.d>0&&b.d>0){let t=clamp(1-shot.life/.26,0,1);ctx.strokeStyle='#fff6b7';ctx.lineWidth=2;ctx.beginPath();for(let k of [t*.8,t])ctx.lineTo(a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k);ctx.stroke()}
+ let a=project(saba,saba.mounted?2.29:1.46,arrowStart),b=project(shot.target,2.7,arrowEnd);
+ if(a.d>0&&b.d>0){let t=clamp(1-shot.life/.26,0,1);ctx.strokeStyle='#fff6b7';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(a.x+(b.x-a.x)*t*.8,a.y+(b.y-a.y)*t*.8);ctx.lineTo(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);ctx.stroke()}
  }}
+const arrowStart={},arrowEnd={},cinemaCast=[],sceneStops=[4,55,195,374,374,374,516,518,666];
+const castIndex={25:0,28:1,29:2},inspectSpeeds=[0,1.91,0,6.1,5.21,12.3];
 function cinema(dt){
+ const cast=cinemaCast;cast.length=1;
  let inspect=mode==='inspect',intro=mode==='title',scene=mode==='story'?sceneID:0;
- let d=studioTime+=dt,hero=studioHero,x=0,s=4,yaw=.08,face=.54,zoom=2.45,side=-.211*W/F*zoom,eye=1.31,sky=.417,cast=[hero];
+ let d=studioTime+=dt,hero=studioHero,x=0,s=4,yaw=.08,face=.54,zoom=2.45,side=-.211*W/F*zoom,eye=1.31,sky=.417;
  if(inspect){
  if(studioSpin)inspectYaw+=dt*.38;
  inspectYaw+=((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0))*dt*1.9;
@@ -733,30 +780,33 @@ function cinema(dt){
  }else if(intro){
  zoom=W/H<.97?2.22:1.81;side=W/H<.97?-.09:-.232*W/F*zoom;eye=1.455;sky=.463;face=-.486+.162*sin(d*.51);
  }else{
- if(scene>10){s=player?.s??66;x=player?.x??-103}else{s=[4,55,195,374,374,374,516,518,666][scene]??4;x=pathX(s)}
+ if(scene>10){s=player?.s??66;x=player?.x??-103}else{s=sceneStops[scene]??4;x=pathX(s)}
  side=0;eye=1.48;sky=.415;zoom=2.39;face=-.39;
  if(scene>=20){
   let spot=scene>=25?frostGoals[scene-25]:winterGoals[scene-20];x=spot.x;s=spot.s;
-  hero=[20,22,24].includes(scene)?storyFriend:studioHero;cast=[hero];
+  hero=(scene===20||scene===22||scene===24)?storyFriend:studioHero;
   face=.18;eye=1.43;sky=.406;zoom=1.74;yaw=scene===24?-.97:-.34;face=-yaw+.09;
   if(scene>=25){
-   let npc=crownPeople[({25:0,28:1,29:2})[scene]];
+   let npc=crownPeople[castIndex[scene]];
    if(npc)streamVisitor(npc);
-   hero=npc&&citizenReady(npc)?(npc.studio??={...npc,root:{visible:true},arrival:now-5}):([26,30,32].includes(scene)?storyFriend:studioHero);
-   cast=[hero];zoom=2.05;eye=1.53
+   hero=npc&&citizenReady(npc)?(npc.studio??={...npc,root:{visible:true},arrival:now-5}):((scene===26||scene===30||scene===32)?storyFriend:studioHero);
+   zoom=2.05;eye=1.53
   }
  }
- if(scene===1){hero=stranger;cast=[hero];face=-.018;zoom=1.77;eye=1.405;sky=.42}
+ if(scene===1){hero=stranger;face=-.018;zoom=1.77;eye=1.405;sky=.42}
  if(scene===3||scene===4||scene===5||scene===8){
  let close=scene===5?1:scene===4?-1:0;
  zoom=close?1.93:3.34;eye=1.4;side=close*.75;
- cast=[hero,storyFriend];Object.assign(storyFriend,{x:x+.77,s:s+.11,angle:pi-.61});x-=.75;face=.62
+ cast[1]=storyFriend;storyFriend.x=x+.77;storyFriend.s=s+.11;storyFriend.angle=pi-.61;x-=.75;face=.62
  }
- if(scene===12||scene===17){hero=storyFriend;cast=[hero]}
- if(scene===11||scene===16){hero=storyRoyal;cast=[hero];x=royalSeat.x;s=royalSeat.s;zoom=3.35;eye=1.12;face=0;yaw=scene===11?.115:-.115;side=0;sky=.483}
- if(scene===6||scene===7){hero=storyOgre;cast=[hero];face=.21;zoom=5.57;sky=.47;eye=2.052}
+ if(scene===12||scene===17){hero=storyFriend;}
+ if(scene===11||scene===16){hero=storyRoyal;x=royalSeat.x;s=royalSeat.s;zoom=3.35;eye=1.12;face=0;yaw=scene===11?.115:-.115;side=0;sky=.483}
+ if(scene===6||scene===7){hero=storyOgre;face=.21;zoom=5.57;sky=.47;eye=2.052}
  }
- Object.assign(hero,{x,s,angle:face-pi,mounted:inspect&&(studioAction===3||studioAction===5),attack:inspect&&studioAction===2?Math.max(0,.49-(d%1.55)):0,combo:Math.floor(d/1.55)%3,speed:inspect?[0,1.91,0,6.1,5.21,12.3][studioAction]:0});
+ cast[0]=hero;
+ hero.x=x;hero.s=s;hero.angle=face-pi;hero.mounted=inspect&&(studioAction===3||studioAction===5);
+ hero.attack=inspect&&studioAction===2?Math.max(0,.49-(d%1.55)):0;
+ hero.combo=Math.floor(d/1.55)%3;hero.speed=inspect?inspectSpeeds[studioAction]:0;
  if(hero===studioHero){
   const elapsed=d%1.55;
   hero.stow=inspect&&studioAction===2?Math.max(drawBlade(elapsed),clamp((elapsed-.86)*1.37,0,.64)):.64
@@ -767,18 +817,53 @@ function cinema(dt){
  characterPass(cast,dt)
 }
 
+const cameraObstacles=[],boomResult=[0,0];
+let scanX=0,scanS=0,scanRange=-1,scanWalls=-1,scanScenery=-1;
+// Reuse a padded set of nearby candidates. Recheck current position,
+// dimensions, open doors and roof exclusions every frame.
+function cameraCandidates(x,s,reach){
+ if(Math.max(Math.abs(x-scanX),Math.abs(s-scanS))+reach>scanRange||
+    barriers.length!==scanWalls||scenery.length!==scanScenery){
+  scanX=x;scanS=s;scanRange=reach+2;scanWalls=barriers.length;scanScenery=scenery.length;
+  obstaclesNear(x,s,scanRange,cameraObstacles)
+ }
+ return cameraObstacles
+}
+let cameraBounds=new Float64Array(4*128);
+function cameraBlocked(x,s,count){
+ if(x>worldEdge.maxX||s<worldEdge.minS||s>worldEdge.maxS||
+   canyonWeight(s)>.7&&Math.abs(x-riverX(s))<19.2)return true;
+ const b=cameraBounds;
+ for(let j=0;j<count;j+=4){
+  const dx=x-b[j],ds=s-b[j+1];
+  if(b[j+3]<0?dx*dx+ds*ds<b[j+2]:Math.abs(dx)<b[j+2]&&Math.abs(ds)<b[j+3])return true
+ }
+ return false
+}
 function cameraBoom(p,heading,zoom,side,dt){
  let x=side*cos(heading)-zoom*sin(heading),s=-zoom*cos(heading)-side*sin(heading),n=Math.ceil(zoom/.105);
- let baseY=ediseuHeight(p),obs=obstaclesNear(p.x,p.s,zoom+1).filter(o=>(!o.part||['wall','jamb','leaf','hearth'].includes(o.part))&&(!o.hit||o.h>1.5)&&(!o.roof||o.roof.top>baseY+1.23&&o.roof!==p.traverse?.to&&o.roof!==p.traverse?.deck));
+ const baseY=ediseuHeight(p),reach=zoom+1,obs=cameraCandidates(p.x,p.s,reach);
+ if(obs.length*4>cameraBounds.length)cameraBounds=new Float64Array(obs.length*8);
+ let kept=0;
+ for(let k=0;k<obs.length;k++){
+  const o=obs[k],part=o.part;
+  if(part&&part!=='wall'&&part!=='jamb'&&part!=='leaf'&&part!=='hearth')continue;
+  if(o.hit&&!(o.h>1.5))continue;
+  if(Math.abs(o.x-p.x)>=reach+(o.hit||o.w*.5)||Math.abs(o.s-p.s)>=reach+(o.hit||o.d*.5))continue;
+  if(o.roof&&(!(o.roof.top>baseY+1.23)||o.roof===p.traverse?.to||o.roof===p.traverse?.deck))continue;
+  cameraBounds[kept++]=o.x;cameraBounds[kept++]=o.s;
+  cameraBounds[kept++]=o.hit?(.29+o.hit)**2:o.w*.5+.29;
+  cameraBounds[kept++]=o.hit?-1:o.d*.5+.29
+ }
  // At a cottage wall the old minimum boom put the lens beyond the plaster.
  const minimum=(inCottage(p,.45)||typeof snowVillage!=="undefined"&&snowVillage.inside(p,.4))?.145/Math.hypot(zoom,side):.16;
  let stop=1;
  for(let i=1;i<=n;i++){
   let u=i/n,X=p.x+u*x,S=p.s+u*s;
-  if(!clearPoint(X,S,.29,obs,true)||floorLevel(X,S)>baseY+1.47){stop=Math.max(minimum,(i-1)/n);break}
+  if(cameraBlocked(X,S,kept)||floorLevel(X,S)>baseY+1.47){stop=Math.max(minimum,(i-1)/n);break}
  }
  let ratio=p.cameraRatio=Math.min(stop,clamp((p.cameraRatio??1)+Math.max(.001,dt)*1.95,minimum,1));
- return [zoom*ratio,side*ratio]
+ boomResult[0]=zoom*ratio;boomResult[1]=side*ratio;return boomResult
 }
 
 let mireMix=0,cpuExposure=1,paletteKey='',nightMix=0,woodsMix=0,roomMix=0,rainMix=0,caveMix=0,coastMix=0;

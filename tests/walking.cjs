@@ -74,7 +74,7 @@ const {sin,cos,PI:pi}=Math,clamp=(a,b,c)=>Math.max(b,Math.min(c,a)),textures={},
    a.speed=0;for(let i=0;i<fps;i++)advanceWalk(a,0,1/fps);
    assert(a.walkSpeed<.001);a.mounted=true;advanceWalk(a,.3,.03);assert.equal(a.walkPhase,null)
   }
-  console.log(name,'joint alignment, uphill and downhill support, foot planting, opposed arms, cadence and sprint passed')
+  console.info(name,'joint alignment, uphill and downhill support, foot planting, opposed arms, cadence and sprint passed')
  }
 })()
 `,env).catch(error=>{console.error(error);process.exitCode=1})

@@ -84,14 +84,18 @@ class Updates{
  async latest(signal){
   const validate=(signed,source)=>{
    const m=verify(signed,this.pub);
-   if(m.version<Math.max(this.state.high,this.active.m.version))bad();
+   if(m.version<Math.max(this.state.high,this.active.m.version)){
+    // A new installer may be ahead of the public feed. Never plan a downgrade.
+    const error=new Error('The published version is older than the installed release.');
+    error.code='STALE_FEED';throw error
+   }
    if(m.version===this.active.m.version&&signed.payload!==this.active.signed.payload)bad();
    return {m,signed,source}
   };
   if(this.github){
    let release;
    try{release=await githubManifest(this.get,signal,limited)}catch{signal.throwIfAborted()}
-   if(release){
+   if(release&&release.version>=Math.max(this.state.high,this.active.m.version)){
     const target=validate(release.signed,'GitHub');
     if(target.m.version!==release.version)bad();
     return target

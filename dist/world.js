@@ -246,7 +246,8 @@ function groundPlane(){
  let y0=clamp(Math.ceil(cam.hz+cam.y*F/122),0,H);
  ctx.drawImage(sky,0,0,1800,510,-W*.12-cam.x*3,y0-H*.735,W*1.24,H*.735+1);
  if(forestFog>0){ctx.fillStyle='rgba(125,141,100,'+forestFog*.6+')';ctx.fillRect(0,0,W,y0)}
- pixels.set(new Uint32Array(ctx.getImageData(0,0,W,y0+1).data.buffer).subarray(0,y0*W));depth.fill(0);
+ if(y0)frame.data.set(ctx.getImageData(0,0,W,y0).data);
+ depth.fill(0);
  for(let y=y0;y<H;y++){
  let inv=(y-cam.hz)/(cam.y*F),d=1/inv,s=cam.s+d,u=d/F*gs,a=512+cam.x*gs-u*W*.5,row=clamp((s+20)*gs|0,0,gh-1)*gw,t=Math.floor(256*fog(d));
  for(let x=0,i=y*W;x<W;x++,i++,a+=u){
@@ -280,7 +281,7 @@ function shadow(x,s,w,l){
  pixels[n]=0xff000000|((((c&0xff00ff)*q)>>>8)&0xff00ff)|((((c&0xff00)*q)>>>8)&0xff00)
  }}
 }
-const vx=new Float32Array(2048),vy=new Float32Array(2048),vz=new Float32Array(2048),wx=new Float32Array(2048),wy=new Float32Array(2048),wz=new Float32Array(2048);
+const vx=new Float32Array(2048),vy=new Float32Array(2048),vz=new Float32Array(2048);
 function triangle(a,b,c,col,map,fogLevel){
  let x=vx[a],y=vy[a],x1=vx[b],y1=vy[b],x2=vx[c],y2=vy[c],z=vz[a],z1=vz[b],z2=vz[c];
  if(z<=0||z1<=0||z2<=0)return;
@@ -305,7 +306,8 @@ function render(){
  forestFog=clamp((112-player.s)/38,0,1);baseLight=.67-.1*forestFog;
  cam.fog=((184-39*forestFog)<<16)|((213-41*forestFog)<<8)|(224-65*forestFog);
  groundPlane();
- for(let a of [player,...enemies])if(a.hp>0){
+ for(let i=-1;i<enemies.length;i++){
+ const a=i<0?player:enemies[i];if(a.hp<=0)continue;
  shadow(a.x,a.s,a.mounted?1.13:.77,a.mounted?1.68:.81);
  shadow(a.x-.59,a.s-.28,a.mounted?1.5:1.12,a.mounted?1.15:.49)
  }

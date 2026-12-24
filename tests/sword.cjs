@@ -50,7 +50,7 @@ for(let side of [-1,1]){
   prev=pts
  }
 }
-console.log('Scalp coverage, two-sided mount and draw, grip alignment and handoff passed')
+console.info('Scalp coverage, two-sided mount and draw, grip alignment and handoff passed')
 world=new T.Scene();ready=true;createScenery();addRegions()
 const base={region:2,x:pathX(10),s:10,mounted:false,camp:3,hp:100,found:[],potions:3,heading:0}
 start(base);samplePose(player,now);assert.equal(s.parent,scabbard)
@@ -79,5 +79,5 @@ for(let i=0;i<38;i++)tick()
 assert.equal(s.parent,scabbard);assert(!s.edge.visible)
 keys={KeyW:true,KeyK:true};for(let i=0;i<60;i++)tick()
 assert.equal(s.parent,scabbard)
-console.log('Horse call, mounted save, gallop, jump, dismount and on-foot attack passed')
+console.info('Horse call, mounted save, gallop, jump, dismount and on-foot attack passed')
 `,ctx)

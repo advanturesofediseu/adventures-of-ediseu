@@ -1,7 +1,8 @@
+const viewFigures0={}, viewFigures1={};
 // Y up, +Z forward in model space. All rig pivots and dimensions are in metres.
 function actor(name){return {name,boss:name==='devi',root:{visible:true},phase:0,wind:0,hurt:0,attack:0,guard:false,fall:0,dodge:0,speed:0,angle:0,shot:0,hp:0}}
 const sabaScale=.947;
-const mats3={}, rigs=new WeakMap();
+const rigs=new WeakMap();
 function joint(parent,name,x=0,y=0,z=0){
  const node=new T.Group();node.name=name;node.position.set(x,y,z);if(parent)parent.add(node);return node
 }
@@ -13,7 +14,7 @@ const bronze=paint(0xc69a53,.88),gold=paint(0xe9bf73,.98),blackIron=paint(0x3129
  leather=ink('hero',196,699,221,721,.12),boot=ink('hero',187,726,226,768,.12),
  gloves=ink('hero',109,399,135,443,.06),chain=ink('hero',161,217,196,244,.38),
  cloth=ink('mantle',170,296,380,501),blackHair=ink('hero',256,111,310,144),
- skin=ink('hero',265,37,304,55,.04),metal=ink('hero',236,189,336,250,.62),
+ skin=ink('hero',265,37,304,55,.04),
  trim=ink('mantle',225,606,322,635,.46),steel=ink('guards',1356,57,1439,92,.57),
  dark=ink('hero',188,533,251,556),strap=ink('hero',276,263,298,284,.12);
 const atlasSize={'ksani-cast':[1536,1792],ediseuSkin:[384,192],saba9:[1774,887],"saba-turnaround":[1962,801],"king-turnaround":[1942,809],"saba-front":[608,1080],"saba-left":[608,1080],"saba-right":[608,1080],colchis:[1254,1254],soils:[1254,1254],hero:[576,832],mantle:[576,832],profile:[576,832],guards:[1672,941],monster:[1536,1024],riders:[1536,1024],grove:[1254,1254],land:[1254,1254],solid:[1,1],ground:[2048,4096]};
@@ -397,7 +398,7 @@ function weaponPose(r,a){
  }
 }
 // Soles to crown, using the spine, neck and head profile in the playable rig.
-const standingScale=1.095,standingHeight=standingScale*(1.09+.593+(129-headProfile[0][0])/396);
+const standingScale=1.095;
 function human(name){
  let body=joint(null,name),torso=joint(body,'Spine',0,1.09,0);
  const r={body,torso,saba:name==='saba',foe:name==='raider',legs:[],arms:[]};
@@ -453,7 +454,7 @@ function walkingGrade(a,distance){
 function strideArc(t,a,b,va,vb){
  return a+(b-a)*t*t*(3-2*t)+t*(1-t)*(va*(1-t)-vb*t)
 }
-function footPath(build,phase,side,amount,run,length,grade,contact){
+function footPath(build,phase,side,amount,run,length,grade,contact,out={}){
  const t=(phase/(2*pi)+(side>0?0:.5)+1)%1;
  // Keep the original touchdown fixed while the other foot accelerates.
  // Remaining distance is an estimate until that foot actually lands.
@@ -492,13 +493,17 @@ function footPath(build,phase,side,amount,run,length,grade,contact){
  const pitch=grade?Math.atan(grade.forward*build.sx/build.sy):0;
  const bank=grade?Math.atan(grade.cross*build.sx/build.sy):0;
  const y=ground+(build.sole*cos(roll)+pivot*sin(roll))/(cos(pitch)*cos(bank))+lift;
- return {x,y,z:forward,pitch:roll-pitch,bank}
+ out.x=x;out.y=y;out.z=forward;out.pitch=roll-pitch;out.bank=bank;return out
 }
-function walkCycle(a,build){
+// The solver copies into the skeleton synchronously. No scratch references
+// escape a pose. Callers that sample strides for later comparison own their output.
+const poseCycle={feet:[{},{}]};
+function walkCycle(a,build,out={feet:[{},{}]}){
  const speed=a.gait??a.speed??0,amount=clamp(speed/1.68,0,1),run=runWeight(speed,build);
  const phase=a.phase||0,length=walkStride(build,speed)*Math.min(1,amount/.51);
  const sway=(.028-.015*run)*amount*sin(phase-.13+.78*run);
- const feet=[-1,1].map((side,i)=>footPath(build,phase,side,amount,run,length,a.footSlope,a.bootContacts?.[i]));
+ const feet=out.feet;
+ for(let i=0;i<2;i++)footPath(build,phase,i?1:-1,amount,run,length,a.footSlope,a.bootContacts?.[i],feet[i]);
  // Transfer weight to the support leg. Lower the hips on steps where a
  // downhill heel would otherwise extend the knee beyond its natural limit.
  const walkDrop=.038+.029*cos(2*phase-.28),load=cos(2*phase-1.44);
@@ -515,23 +520,28 @@ function walkCycle(a,build){
  // the chest to keep the gaze steady during loading and push-off.
  const drive=cos(phase+.24);
  const lean=run*(.158+.022*load+.23*(a.footSlope?.forward||0));
- return {sway,drop,feet,run,drive,lean}
+ out.sway=sway;out.drop=drop;out.run=run;out.drive=drive;out.lean=lean;return out
 }
 // Solve in pelvis space. Aim each knee slightly outward along its boot.
 const legDown=new T.Vector3(0,-1,0);
+const stepLine=new T.Vector3(),stepPole=new T.Vector3(),stepUpper=new T.Vector3();
+const stepThigh=new T.Quaternion(),stepShin=new T.Quaternion(),stepBoot=new T.Quaternion(),stepEuler=new T.Euler();
+const stirrupTransform=new T.Matrix4(),stirrupBase=new T.Vector3(0,.92,.01);
+const stirrupCycle={sway:0,drop:0,feet:[new T.Vector3(),new T.Vector3()]};
+const bladeSample=[0,0,0,0,0,0],legSample=[0,0,0],jointSample=[0,0];
 function solveStep(leg,cycle,i,build,poleWidth=.135){
  const {hip,knee,ankle}=leg,side=i?1:-1,foot=cycle.feet[i];
- const line=new T.Vector3(foot.x-cycle.sway-side*build.hip,foot.y-build.height+cycle.drop,foot.z);
+ const line=stepLine.set(foot.x-cycle.sway-side*build.hip,foot.y-build.height+cycle.drop,foot.z);
  const a=build.upper,b=build.lower,d=clamp(line.length(),.08,a+b-.001);
  line.normalize();
- const pole=new T.Vector3(side*poleWidth,0,1);
+ const pole=stepPole.set(side*poleWidth,0,1);
  pole.addScaledVector(line,-pole.dot(line)).normalize();
  const along=(d*d+a*a-b*b)/(2*d);
- const upper=line.clone().multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)));
+ const upper=stepUpper.copy(line).multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)));
  const lower=line.multiplyScalar(d).sub(upper).normalize();
- const thighQ=new T.Quaternion().setFromUnitVectors(legDown,upper.normalize()).multiply(leg.thighRest);
- const shinQ=new T.Quaternion().setFromUnitVectors(legDown,lower).multiply(leg.shinRest);
- const bootQ=new T.Quaternion().setFromEuler(new T.Euler(foot.pitch,0,foot.bank,'ZXY')).multiply(leg.bootRest);
+ const thighQ=stepThigh.setFromUnitVectors(legDown,upper.normalize()).multiply(leg.thighRest);
+ const shinQ=stepShin.setFromUnitVectors(legDown,lower).multiply(leg.shinRest);
+ const bootQ=stepBoot.setFromEuler(stepEuler.set(foot.pitch,0,foot.bank,'ZXY')).multiply(leg.bootRest);
  hip.quaternion.copy(thighQ);
  knee.quaternion.copy(thighQ.invert().multiply(shinQ));
  ankle.quaternion.copy(shinQ.invert().multiply(bootQ))
@@ -539,13 +549,13 @@ function solveStep(leg,cycle,i,build,poleWidth=.135){
 // Transform each stirrup into rider space. A wide knee pole leaves room
 // for the barrel while the heels stay down and the knees take the load.
 function ridingLegs(legs,body,spine,build,pelvis=null){
- const relative=new T.Matrix4().copy(body).invert().multiply(spine);
- const cycle={sway:0,drop:0,feet:[]};
+ const relative=stirrupTransform.copy(body).invert().multiply(spine);
+ const cycle=stirrupCycle;
  for(let i=0;i<2;i++){
   const side=i?1:-1;
-  const foot=new T.Vector3(side*.473,1.025+build.sole*build.sx,.047).applyMatrix4(relative);
-  if(pelvis)foot.sub(pelvis.position).add(new T.Vector3(0,.92,.01));
-  foot.pitch=-.083;foot.bank=0;cycle.feet.push(foot);
+  const foot=cycle.feet[i].set(side*.473,1.025+build.sole*build.sx,.047).applyMatrix4(relative);
+  if(pelvis)foot.sub(pelvis.position).add(stirrupBase);
+  foot.pitch=-.083;foot.bank=0;
   solveStep(legs[i],cycle,i,build,1.27)
  }
 }
@@ -578,7 +588,7 @@ function advanceWalk(a,metres,dt){
 }
 
 // Foot paths have a planted half-cycle, then a swing with accelerating toe clearance.
-function legTarget(phase,amount,running){
+function legTarget(phase,amount,running,out=[]){
  const p=((phase/(2*pi))%1+1)%1,stance=.53-.258*running,f=clamp((p-stance)/(1-stance),0,1);
  // Match stance velocity at contact and toe-off. A compact heel recovery
  // precedes knee extension and a backwards sweep into the next footfall.
@@ -587,12 +597,12 @@ function legTarget(phase,amount,running){
  const swing=-reach*cos(f*pi)-running*(.276*sin(cycle)+.043*sin(2*cycle));
  const z=p<stance?reach*(1-2*p/stance):swing;
  const high=.325*sin(pi*f)**2*(1+.57*cos(pi*f))+.044*sin(pi*f);
- return [z*amount,amount*((1-running)*.109*sin(f*pi)**2+running*high),f]
+ out[0]=z*amount;out[1]=amount*((1-running)*.109*sin(f*pi)**2+running*high);out[2]=f;return out
 }
-function jointAngles(z,y,a,b){
+function jointAngles(z,y,a,b,out=[]){
  let reach=clamp(Math.hypot(y,z),Math.abs(a-b)+.0001,a+b-.0001);
  let bend=Math.acos(clamp((reach*reach-a*a-b*b)/(2*a*b),-1,1));
- return [-Math.atan2(z,y)-Math.atan2(b*sin(bend),a+b*cos(bend)),bend]
+ out[0]=-Math.atan2(z,y)-Math.atan2(b*sin(bend),a+b*cos(bend));out[1]=bend;return out
 }
 // Wind-up, crossing cut, follow-through and recovery. Timings are relative to the attack.
 const cuts=[
@@ -602,16 +612,17 @@ const cuts=[
  // Point in line, draw elbow back, extend, withdraw. The blade axis is -Y.
  [[0,0,0,0,0,0],[.26,-.37,-.22,-.24,-1.44,.09],[.47,.18,-1.43,-.05,-.19,.045],[.65,.21,-1.39,-.04,-.22,.05],[1,0,0,0,0,0]]
 ];
-function slashPose(combo,t){
+function slashPose(combo,t,out=[]){
  let a=cuts[combo||0],i=1;while(i<4&&a[i][0]<t)i++;
  let from=a[i-1],to=a[i],f=(t-from[0])/(to[0]-from[0]);f=f*f*(3-2*f);
- return from.map((v,j)=>v+(to[j]-v)*f)
+ for(let j=0;j<from.length;j++)out[j]=from[j]+(to[j]-from[j])*f;
+ return out
 }
 function pose(r,a,t){
  const mounted=!!a.mounted,move=clamp((a.gait??a.speed)/1.68,0,1),phase=a.phase,step=sin(phase)*move,lift=cos(phase)*move;
  const seat=mounted?saddleMotion(a,r.ride??={}):null;
- const cycle=a.name==='ediseu'&&onFoot(a)?walkCycle(a,walkerBuild.ediseu):null;
- const run=cycle?cycle.run:clamp(((a.gait??a.speed)-2.35)/3,0,1),attack=clamp(1-a.attack/.49,0,1),poseKey=slashPose(a.combo,attack);
+ const cycle=a.name==='ediseu'&&onFoot(a)?walkCycle(a,walkerBuild.ediseu,poseCycle):null;
+ const run=cycle?cycle.run:clamp(((a.gait??a.speed)-2.35)/3,0,1),attack=clamp(1-a.attack/.49,0,1),poseKey=slashPose(a.combo,attack,bladeSample);
  const lunge=a.combo===3&&a.attack>0?seaSmooth((attack-.21)/.24)*(1-seaSmooth((attack-.62)/.36)):0;
  let strike=a.attack>0?sin(pi*attack):0,wind=a.wind>0?1:0,guard=a.guard?1:0;
  let duck=a.dodge>0?sin(pi*a.dodge/.42):0,hurt=clamp(a.hurt*3,0,1);
@@ -669,14 +680,14 @@ function pose(r,a,t){
  }else if(cycle){
   solveStep(r.legs[i],cycle,i,walkerBuild.ediseu)
  }else{
- let [z,high,f]=legTarget(phase+(i?0:pi),move,run);
+ let [z,high,f]=legTarget(phase+(i?0:pi),move,run,legSample);
  z+=s*.24*strike+s*.075*lunge;
  ankle.rotation.z=0;
  if(a.footSlope){
  let foot=clamp(a.footSlope.forward*z+a.footSlope.cross*s*.127,-.14,.14);
  high+=foot*(1-.64*sin(pi*f));ankle.rotation.z=.34*Math.atan(a.footSlope.cross)
  }
- let [upper,lower]=jointAngles(z,.806+bounce-high-.163*duck-.064*strike,.414,.393);
+ let [upper,lower]=jointAngles(z,.806+bounce-high-.163*duck-.064*strike,.414,.393,jointSample);
  hip.rotation.set(upper,-s*.065,s*(r.giant?.33:.073+.147*strike+.055*duck),'XYZ');
  knee.rotation.set(lower,0,0);
  ankle.rotation.y=0;
@@ -1213,12 +1224,12 @@ function settleRidingCloak(r,a,pitch){
  r.cloak.position.set(0,.52*(1-c)-.15*s,-.15*(1-c)-.52*s)
 }
 function animateFigure(a,dt){
- let view=locationOf(a);if(view.s<.18||Math.abs(view.x)>view.s*W/(2*F)+(a.boss?3:1.93))return;
+ let view=locationOf(a,viewFigures0);if(view.s<.18||Math.abs(view.x)>view.s*W/(2*F)+(a.boss?3:1.93))return;
  if(a.queen)return drawQueen(a);
  if(a.model&&a.portrait==null)return drawResident(a,dt,view.s);
  if(a.royal||a.name==='saba'||a.name==='stranger')return drawCast(a,dt,view.s);
  let r=rigs.get(a);if(!r){r=a.boss?(a.frost?iceBeast():beast()):a.civilian?villagerRig(a):human(a.name);rigs.set(a,r)}
- let pos=locationOf(a);if(pos.s<.18)return;
+ let pos=locationOf(a,viewFigures1);if(pos.s<.18)return;
  let y=a.innGuest?0:a===player?ediseuHeight(a):floorLevel(a.x,a.s),scale=a.boss?2.04:a.scale|| (r.saba?sabaScale:r.foe?.98:1);
  a.gait=(a.gait??0)+(a.speed-(a.gait??0))*(1-Math.exp(-dt*15));
  let pace=clamp((a.gait-2.35)/3,0,1);

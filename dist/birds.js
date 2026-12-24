@@ -1,3 +1,4 @@
+const viewBirds0={};
 // Persistent territories, transient behaviour. Birds never become quest actors,
 // consume a party slot, or enter a checkpoint.
 const roosts=[],crows=[],penguins=[];
@@ -170,8 +171,8 @@ function birdTick(dt){
  crowCooldown=Math.max(0,crowCooldown-dt);
  const watch=!divingCrow&&!crowCooldown&&ridingInOpen(p);
  let nearest=null,range=21**2;
- for(const c of crows){
-  c.clock+=dt;
+ for(let i=0;i<crows.length;i++){
+  const c=crows[i];c.clock+=dt;
   if(c.mode==='perch'){
    if(c.clock>=c.wait){
     wildlifeSound(c,'wings',.34,22,.98+.05*cos(c.phase));
@@ -351,7 +352,7 @@ function strokePenguin(r,state){
  const b=state.bird;
  posePenguin(b);
  const head=penguinModels.get(b.variant).head;
- const point=head.localToWorld(new T.Vector3(0,.255,.018+.064*cos(6.7*state.stroke)));
+ const point=head.localToWorld(petWorldPoint.set(0,.255,.018+.064*cos(6.7*state.stroke)));
  reachForPet(r,point,w)
 }
 
@@ -605,7 +606,7 @@ function drawBirds(){
   const d=nearbyBird(b,85);
   if(!d)continue;
   if(!gpu&&b.mode!=='swim'&&d<24**2&&cam.y>b.y){
-   const q=locationOf(b),eye=cam.y;
+   const q=locationOf(b,viewBirds0),eye=cam.y;
    if(q.s>.7){
     cam.y-=b.y;
     const size=b.height*(b.mode==='sleep'?.48:.36);

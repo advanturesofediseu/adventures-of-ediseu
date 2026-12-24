@@ -1,4 +1,4 @@
-"""Create the Windows installer and publish it to the private GitHub repository."""
+"""Create the Windows installer and publish it to the game's public GitHub repository."""
 from pathlib import Path
 import hashlib, json, re, shutil, subprocess, sys, tempfile, zipfile
 
@@ -16,10 +16,10 @@ def preflight(version):
     if output("git","status","--porcelain"):
         raise SystemExit("Commit and push changes before exporting.")
     head = output("git","rev-parse","HEAD")
-    if output("gh","api",f"repos/{REPO}","--jq",".visibility") != "private":
-        raise SystemExit("The game repository must be private.")
+    if output("gh","api",f"repos/{REPO}","--jq",".visibility") != "public":
+        raise SystemExit("Expected the public game repository. Check its visibility before publishing.")
     if output("gh","api",f"repos/{REPO}/commits/main","--jq",".sha") != head:
-        raise SystemExit("The private main branch must match the local export commit.")
+        raise SystemExit("The GitHub main branch must match the local export commit.")
     return head
 
 def package(runtime, version, folder):
@@ -55,6 +55,11 @@ def publish(exe,version,head):
     feed=ROOT/"dist/pc/latest.json"
     tag="pc-v"+version
     notes=json.loads(json.loads(feed.read_text(encoding="utf8"))["payload"])["notes"]
+    # Existing launchers fetch changed files from the signed site feed.
+    from urllib.request import urlopen
+    with urlopen("https://adventures-of-ediseu.adeptmoat32.chatgpt.site/pc/latest.json", timeout=30) as response:
+        if json.load(response) != json.loads(feed.read_bytes()):
+            raise SystemExit("Deploy the matching signed update feed before publishing the installer.")
     if head!=preflight(version):
         raise SystemExit("Source changed during build. Export stopped before publication.")
     run("gh","release","create",tag,exe,checksum,feed,"--repo",REPO,"--target",head,
@@ -72,7 +77,7 @@ def main():
     if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',version):
         raise SystemExit("Expected a numeric PC version.")
     head=preflight(version)
-    for suite in ["release","pc-saves","update59","launcher-choice","packaged-files"]:
+    for suite in ["release","pc-saves","update59","launcher-choice","pre-export","render-performance","production","offline","packaged-files"]:
         run("node",f"tests/{suite}.cjs")
     exe=package(Path(sys.argv[1]).resolve(),version,ROOT/"pc-exports")
     publish(exe,version,head)

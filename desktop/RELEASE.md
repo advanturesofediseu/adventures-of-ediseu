@@ -2,16 +2,16 @@
 
 ## Export a PC installer and publish the release
 
-Run the following command from a clean clone on the same commit as the private GitHub main branch. It requires Node 22+, Python 3.11+, Git, GitHub CLI signed in as a maintainer, NSIS 3.11 on PATH, and the pinned Electron Windows x64 ZIP.
+Run the following command from a clean clone on the same commit as the public GitHub main branch. It requires Node 22+, Python 3.11+, Git, GitHub CLI signed in as a maintainer, NSIS 3.11 on PATH, and the pinned Electron Windows x64 ZIP.
 
 ```sh
 python tools/restore-models.py
 python tools/export-pc.py path/to/electron-v45.8.2-win32-x64.zip
 ```
 
-The export checks repository privacy and the remote commit, runs tests, builds the installer, and publishes it with the checksum and signed game manifest as a private GitHub release tagged `pc-vMAJOR.MINOR.PATCH`. It verifies the returned asset sizes. Use a new desktop/package.json version for every export. A direct standalone makensis invocation is for local testing only. An interrupted upload leaves the build in pc-exports for inspection. Check GitHub for a draft before retrying.
+The export checks public visibility, the signed live feed and the remote commit, runs tests, builds the installer, and publishes it with the checksum and signed game manifest as a public GitHub release tagged `pc-vMAJOR.MINOR.PATCH`. It verifies the returned asset sizes. Use a new desktop/package.json version for every export. A direct standalone makensis invocation is for local testing only. An interrupted upload leaves the build in pc-exports for inspection. Check GitHub for a draft before retrying.
 
-Every launcher start requests the latest GitHub release. Repository members can opt in with a personal read-only `EDISEU_GITHUB_READ_TOKEN` environment variable on their own machine. Never package or distribute a token. Players without repository access use the signed site feed automatically. All players download changed game files from the existing site. Installations require explicit approval for each new offer. Play current keeps the installed version. Only signed game content can update through this channel. Launcher or runtime changes require a desktop patch or new setup.
+Launching with `--offline` goes directly to the local game without update requests. A normal launcher start requests the latest GitHub release. Repository members can opt in with a personal read-only `EDISEU_GITHUB_READ_TOKEN` environment variable on their own machine. Never package or distribute a token. Public releases require no token. If GitHub is unavailable the launcher uses the signed site feed. All players download changed game files from the existing site. Installations require explicit approval for each new offer. Skip & play keeps the installed version. Only signed game content can update through this channel. Launcher or runtime changes require a desktop patch or new setup.
 
 ## Publish the next game update
 

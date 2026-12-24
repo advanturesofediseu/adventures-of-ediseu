@@ -434,18 +434,22 @@ function initGPU(){
  let b=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,g.index.array,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,inst);
  for(let i=0;i<4;i++){gl.enableVertexAttribArray(3+i);gl.vertexAttribPointer(3+i,4,gl.FLOAT,false,64,i*16);gl.vertexAttribDivisor(3+i,1)}
  let m={vao,attrs,n:g.index.count,type:g.index.array instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT};cache.set(g,m);return m}
- const f3=(c)=>[(c&255)/255,(c>>8&255)/255,(c>>16&255)/255];
- let fog;
+ const fog=new Float32Array(3),skyDisc={};
+ const shadowNames=['shadow0','shadow1'],meteorNames=['meteor[0]','meteor[1]','meteor[2]'];
  function begin(yaw){
  if(el.width!==W)el.width=W;
  if(el.height!==H)el.height=H;
  gl.viewport(0,0,W,H);cursor=0;batches.length=0;ridges.length=0;serial++;ctx.clearRect(0,0,W,H);
- fog=f3(cam.fog);gl.clearColor(...fog,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(sky);gl.uniform3fv(su.fog,fog);gl.uniform1f(su.darkness,darkness);gl.uniform1f(su.mire,mireMix);gl.uniform1f(su.time,now);gl.uniform1f(su.aurora,auroraStrength());gl.uniform1f(su.horizon,1-2*cam.hz/H);gl.uniform1f(su.yaw,yaw);
- const body=projectSkyBody(now,yaw);
+ fog[0]=(cam.fog&255)/255;fog[1]=(cam.fog>>8&255)/255;fog[2]=(cam.fog>>16&255)/255;
+ gl.clearColor(fog[0],fog[1],fog[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(sky);gl.uniform3fv(su.fog,fog);gl.uniform1f(su.darkness,darkness);gl.uniform1f(su.mire,mireMix);gl.uniform1f(su.time,now);gl.uniform1f(su.aurora,auroraStrength());gl.uniform1f(su.horizon,1-2*cam.hz/H);gl.uniform1f(su.yaw,yaw);
+ const body=projectSkyBody(now,yaw,skyDisc);
  const trails=meteors(yaw);
  gl.uniform1f(su.meteorScale,W/1150);
  gl.uniform3f(su.intensity,trails[0]?.light||0,trails[1]?.light||0,trails[2]?.light||0);
- for(const [i,{head,tail}] of trails.entries())gl.uniform4f(su['meteor['+i+']'],head[0],H-head[1],tail[0],H-tail[1]);
+ for(let i=0;i<trails.length;i++){
+  const {head,tail}=trails[i];
+  gl.uniform4f(su[meteorNames[i]],head[0],H-head[1],tail[0],H-tail[1])
+ }
  gl.uniform1f(su.focal,F/W);gl.uniform1f(su.moon,body?.moon?1:0);
  if(body)gl.uniform4f(su.disc,body.x,H-body.y,body.radius,body.opacity);
  else gl.uniform4f(su.disc,0,0,1,0);
@@ -455,8 +459,9 @@ function initGPU(){
  // each immutable patch once, then send only its range when it is visible.
  // Keep separate commands on browsers without the multi-draw extension.
  const ranges=new WeakMap(),multiDraw=gl.getExtension?.('WEBGL_multi_draw');
- let page;
- function groundRange(g,info){
+ let terrainPage,buildingPage;
+ function groundRange(g,info,building=false){
+  let page=building?buildingPage:terrainPage;
   let range=ranges.get(g);
   if(!range){
    const n=g.attributes.position.count,count=g.index.count;
@@ -474,6 +479,7 @@ function initGPU(){
     page={vao,buffers,n:0,end:0,counts:new Int32Array(256),offsets:new Int32Array(256),
       info,g,actor:0,hurt:0,planted:false,used:16,mat:new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1])}
    }
+   if(building)buildingPage=page;else terrainPage=page;
    gl.bindVertexArray(page.vao);
    for(const [i,k] of ['position','normal','uv'].entries()){
     const a=g.attributes[k];
@@ -484,7 +490,20 @@ function initGPU(){
    const offset=page.end*2;
    gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,offset,index);
    gl.bindVertexArray(null);
-   range={page,count,offset};ranges.set(g,range);page.n+=n;page.end+=count
+   let group=page;
+   if(building){
+    // A shared vertex page can serve many materials. Never combine state
+    // across texture, tint, clipping or specular boundaries.
+    const groups=page.groups??=new Map();
+    const key=JSON.stringify(info);
+    group=groups.get(key);
+    if(!group){
+     group={vao:page.vao,mat:page.mat,g,info,actor:0,hurt:0,planted:false,used:16,
+      counts:new Int32Array(16),offsets:new Int32Array(16)};
+     groups.set(key,group)
+    }
+   }
+   range={page:group,count,offset};ranges.set(g,range);page.n+=n;page.end+=count
   }
   const b=range.page;
   if(b.frame!==serial){b.frame=serial;b.length=0;batches.push(b)}
@@ -501,6 +520,9 @@ function initGPU(){
   const g=o.geometry,info=o.userData.ink;if(!info)return;
   if((info.source==='ground'||info.source==='mountain')&&outsideView(g))return;
   if(info.source==='ground'&&o.name==='Terrain'&&!stageFade&&!actor&&!hurt)return groundRange(g,info);
+  if(o.userData.staticArchitecture&&!stageFade&&!actor&&!hurt&&!o.userData.blend&&
+     !o.userData.planted&&!g.userData.skeleton&&info.source!=='mountain'&&
+     g.attributes.position.count<=65535&&g.index.count<=393210)return groundRange(g,info,true);
   // Reuse per-geometry instance arrays across frames, preserving first-use
   // order (important for blended ridges). Discarded meshes can be collected.
   append(record(g,actor,hurt),info,!!o.userData.planted,o.matrixWorld.elements,stageFade||o.userData.blend||0)
@@ -555,8 +577,9 @@ function initGPU(){
  const bear=mode==='play'&&viewS>1100&&typeof polarBears!=='undefined'&&polarBears.find(b=>(b.x-viewX)**2+(b.s-viewS)**2<45*45);
  if(bear)gl.uniform4f(uniforms.bearShadow,bear.x,Math.max(floorLevel(bear.x,bear.s),bear.l.y),-bear.s,.83);
  else gl.uniform4f(uniforms.bearShadow,0,0,0,0);
- for(let [idx,a] of [mode==='play'?player:null,mode==='play'?(concert?.archer||saba):null].entries()){
-  gl.uniform4f(uniforms['shadow'+idx],a?.x||0,a?floorLevel(a.x,a.s):0,-(a?.s||0),a?1:0)
+ for(let idx=0;idx<2;idx++){
+  const a=mode==='play'?(idx?(concert?.archer||saba):player):null;
+  gl.uniform4f(uniforms[shadowNames[idx]],a?.x||0,a?floorLevel(a.x,a.s):0,-(a?.s||0),a?1:0)
  }gl.uniform3f(uniforms.eye,viewX,cam.y,-viewS);gl.uniform2f(uniforms.basis,U,V);gl.uniform2f(uniforms.proj,2*F/W,2*F/H);gl.uniform1f(uniforms.horizon,1-2*cam.hz/H);gl.uniform3fv(uniforms.fog,fog);gl.uniform1f(uniforms.darkness,darkness);gl.uniform1f(uniforms.mire,mireMix);gl.uniform1f(uniforms.time,now);
  // Texture units 1–5 are reserved for the terrain for this context.
  if(!landBound){

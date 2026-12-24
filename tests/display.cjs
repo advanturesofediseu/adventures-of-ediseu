@@ -29,7 +29,7 @@ test.opts.adaptive=false;test.resizeGame()
 assert.equal(test.screenCanvas.height,1080)
 test.gpu={};test.resizeGame()
 assert(vm.runInNewContext('frame===null&&depth===null&&pixels===null',test))
-console.log('Passed phone rotation, pixel density, quality, slow frames, CPU fallback and recovery')
+console.info('Passed phone rotation, pixel density, quality, slow frames, CPU fallback and recovery')
 for(const [res,wide] of [[480,854],[720,1280],[1080,1920],[2160,3840]]){
  for(const hw of [true,false])for(const level of [0,1,2]){
   test.opts.detail=level
@@ -43,4 +43,4 @@ for(const [res,wide] of [[480,854],[720,1280],[1080,1920],[2160,3840]]){
  assert.equal(test.screenCanvas.height,res)
 }
 assert.equal(test.renderSize(2560,1080,2,2,true,true,false,2160)[0],4096)
-console.log('Passed manual resolutions, rotation, independent presets and wide aspect cap')
+console.info('Passed manual resolutions, rotation, independent presets and wide aspect cap')

@@ -59,7 +59,7 @@ for(let i=0;i<940;i++){
  sideMin=Math.min(sideMin,saba.x-player.x);sideMax=Math.max(sideMax,saba.x-player.x)
  assert(saba.eagle.height<=60.0001)
 }
-console.log('Hover separation',gapMin,gapMax,'horizontal offset',sideMin,sideMax)
+console.info('Hover separation',gapMin,gapMax,'horizontal offset',sideMin,sideMax)
 assert(gapMin>9&&gapMax<21&&moves>55&&sideMin< -7&&sideMax>7)
 keys={KeyW:true};step(127)
 assert(Math.abs(player.eagle.speed-3*13.8)<.02)
@@ -79,14 +79,14 @@ drawTree=realDraw
 assert(!player.eagle&&!saba.eagle);assert(distance(player,spot)<.01)
 assert(eagleGround(saba.x,saba.s)&&distance(saba,player)>2&&distance(saba,player)<13)
 assert.equal(ediseuHeight(player),floorLevel(player.x,player.s))
-console.log('Eagle approach, shoulder grip, height cap, steering, sprint, save, dry landing passed')
+console.info('Eagle approach, shoulder grip, height cap, steering, sprint, save, dry landing passed')
 load(open);action('Space');step(28)
 assert(player.traverse.arc>1&&!player.dodge);assert.equal(distance(player,home),0)
 step(44);assert(!player.traverse)
 keys={KeyW:true};step(22);const startS=player.s
 action('Space');step(26);assert(player.traverse.arc>.9)
 step(26);assert(!player.traverse&&player.s-startS<2&&player.s-startS>1.5)
-console.log('Standing and walking jump passed')
+console.info('Standing and walking jump passed')
 load({...open,mounted:true});keys={KeyW:true,ShiftRight:true};step(65)
 assert(player.speed>10)
 action('KeyE');assert(player.launch&&player.mounted)
@@ -97,16 +97,16 @@ assert(horseState.speed>1);checkpoint();assert.equal(JSON.stringify(save),lastSa
 action('KeyE');action('KeyH');action('Space');assert(!player.eagle&&!player.traverse)
 keys={};step(72);assert(!player.launch&&!player.mounted&&horseState.speed===0)
 assert(distance(horseState,player)>2.5)
-console.log('Galloping vault, moving mount, grounded recovery and save passed')
+console.info('Galloping vault, moving mount, grounded recovery and save passed')
 load({...open,mounted:true});action('KeyE');assert(!player.launch&&rideTransition)
 step(80);assert(!rideTransition&&!player.mounted)
-console.log('Ordinary dismount passed')
+console.info('Ordinary dismount passed')
 load(open);action('KeyL');const waiting={x:saba.x,s:saba.s}
 action('KeyH');keys={KeyW:true};step(389);assert(!saba.eagle&&saba.wait)
 keys={};action('KeyH');step(293);assert(!player.eagle&&distance(saba,waiting)<.001)
 load({...open,camp:1});assert(!saba);action('KeyH');step(345)
 assert.equal(player.eagle.stage,'soar');action('KeyH');step(290);assert(!saba&&!player.eagle)
-console.log('Wait order and solo flight before level four passed')
+console.info('Wait order and solo flight before level four passed')
 load(open);action('KeyH');step(350)
 let far=0,near=100
 for(const code of ['KeyD','KeyA','KeyS','KeyD','KeyW','KeyS','KeyW']){
@@ -117,7 +117,7 @@ for(const code of ['KeyD','KeyA','KeyS','KeyD','KeyW','KeyS','KeyW']){
   assert(player.eagle.height<=60.0001&&saba.eagle.height<=60.0001)
  }
 }
-console.log('Boost reversal separation',near,far);assert(near>9&&far<26)
+console.info('Boost reversal separation',near,far);assert(near>9&&far<26)
 keys={};step(100);assert(distance(saba,player)<17)
 action('KeyH');step(288);assert(!saba.eagle&&!player.eagle)
 load({...open,x:worldEdge.maxX-80,s:worldEdge.maxS-80})
@@ -130,5 +130,5 @@ for(let i=0;i<840;i++){
 }
 keys={};step(110);assert(distance(saba,player)>9)
 action('KeyH');step(291);assert(!saba.eagle&&!player.eagle)
-console.log('World edge flight and paired landing passed')
+console.info('World edge flight and paired landing passed')
 `,ctx)

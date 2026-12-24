@@ -22,4 +22,4 @@ if(fs.existsSync(latest)){
  if(old.payload!==payload&&verify(old).version>=version)throw Error('Increase the PC version before signing changed game data.')
 }
 fs.writeFileSync(latest,JSON.stringify(signed));
-console.log('Signed',version,files.length,'game files');
+console.info('Signed',version,files.length,'game files');

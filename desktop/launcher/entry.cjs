@@ -14,9 +14,13 @@ const executable='Adventures of Ediseu';
 async function runLauncher(){
  const updates=new Updates({root:path.join(app.getPath('userData'),'GameUpdates'),documents:app.getPath('documents')});
  await updates.init();
+ // A disconnected PC can bypass even the optional release metadata lookup.
+ if(process.argv.includes('--offline')){
+  await updates.start();await openGame(updates);return
+ }
  const view=new BrowserWindow({width:1080,height:686,minWidth:820,minHeight:610,icon,
   title:executable,backgroundColor:'#10130f',autoHideMenuBar:true,
-  webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,preload:path.join(__dirname,'bridge.cjs')}});
+  webPreferences:{devTools:false,sandbox:true,contextIsolation:true,nodeIntegration:false,preload:path.join(__dirname,'bridge.cjs')}});
  view.removeMenu();
  const wc=view.webContents,url=pathToFileURL(path.join(__dirname,'launcher.html')).href;
  wc.setWindowOpenHandler(()=>({action:'deny'}));wc.on('will-navigate',e=>e.preventDefault());
@@ -42,7 +46,12 @@ async function runLauncher(){
   const signal=cancel.signal;
   show('checking',updates.recovery||'Checking for updates…');
   const approved=action==='apply'?remote?.signed.payload:null;
-  remote=await updates.latest(signal);
+  try{remote=await updates.latest(signal)}
+  catch(err){
+   if(err.code!=='STALE_FEED')throw err;
+   remote=null;
+   return show('ready',action==='verify'?'No matching repair files published yet.':'No newer update available.')
+  }
   signal.throwIfAborted();
   const newer=remote.m.version>updates.active.m.version;
   if(!newer&&action!=='verify'&&action!=='apply')return show('ready',updates.recovery||'Up to date');
@@ -106,7 +115,7 @@ async function openGame(updates){
  const win=new BrowserWindow({
   icon,width:1366,height:820,minWidth:800,minHeight:540,backgroundColor:'#10100e',
   autoHideMenuBar:true,webPreferences:{
-   sandbox:true,contextIsolation:true,nodeIntegration:false,
+   devTools:false,sandbox:true,contextIsolation:true,nodeIntegration:false,
    preload:path.join(__dirname,'session.cjs')
   }
  });

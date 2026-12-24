@@ -1,3 +1,4 @@
+const viewHunt0={}, viewHunt1={};
 // Optional encounters share the campaign save, but never advance the main chapter.
 const visitors=[], localModels=new Map();
 let loadingPeople=0;
@@ -535,7 +536,7 @@ function drawAccident(w){
  r.body.updateMatrixWorld();drawTree(r.body,true);
  if(ready)return;
  // Match the player's mount occlusion while talking beside the wreck.
- if((player.dialoguePan>.12&&locationOf(a).s<3.35)||Math.hypot(a.x-viewX,a.s-viewS)<1.46)return;
+ if((player.dialoguePan>.12&&locationOf(a,viewHunt0).s<3.35)||Math.hypot(a.x-viewX,a.s-viewS)<1.46)return;
  const slope=mountGrade(a);
  h.g.position.set(a.x,slope.y,-a.s);
  h.g.rotation.set(slope.pitch,pi+a.angle,slope.roll,'YXZ');
@@ -549,7 +550,7 @@ function renderTrade(){
  if(combat||inRoyalHall(player.x,player.s))return;
  for(let w of traders){
   if(w.loose){if(distance(w,player)<(gpu?65:38))drawAccident(w);continue}
-  let v=locationOf(w);if(v.s< -4||v.s>(gpu?55:27)||Math.abs(v.x)>Math.max(v.s,0)*W/(2*F)+5)continue;
+  let v=locationOf(w,viewHunt1);if(v.s< -4||v.s>(gpu?55:27)||Math.abs(v.x)>Math.max(v.s,0)*W/(2*F)+5)continue;
   let {root,horse,driver,wheels}=w.mesh??=merchantCart(w.kind),ground=mountGrade(w);
   root.position.set(w.x,ground.y,-w.s);root.rotation.set(ground.pitch,pi+w.angle,ground.roll,'YXZ');
   for(let o of wheels)o.rotation.x=w.travel/.57;

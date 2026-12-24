@@ -19,11 +19,11 @@ function padGuide(){
   [L('Map · pin / zoom / clear','რუკა · მონიშვნა / მასშტაბი / წაშლა'),'✕ △ □ / A Y X']
  ]
 }
-function deadStick(x=0,y=0){
+function deadStick(x=0,y=0,out=[0,0]){
  const r=Math.hypot(x,y);
- if(!Number.isFinite(r)||r<=.17)return [0,0];
+ if(!Number.isFinite(r)||r<=.17){out[0]=out[1]=0;return out}
  const w=Math.min(1,(r-.17)/.83)/r;
- return [x*w,y*w]
+ out[0]=x*w;out[1]=y*w;return out
 }
 function padMap(dt,x,y,hit,first){
  if(first){padState.mapX=.5;padState.mapY=.5}
@@ -80,13 +80,30 @@ function padMenu(dt,x,y,hit,first){
   if(hit(0))$('menu').querySelector('.sel')?.click()
  }
 }
+const padMove=[0,0],padLook=[0,0];
+const padCommands=['Space','KeyE','KeyF','KeyT',null,'KeyJ',null,null,null,null,null,'Tab','KeyH','KeyR','KeyL','KeyI'];
+const padOverlay=Object.create(null);
+let padOriginal,padX,padY,padPrevious=[],padNext=[];
+function padPressed(i){return padState.held[i]&&!padPrevious[i]}
+function releaseHolds(){
+ if(keys===padOverlay){keys=padOriginal;stickX=padX;stickY=padY}
+ padOriginal=null
+}
 function pollPad(dt){
  const p=padState;
- let list=[];
+ let g=null;
  try{
-  if(!document.hidden&&navigator.getGamepads)list=Array.from(navigator.getGamepads()).filter(g=>g&&g.connected!==false&&g.mapping==='standard')
+  if(!document.hidden&&navigator.getGamepads){
+   const list=navigator.getGamepads();
+   for(let i=0;i<list.length;i++){
+    const a=list[i];
+    if(!a||a.connected===false||a.mapping!=='standard')continue;
+    if(!g||a.index===p.device)g=a;
+    let j=0;while(j<a.buttons.length&&!a.buttons[j].pressed)j++;
+    if(j<a.buttons.length){g=a;break}
+   }
+  }
  }catch{} // Embedded browsers may disable this permission.
- const g=list.find(a=>a.buttons.some(b=>b.pressed))||list.find(a=>a.index===p.device)||list[0];
  if(!g){
   if(p.device!==null){
    const active=!!p.style;
@@ -96,8 +113,11 @@ function pollPad(dt){
   return
  }
  if(p.device!==g.index){p.device=g.index;p.held=[];p.mode='';p.dir=0;p.openingBag=false}
- const down=g.buttons.map(b=>b.pressed||b.value>.52),prev=p.held,hit=i=>down[i]&&!prev[i];
- const [x,y]=deadStick(...g.axes.slice(0,2)),[rx,ry]=deadStick(...g.axes.slice(2,4));
+ const down=padNext,prev=p.held,hit=padPressed;
+ padPrevious=prev;padNext=prev;
+ down.length=g.buttons.length;
+ for(let i=0;i<down.length;i++)down[i]=g.buttons[i].pressed||g.buttons[i].value>.52;
+ const [x,y]=deadStick(g.axes[0],g.axes[1],padMove),[rx,ry]=deadStick(g.axes[2],g.axes[3],padLook);
  const first=p.mode!==mode;
  p.held=down;p.mode=mode;
  if(first)p.dir=0;
@@ -134,16 +154,19 @@ function pollPad(dt){
  }
  // Inject holds for the whole simulation frame. screen() replaces keys
  // and resets axes on mode changes; never restore stale input across it.
- const original=keys,sx=stickX,sy=stickY,temp=keys={...keys};
+ const sx=stickX,sy=stickY;
+ padOriginal=keys;padX=sx;padY=sy;
+ for(const k in padOverlay)padOverlay[k]=false;
+ for(const k in keys)padOverlay[k]=keys[k];
+ keys=padOverlay;
  stickX=clamp(sx+x,-1,1);stickY=clamp(sy-y,-1,1);
  if(down[7])keys.ShiftLeft=true;
  if(down[6])keys.KeyG=true;
  if(down[4])keys.KeyK=true;
  if(down[5])keys.KeyJ=true;
- const commands=['Space','KeyE','KeyF','KeyT',null,'KeyJ',null,null,null,null,
-  player.mounted?'KeyB':'KeyY','Tab','KeyH','KeyR','KeyL','KeyI'];
- for(let i=0;i<commands.length&&mode==='play';i++)if(commands[i]&&hit(i))action(commands[i]);
- return ()=>{if(keys===temp){keys=original;stickX=sx;stickY=sy}}
+ padCommands[10]=player.mounted?'KeyB':'KeyY';
+ for(let i=0;i<padCommands.length&&mode==='play';i++)if(padCommands[i]&&hit(i))action(padCommands[i]);
+ return releaseHolds
 }
 
 // Adapt the action tokens in the existing localized HUD, including boats

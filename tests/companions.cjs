@@ -21,7 +21,7 @@ assert.equal(heading,before)
 mode='map'
 orbitPointer({pointerType:'mouse',pointerId:7,movementX:50})
 assert.equal(heading,before)
-console.log('Mouse hover, touch separation and map pause passed')
+console.info('Mouse hover, touch separation and map pause passed')
 const pen=new Proxy({},{get:()=>()=>{}})
 for(const [id,width,height] of [['atlas',570,720],['radar',330,330]]){
  Object.assign($(id),{width,height,getContext:()=>pen,getBoundingClientRect:()=>({left:50,top:33,width:width/2,height:height/2})})
@@ -50,7 +50,7 @@ keys={};setWaypoint(null);action('KeyE')
 assert(player.tavern&&atExit(player.tavern))
 assert.equal(buildInn().guests.length,2)
 action('KeyE');assert(!player.tavern)
-console.log('Custom map point, clickable pub, directions, gate to bar entrance, patrons and exit passed')
+console.info('Custom map point, clickable pub, directions, gate to bar entrance, patrons and exit passed')
 load({x:pathX(10),s:10,camp:4,heading:0})
 W=750;H=432;F=445;U=1;V=0;viewX=player.x;viewS=player.s-4;gpu={queue(){}}
 animateFigure(player,1/60);assert.equal(rigs.get(player).body.scale.y,1.095)
@@ -60,7 +60,7 @@ assert(distance(saba,player)<7)
 Object.assign(saba,{x:player.x,s:player.s-10,routeTime:0,path:null})
 step(110);assert(distance(player,saba)<5)
 action('KeyL');origin={...saba};step(310);assert(distance(origin,saba)<.01);action('KeyL')
-console.log('Height, independent walks, catch-up and wait command passed')
+console.info('Height, independent walks, catch-up and wait command passed')
 assert(innClear(6.6,0)&&innClear(-6.35,-1.38))
 assert(!innClear(7.99,0)&&!innClear(-7.35,-.62))
 assert(innTables.length===7)
@@ -74,7 +74,7 @@ for(let i=0;i<12*60;i++){
 }
 assert(excursion>1.2,'horse stayed fixed at rest')
 action('KeyL');origin={...saba};step(360);assert(distance(origin,saba)<.01)
-console.log('Expanded floor, furniture, mounted exploration and hold passed',excursion)
+console.info('Expanded floor, furniture, mounted exploration and hold passed',excursion)
 load({x:pathX(4),s:4,heading:0,camp:14,mounted:true})
 keys={KeyW:true,ShiftLeft:true}
 let gallop=0,offset=0,maxDistance=0
@@ -85,7 +85,7 @@ for(let i=0;i<2100&&!player.tired;i++){
  offset=Math.max(offset,Math.abs(saba.roam?.offset||0))
  maxDistance=Math.max(maxDistance,distance(player,saba))
 }
-console.log('Seconds galloping',gallop/60,'horse lateral variation',offset,'max separation',maxDistance)
+console.info('Seconds galloping',gallop/60,'horse lateral variation',offset,'max separation',maxDistance)
 assert(player.tired&&gallop/60>29&&gallop/60<30)
 assert(offset>.1)
 assert(maxDistance<15)
@@ -96,6 +96,6 @@ assert(player.rally);assert.equal($('bark').textContent,'Ediseu · სანა�
 assert(voice);keys={}
 for(let i=0;i<390&&mode==='play';i++)step(1)
 assert.equal(mode,'story');assert.equal(camp,5);assert(!player.rally)
-console.log('Late Saba triggers Ediseu line and resumes story')
+console.info('Late Saba triggers Ediseu line and resumes story')
 `,ctx)
 assert(fs.statSync('audio/ediseu-wait.mp3').size>3000)

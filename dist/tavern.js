@@ -1,3 +1,4 @@
+const viewTavern0={}, viewTavern1={}, viewTavern2={};
 // McLaren’s Pub occupies the western row of Ksani's market. Keep
 // the outdoor player and horse coordinates intact while inside.
 const innLines=[
@@ -406,6 +407,7 @@ function seatRegular([index,side,variant,tint]){
  return {r,cup,index,side,scale,x:r.body.position.x,s,offset:variant*1.72}
 }
 // Solve the arm to the handle. The rim follows the mouth as the mug tilts.
+const pourStart=new T.Vector3(),pourEnd=new T.Vector3(),pourUp=new T.Vector3(0,1,0);
 const pubIK=Array.from({length:6},()=>new T.Vector3());
 function liftTankard(o,m){
  const {r,cup,scale}=o,arm=r.arms[0];
@@ -439,7 +441,7 @@ function drawPatron(r,d){
  drawTree(r.body,true);actorTier=level
 }
 function paintRegular(o,t){
- const {r,side,index,offset}=o,q=locationOf(o);
+ const {r,side,index,offset}=o,q=locationOf(o,viewTavern0);
  if(q.s<.46||Math.abs(q.x)>q.s*W/(2*F)+.69)return;
  const b=pubBeat(t,index),m=tableMotion(b,side),phase=t.elapsed+offset;
  const wave=m.talk*(.5+.5*sin(phase*4.7));
@@ -473,11 +475,11 @@ function drawGates(room,t){
  jug.rotation.z=-1.45*tilt;jug.updateMatrixWorld(true);drawTree(jug,true);
  const amount=t.served?1:seaSmooth((f-.69)/1.12);
  if(tilt>.67){
-  const spout=new T.Vector3(.036,.213,0).applyMatrix4(jug.matrixWorld);
-  const end=new T.Vector3(.05,1.26+amount*.153,-2.88);
+  const spout=pourStart.set(.036,.213,0).applyMatrix4(jug.matrixWorld);
+  const end=pourEnd.set(.05,1.26+amount*.153,-2.88);
   stream.position.lerpVectors(spout,end,.5);
   stream.scale.set(1,spout.distanceTo(end),1);
-  stream.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),spout.sub(end).normalize());
+  stream.quaternion.setFromUnitVectors(pourUp,spout.sub(end).normalize());
   stream.updateMatrixWorld(true);drawTree(stream,true)
  }
  if(amount>0&&(t.served||t.pour)){
@@ -511,11 +513,11 @@ function paintInn(t,dt){
   r.arms[1].elbow.rotation.x=i?-.21:-.83-.28*sin(phase);
   r.body.updateMatrixWorld(true);drawPatron(r,locationOf(patrons[i]).s)
  });
- if(focus<.15&&locationOf(t).s>1.26)animateFigure(t,dt);
+ if(focus<.15&&locationOf(t,viewTavern1).s>1.26)animateFigure(t,dt);
  if(gpu)gpu.flush();else ctx.putImageData(frame,0,0);
  ctx.save();ctx.globalCompositeOperation='screen';
  for(let light of room.lights){
-  const q=locationOf(light);if(q.s<.67)continue;
+  const q=locationOf(light,viewTavern2);if(q.s<.67)continue;
   const f=F/q.s,x=W*.5+q.x*f,y=cam.hz+(cam.y-light.y)*f;
   const r=f*(.71+.059*sin(8*now+light.x+light.s));
   fireLayer({x,y,d:q.s},r,(d,sprite)=>{

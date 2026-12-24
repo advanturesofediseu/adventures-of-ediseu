@@ -17,7 +17,7 @@ function measure(){
   for(let i=0;i<300;i++)step()
   out.push(performance.now()-start)
  }
- console.log('300 stationary mounted simulation steps, median ms',Math.round(out.sort((a,b)=>a-b)[2]),'barriers',barriers.length)
+ console.info('300 stationary mounted simulation steps, median ms',Math.round(out.sort((a,b)=>a-b)[2]),'barriers',barriers.length)
 }
 measure()
 // A world-space landmark at the same bearing must stay under the disc at all yaws.
@@ -40,7 +40,7 @@ for(let aspect of [9/16,4/3,16/9,21/9]){
   cam.hz+=28;assert(Math.abs(projectSkyBody(clock,bearing).y-middle.y-28)<1e-5);cam.hz-=28
  }
 }
-console.log('World-space sun and moon, 8664 angles, four aspect ratios, horizon and full turns passed')
+console.info('World-space sun and moon, 8664 angles, four aspect ratios, horizon and full turns passed')
 for(const [x,s] of [[-104,87],[-65,953]]){
  reset({x,s,mounted:true});for(let i=0;i<70;i++)move(player,0,.1);
  assert(!palaceGround(player.x,player.s))
@@ -54,7 +54,7 @@ Object.assign(saba,{x:rail.x,s:rail.s-2,angle:0});Object.assign(player,{x:rail.x
 assert(autoClearRail(saba,player));assert(saba.flight.es>rail.s)
 while(saba.flight)flightTick(saba,1/60)
 assert(saba.s>rail.s&&distance(saba,player)>1.5)
-console.log('Two palaces, legacy indoor saves, wait command and autonomous rail jump passed')
+console.info('Two palaces, legacy indoor saves, wait command and autonomous rail jump passed')
 for(const speed of [2.3,6.3,13.8]){
  const a={x:player.x,s:player.s};sounds=[]
  for(let j=0;j<240;j++){now+=1/60;gaitSound(a,speed,1/60)}
@@ -63,7 +63,7 @@ for(const speed of [2.3,6.3,13.8]){
  assert(Math.abs(feet.length-expected)<2,'hoof strikes follow leg contacts at '+speed);
  assert(!sounds.includes('gallop'),'no second gallop track over hoof contacts');
  assert(feet.every((name,i)=>!i||name!==feet[i-1]))
- console.log(speed,feet.length,'hoof events in four seconds')
+ console.info(speed,feet.length,'hoof events in four seconds')
 }
 reset({mounted:true})
 const rig=human('ediseu'),steed=mount(false),root=joint(null,'Horse test')
@@ -74,10 +74,10 @@ for(let i=0;i<64;i++){
  root.updateMatrixWorld(true);reinGrip(steed,rig.arms[1].hand.matrixWorld,13,t)
  for(let r of steed.reins)assert(r.links.at(-1).userData.end.distanceTo(steed.grip)<.016)
 }
-console.log('Both reins meet the glove through gallop poses')
+console.info('Both reins meet the glove through gallop poses')
 for(let ka of [true,false]){
  opts.ka=ka;reset({mounted:true});player.speed=saba.speed=4;saba.travelTime=22;trailConversation(.1)
  assert(saba.answerAt&&saba.reply[+ka]);now+=5;barkTime=0;trailConversation(.1);assert(!saba.answerAt)
 }
-console.log('Companion travel dialogue in both languages passed')
+console.info('Companion travel dialogue in both languages passed')
 `,ctx)
