@@ -194,3 +194,5 @@ body.title #grain{opacity:.18}
  body.title #menu nav button,body.pause #menu nav button{height:7.7vh;font-size:clamp(12px,3.6vh,17px)}
  .graphicsOptions{gap:.32em}.videoChoice{padding:.4em .15em}
 }
+
+#kupreTask:not(:empty){display:block;margin-top:.32em;color:#adf1c0;font:normal clamp(13px,1.13vw,20px)/1.35 Georgia,Kartuli,serif;text-shadow:0 1px 3px #000,0 0 6px #001b0b}

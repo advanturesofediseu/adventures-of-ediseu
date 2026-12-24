@@ -139,7 +139,7 @@
   <i id="mireBar"></i>
  </div>
  <div id="life"><div id="portrait"></div><div id="bars"><div class="bar"><i id="hp"></i></div><div class="bar small"><i id="energy"></i></div></div></div>
- <button id="leaveBoat" type="button"></button><div id="kit"></div><div id="fpsReadout" hidden></div><div id="goal"><div><b id="zone"></b><span id="task"></span></div><svg><use href="#crest"/></svg></div>
+ <button id="leaveBoat" type="button"></button><div id="kit"></div><div id="fpsReadout" hidden></div><div id="goal"><div><b id="zone"></b><span id="task"></span><small id="kupreTask"></small></div><svg><use href="#crest"/></svg></div>
  <canvas width="330" height="330" id="radar"></canvas>
  <div id="foe" hidden><div id="enemyName"></div><div class="bar"><i id="enemyHP"></i></div></div>
  <div id="bark" hidden></div><div id="toast"></div><div id="hint"></div>

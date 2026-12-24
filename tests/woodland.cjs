@@ -123,4 +123,58 @@ console.log('Koxi, both trees, deliveries, lumber rack collision, one-time coins
  drawTree=draw
  console.log('Fox pet, reach, wagging, smile, release and movement cancel passed')
 }
+{
+ const w=bridgeTeam(),d=w.driver,bank={x:d.x-1,s:d.s-1};
+ const go=q=>Object.assign(player,{x:q.x,s:q.s})
+ const tick=n=>{for(let i=0;i<60*n;i++)tradeTick(1/60)}
+ const render=drawTree
+ drawTree=g=>g.traverse(m=>assert(m.matrixWorld.elements.every(Number.isFinite)))
+ start({...base,...bank,mounted:false,inventory:{coins:0,slots:[]}})
+ action('KeyE');assert.equal(save.kupre.phase,'wood')
+ assert.equal(kupreTarget(player),woodYard.pin)
+ assert.equal(satchel.coins,2)
+ start(save);action('KeyE');assert.equal(satchel.coins,2)
+ assert.equal(kupreAction(player),'talk')
+ go(woodYard.pin);action('KeyF');assert.equal(satchel.coins,0)
+ assert.equal(save.inventory.counts.wood,1)
+ assert.equal(kupreTarget(player),d)
+ start(save);go(bank)
+ assert.equal(kupreAction(player),'repair');action('KeyE')
+ assert.equal(save.kupre.phase,'horse')
+ assert(!satchel.hasWood);assert.equal(satchel.coins,0)
+ start(save);drawAccident(w)
+ assert(w.fixedCart&&!w.fixedCart.root.getObjectByName('Broken wheel'))
+ assert(!w.fixedCart.horse.g.visible)
+ tick(18);assert(w.loose.sleep>.9)
+ go({x:w.loose.x+.5,s:w.loose.s})
+ action('KeyE');assert.equal(player.kupre,'lead')
+ tick(2);assert.equal(w.loose.sleep,0)
+ checkpoint();start(save);assert.equal(player.kupre,'lead')
+ go({x:d.x-18,s:d.s});tick(1);assert.equal(player.kupre,'horse')
+ go({x:w.loose.x+.45,s:w.loose.s})
+ action('KeyE');assert.equal(player.kupre,'lead')
+ const from={...player},prev={...w.loose}
+ for(let i=1;i<=180;i++){
+  go({x:from.x+(bank.x-from.x)*i/180,s:from.s+(bank.s-from.s)*i/180})
+  tradeTick(1/60)
+  assert(distance(prev,w.loose)<.13)
+  Object.assign(prev,w.loose)
+ }
+ tick(7)
+ assert.equal(player.kupre,'reward')
+ assert(distance(w.loose,hitchPoint(w))<.01)
+ drawAccident(w);assert(w.fixedCart.horse.g.visible)
+ start(save);assert.equal(kupreAction(player),'reward')
+ action('KeyE');assert.equal(save.inventory.coins,10)
+ action('KeyE');assert.equal(satchel.coins,10)
+ start(save);action('KeyE');assert.equal(satchel.coins,10)
+ assert.equal(player.kupre,'done');assert(!kupreTarget(player))
+ start({...base,...bank,mounted:false,inventory:{coins:0,slots:[null,'pear',null,'wood','wood']}})
+ assert(!player.kupre);assert(!repaired(player));action('KeyE');action('KeyE')
+ assert.equal(save.inventory.slots[1],'pear')
+ assert.equal(save.inventory.slots[3],null);assert.equal(save.inventory.slots[4],'wood')
+ assert.equal(satchel.coins,0);assert.equal(player.kupre,'horse')
+ drawTree=render
+ console.log('Kupre quest, Koxi purchase, waking and leading horse, reload, single payout and old saves passed')
+}
 `,ctx)

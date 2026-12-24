@@ -216,6 +216,7 @@ function planTradeRoutes(){
    team.x=x-11.4;team.s=s+2.72;team.angle=0;
    team.driver={name:'Kupre',x:x-12.45,s:s+1.78};
    team.loose={x:x-16,s:s-2,angle:pi/2,speed:0,pause:.3,stride:0,size:1,sleep:0,napIn:14,restSide:1};
+   team.startHorse={...team.loose};
    boundary(team.x+.73,team.s,1.58,2.84);
    boundary(team.x+1.12,team.s+2.18,.54,1.54)
   }
@@ -232,10 +233,153 @@ function fallenDriver(p){
  if(!p||combat||p.mounted||p.eagle||p.flight||p.launch||p.traverse||p.attack||p.dodge||rideTransition||p.tavern||offshore||voyage||Math.abs(p.s-111)>4)return;
  return traders.find(w=>w.driver&&distance(w.driver,p)<2.6&&freeLine(p,w.driver,.12))
 }
-function driverLine(){
- silence();
- $('bark').textContent="What am I going to tell my grandpa, he will kill me!";
- $('bark').hidden=false;barkTime=6
+// Kupre's cart. Quest state belongs to the save, not the shared caravan mesh.
+const kupreReward=10;
+function bridgeTeam(){return traders.find(w=>w.loose)}
+function hitchPoint(w){return {x:w.x+.73,s:w.s+2.68,angle:0}}
+function hitched(p){return p.kupre==='reward'||p.kupre==='done'}
+function repaired(p){return !!p.kupre&&p.kupre!=='wood'}
+function saveKupre(p){
+ const a=bridgeTeam()?.loose;
+ if(!a||!p.kupre)return;
+ return {phase:p.kupre,x:a.x,s:a.s,angle:a.angle}
+}
+function restoreKupre(data){
+ const w=bridgeTeam();
+ if(!w)return;
+ const p=player;
+ p.kupre=['wood','horse','lead','hitch','reward','done'].includes(data?.phase)?data.phase:null;
+ w.loose={...w.startHorse};
+ if(hitched(p))Object.assign(w.loose,hitchPoint(w));
+ else if(p.kupre&&[data.x,data.s,data.angle].every(Number.isFinite)&&distance(data,w)<18&&
+         (p.kupre==='hitch'||clearPoint(data.x,data.s,.43,obstaclesNear(data.x,data.s,2)))){
+  Object.assign(w.loose,{x:data.x,s:data.s,angle:data.angle})
+ }else if(repaired(p))p.kupre='horse';
+ if(p.kupre==='lead'&&(p.mounted||distance(p,w.loose)>13))p.kupre='horse'
+}
+function kupreBark(line){
+ silence();$('bark').textContent=line;$('bark').hidden=false;barkTime=6
+}
+function kupreAction(p){
+ if(!p||combat||p.mounted||p.eagle||p.flight||p.launch||p.traverse||p.attack||p.dodge||rideTransition||p.tavern||offshore||voyage||Math.abs(p.s-111)>22)return;
+ const w=bridgeTeam();
+ if(!w)return;
+ if(p.kupre==='horse'&&distance(p,w.loose)<2.9&&freeLine(p,w.loose,.12))return 'catch';
+ if((p.kupre==='lead'||p.kupre==='hitch')&&distance(p,w.loose)<2.9&&!fallenDriver(p))return 'calm';
+ const nearby=fallenDriver(p);
+ if(p.kupre==='wood'&&satchel.hasWood&&(nearby||Math.hypot(p.x-w.x-.73,p.s-w.s)<2.8))return 'repair';
+ if(nearby)return p.kupre==='reward'?'reward':'talk'
+}
+function kuprePrompt(k){
+ return k==='calm'?L('Calm the horse','დაამშვიდე ცხენი'):k==='catch'?L('Lead Kupre’s horse','წაიყვანე კუპრეს ცხენი'):
+  k==='repair'?L('Repair cart · 1 firewood','შეაკეთე ურემი · 1 შეშა'):
+  k==='reward'?L('Collect reward','აიღე ჯილდო'):L('Talk to Kupre','დაელაპარაკე კუპრეს')
+}
+function kupreInteract(p){
+ const k=kupreAction(p);
+ if(!k)return false;
+ const w=bridgeTeam(),a=w.loose;
+ if(!p.kupre){
+  p.kupre='wood';
+  kupreBark("What am I going to tell my grandpa, he will kill me!");
+  const advance=satchel.hasWood?0:Math.max(0,satchel.woodPrice-satchel.coins);
+  if(advance)satchel.addCoins(advance);
+  announce(advance?L('Kupre gave you '+advance+' coins for firewood','კუპრემ შეშისთვის მოგცა '+advance+' მონეტა'):
+   L('Kupre’s cart · Help Kupre repair the cart and recover his horse','კუპრეს ურემი · შეაკეთე ურემი და დააბრუნე ცხენი'),5)
+ }else if(k==='repair'){
+  if(!satchel.spendWood())return true;
+  p.kupre='horse';
+  announce(L('Cart repaired · −1 firewood','ურემი შეკეთდა · −1 შეშა'),3);
+  kupreBark(L('The wheels hold! Can you bring my horse back from the trees?','ბორბლები გამაგრდა! ჩემს ცხენს ტყიდან დამიბრუნებ?'))
+ }else if(k==='catch'){
+  p.kupre='lead';a.goal=null;a.napIn=28;a.speed=0;
+  silence();
+  announce(L('Walk back to Kupre. Stay close to his horse.','დაბრუნდი კუპრესთან ფეხით. ცხენს ნუ დაშორდები.'),4)
+ }else if(k==='calm'){
+  a.speed*=.4;
+  announce(L('Easy, friend. We’re going back to Kupre.','მშვიდად, მეგობარო. კუპრესთან ვბრუნდებით.'),2);
+  return true
+ }else if(k==='reward'){
+  p.kupre='done';satchel.addCoins(kupreReward);
+  kupreBark(L('The cart rolls and my horse is safe! Grandpa never needs to know.','ურემიც დადის და ცხენიც აქაა! ბაბუა ვერაფერს გაიგებს.'));
+  announce(L('Kupre’s cart complete · +','კუპრეს ურემი · +')+kupreReward+L(' coins',' მონეტა'),5)
+ }else{
+  kupreBark(p.kupre==='wood'?L('Koxi sells firewood by the sea. One bundle will do.','კოქსი ზღვასთან შეშას ყიდის. ერთი შეკვრა გვეყოფა.'):
+   p.kupre==='done'?L('You saved my hide, Ediseu!','გადამარჩინე, ედისეუ!'):
+   p.kupre==='hitch'?L('Easy now, almost there…','ნელა, უკვე მოვედით…'):
+   L('Bring my horse back here on foot, please.','გთხოვ, ჩემი ცხენი აქ ფეხით მოიყვანე.'));
+  return true
+ }
+ checkpoint();return true
+}
+function kupreTarget(p){
+ if(!p?.kupre||p.kupre==='done'||combat)return;
+ const w=bridgeTeam();if(!w)return;
+ if(p.kupre==='wood'&&!satchel.hasWood)return woodYard.pin;
+ return p.kupre==='horse'?w.loose:w.driver
+}
+function kupreHud(p){
+ const el=$('kupreTask'),q=kupreTarget(p);
+ if(!el)return;
+ if(!q||p.tavern){if(el.textContent)el.textContent='';return}
+ let task;
+ switch(p.kupre){
+  case 'wood':task=satchel.hasWood?L('Repair the cart','შეაკეთე ურემი'):L('Buy wood from Koxi','იყიდე შეშა კოქსისგან')+' · '+satchel.woodPrice+L(' coins',' მონეტა');break;
+  case 'horse':task=L('Find the horse','იპოვე ცხენი');break;
+  case 'lead':task=L('Lead the horse back','დააბრუნე ცხენი');break;
+  case 'hitch':task=L('Hitching the horse…','ცხენს აბამენ…');break;
+  case 'reward':task=L('Collect your reward','აიღე ჯილდო');break
+ }
+ const label=L('◆ Kupre · ','◆ კუპრე · ')+task+' · '+Math.round(distance(p,q))+L(' m',' მ');
+ if(el.textContent!==label)el.textContent=label
+}
+function kuprePin(c,p,size,radar=false){
+ const q=kupreTarget(p);if(!q)return;
+ const f=radar?Math.min(1,38/(distance(p,q)||1)):1;
+ c.save();c.translate(p.x+(q.x-p.x)*f,p.s+(q.s-p.s)*f);c.rotate(pi/4);
+ c.fillStyle='#93e5ac';c.strokeStyle='#102d22';c.lineWidth=size*.31;
+ c.fillRect(-size,-size,2*size,2*size);c.strokeRect(-size,-size,2*size,2*size);c.restore()
+}
+function guideCartHorse(w,dt){
+ const a=w.loose,p=player,d=distance(a,p);
+ if(p.kupre==='lead'){
+  if(p.mounted||p.eagle||p.flight||p.launch||p.tavern||offshore||d>13||distance(p,w)>14){
+   p.kupre='horse';a.speed=0;a.goal=null;
+   announce(L('The horse stopped following. Approach it on foot.','ცხენი გაჩერდა. მიუახლოვდი ფეხით.'),3);
+   checkpoint();return
+  }
+  if(a.sleep>0){a.sleep=Math.max(0,a.sleep-dt*.72);return}
+  if(distance(p,w.driver)<2.7&&distance(a,w.driver)<4.5){
+   p.kupre='hitch';a.goal=null
+  }
+ }
+ const hitch=p.kupre==='hitch',end=hitchPoint(w);
+ // Approach the shafts from the open west verge, then turn into the collar.
+ const approach={x:w.x-1.52,s:end.s};
+ if(hitch&&distance(a,end)<.07){
+  a.speed=0;
+  if(Math.abs(steerYaw(a,0,dt*3))<.05){
+   Object.assign(a,end);p.kupre='reward';checkpoint();
+   announce(L('Horse returned · Talk to Kupre','ცხენი დაბრუნდა · დაელაპარაკე კუპრეს'),4)
+  }
+  return
+ }
+ if(!hitch&&d<1.72){a.speed=0;return}
+ if(hitch&&Math.abs(a.s-end.s)<.06&&a.x>=approach.x-.06&&a.x<=end.x+.06)a.goal=end;
+ else if(!a.goal||distance(a,a.goal)<.06||(a.repath-=dt)<=0){
+  const target=hitch?approach:p;
+  const route=walkRoute(a,target,.42)||walkRoute(a,target,.25);
+  a.goal=route&&{x:route[0].x,s:route[0].s};a.repath=.32
+ }
+ if(!a.goal){a.speed=0;return}
+ const dx=a.goal.x-a.x,ds=a.goal.s-a.s,r=Math.hypot(dx,ds);
+ if(r<.001)return;
+ const turn=steerYaw(a,Math.atan2(-dx,ds),dt*3.6);
+ const targetSpeed=(hitch?1.85:Math.min(6.8,(d-1.55)*2.1))*Math.max(0,cos(turn));
+ a.speed+=clamp(targetSpeed-a.speed,-dt*9,dt*6);
+ const step=Math.min(r,a.speed*dt);
+ a.x+=dx/r*step;a.s+=ds/r*step;a.stride+=step*2*pi/horseStride(a.speed);
+ gaitSound(a,a.speed,dt,.26)
 }
 function walkLooseHorse(w,dt){
  const a=w.loose;
@@ -273,7 +417,11 @@ function tradeTick(dt){
  if(combat||inRoyalHall(player.x,player.s))return;
  for(let w of traders){
   if(Math.abs(w.center-player.x)>82||Math.abs(w.route[0].s-player.s)>65)continue;
-  if(w.loose){walkLooseHorse(w,dt);continue}
+  if(w.loose){
+   if(player.kupre==='lead'||player.kupre==='hitch')guideCartHorse(w,dt);
+   else if(!hitched(player))walkLooseHorse(w,dt);
+   continue
+  }
   let p=roadPoint(w,w.at),next=roadPoint(w,w.at+1.5),ahead=roadPoint(w,w.at+4);
   let slow=[player,horseState,saba].some(a=>a&&(distance(a,ahead)<1.26||distance(a,next)<1.11));
   let v=slow?0:Math.abs(p.x-w.center)>11?.56:1.58;
@@ -345,10 +493,28 @@ function merchantCart(kind,overturned=false){
 }
 function drawAccident(w){
  const {root,driver:r,horse:h}=w.mesh??=merchantCart(w.kind,true);
- const ground=mountGrade(w),d=w.driver,a=w.loose;
+ const d=w.driver,a=w.loose;
+ const fixed=repaired(player),ready=hitched(player);
+ if(fixed){
+  const cart=w.fixedCart??=merchantCart(w.kind);
+  const axle={x:w.x+.73,s:w.s,angle:0},grade=mountGrade(axle);
+  cart.root.position.set(axle.x,grade.y,-axle.s);
+  cart.root.rotation.set(grade.pitch,pi,grade.roll,'YXZ');
+  // Kupre remains on the bank where Ediseu can hand in the quest.
+  cart.driver.body.visible=false;cart.horse.g.visible=ready;
+  if(ready){
+   const h=cart.horse,level=mountGrade(hitchPoint(w));
+   h.g.position.y=level.y-grade.y+sin(grade.pitch)*2.68;
+   h.g.rotation.x=level.pitch-grade.pitch;horsePose(h,0,0,now)
+  }
+  cart.root.updateMatrixWorld();drawTree(cart.root,true);
+  if(ready)drawSteed(cart.horse,distance(player,a)>14?2:0)
+ }else{
+ const ground=mountGrade(w);
  root.position.set(w.x,ground.y+.81,-w.s);
  root.rotation.set(ground.pitch,pi,pi/2+ground.roll,'YXZ');
  root.updateMatrixWorld();drawTree(root);
+ }
  // Slumped beside the wheel, wiping his eyes between sobs.
  const sob=.5+.5*sin(now*7),wipe=.5+.5*cos(now*1.73);
  r.body.position.set(d.x,floorLevel(d.x,d.s)-.75,-d.s);r.body.rotation.y=-1.28;
@@ -361,7 +527,13 @@ function drawAccident(w){
   r.legs[i].knee.rotation.x=.62;
   r.legs[i].ankle.rotation.x=1.32
  }
+ if(fixed){
+  r.torso.rotation.x=.11+.024*sob;
+  r.head.rotation.set(.05,.26*sin(now*.7),0);
+  for(const arm of r.arms){arm.shoulder.rotation.set(-.66,0,0);arm.elbow.rotation.set(-.55,0,0)}
+ }
  r.body.updateMatrixWorld();drawTree(r.body,true);
+ if(ready)return;
  // Match the player's mount occlusion while talking beside the wreck.
  if((player.dialoguePan>.12&&locationOf(a).s<3.35)||Math.hypot(a.x-viewX,a.s-viewS)<1.46)return;
  const slope=mountGrade(a);

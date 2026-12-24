@@ -297,6 +297,15 @@ function installSatchel(){
       showNode(nearbyNode());
       if(garden&&!player.tavern)garden.draw(bag);
     },
+    get hasWood(){return bag.slots.includes('wood')},
+    get coins(){return bag.coins},
+    get woodPrice(){return bag.rules.woodPrice},
+    spendWood(){
+      const i=bag.slots.indexOf('wood');
+      if(i<0)return false;
+      bag.slots[i]=null;capacity();return true;
+    },
+    addCoins(n){bag.coins+=n;capacity()},
     get speedMultiplier(){return bag.speedMultiplier},
     get maxCapacity(){return bag.maxCapacity},
     EquipBackpack(n){
