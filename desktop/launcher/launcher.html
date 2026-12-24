@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; font-src 'self' file:; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Adventures of Ediseu</title>
+<link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+<header><img src="../crest.ico" alt=""><span>Adventures of Ediseu</span><small id="version">V59</small><button id="notesButton">Patch notes</button><button id="settings">Settings</button></header>
+<main>
+ <div class="wordmark"><div class="smalltitle">Adventures of</div><h1>Ediseu</h1>
+ <div class="rule"><i></i><b>✥</b><i></i></div>
+ <div class="sub">The Chains of Amirani</div></div>
+</main>
+<footer>
+ <div class="info"><div class="status"><i></i><strong id="label" role="status">Preparing launcher…</strong></div>
+ <progress hidden max="1" value="0"></progress>
+ <div id="detail">Your saves stay on this computer.</div></div>
+ <div class="actions"><button id="action" hidden>Check for updates</button>
+ <button class="play" id="play"><span>▶</span> <em>Play</em></button></div>
+</footer>
+<dialog id="drawer"><button id="close" aria-label="Close">×</button>
+ <div id="notesPane"><h2>Patch notes</h2><p id="notes"></p></div>
+ <div id="optionsPane"><h2>Settings</h2>
+ <p>Every launch checks for updates. Choose Update now to install or Play current to keep your version until you decide to update.</p>
+ <button id="check">Check for updates</button><button id="verify">Verify &amp; repair game files</button><button id="restore">Restore previous version</button>
+ <p>Progress and backups are stored in Documents under Advantures of Ediseu.</p>
+ <button id="quit">Exit launcher</button></div>
+</dialog>
+<script src="launcher.js"></script>
+</body></html>

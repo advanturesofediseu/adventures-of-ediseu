@@ -1,0 +1,1 @@
+The Windows launcher now checks for updates, downloads changed files and backs up your saves. Play offline anytime. This release keeps your v58 campaign, foxes and the overturned cart at the bridge.

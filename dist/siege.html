@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0e0b07">
+<title>Adventures Of Ediseu</title>
+<link rel="preload" href="city.webp" as="image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="metal" x2=".12" y2="1"><stop stop-color="#835324"/><stop offset=".26" stop-color="#fff4bb"/><stop offset=".51" stop-color="#ba823b"/><stop offset=".79" stop-color="#fae499"/><stop offset="1" stop-color="#906331"/></linearGradient>
+<linearGradient id="red" x2=".8" y2="1"><stop stop-color="#dc4733"/><stop offset=".47" stop-color="#95150e"/><stop offset="1" stop-color="#380704"/></linearGradient>
+<symbol id="crest" viewBox="0 0 100 118">
+<path d="M5 11Q31 13 50 3Q69 13 95 11L92 56Q89 93 50 115Q11 93 8 56Z" stroke="#281209" stroke-width="3" fill="url(#metal)"/>
+<path d="M11 17Q31 19 50 10Q69 19 89 17L86 56Q83 89 50 107Q17 89 14 56Z" fill="url(#red)" stroke="#4d1c0a" stroke-width="2"/>
+<path fill="#200903" opacity=".25" d="M50 11V106Q84 85 85 54L89 18Q69 19 50 11"/>
+<path fill="url(#metal)" stroke="#411e09" d="M40 24H60L56 33V46H69L77 42V62L69 58H56V81L60 89H40L44 81V58H31L23 62V42L31 46H44V33Z"/>
+<g fill="#ffe5a2"><circle cx="17" cy="22" r="1.8"/><circle cx="83" cy="22" r="1.8"/><circle cx="50" cy="99" r="1.8"/></g>
+</symbol>
+<symbol id="trim" viewBox="0 0 200 50">
+<g fill="none" stroke="currentColor"><path d="M0 27H189M52 24Q122 22 145 14T177 11Q186 17 180 20T174 15M106 30Q165 32 172 40T187 37Q186 32 182 35"/><path d="M88 23Q132 19 145 7Q161 -4 167 4M138 31Q154 33 166 44"/></g>
+<path fill="currentColor" d="M130 19Q156 12 154 2Q146 11 130 19M87 30Q122 31 141 37Q125 30 87 30M181 27L191 22L200 27L191 32Z"/>
+</symbol>
+<symbol id="audio" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z" fill="currentColor"/><path d="M15 8Q19 12 15 16M18 5Q25 12 18 19" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="M6 6L18 18M6 18L18 6" fill="none" stroke="currentColor" stroke-width="2.5"/></symbol>
+</defs></svg>
+<div id="stage"></div>
+<div id="backdrop"></div><div id="shade"></div><canvas id="embers"></canvas>
+<div id="grain"></div>
+<div id="hud" hidden>
+ <div id="life"><div id="portrait"></div><div id="bars"><div class="bar"><i id="hp"></i></div><div class="bar small"><i id="energy"></i></div></div></div>
+ <div id="goal"><div><b id="zone"></b><span id="task"></span></div><svg><use href="#crest"/></svg></div>
+ <canvas width="330" height="330" id="radar"></canvas>
+ <div id="foe" hidden><div id="enemyName"></div><div class="bar"><i id="enemyHP"></i></div></div>
+ <div id="toast"></div><div id="hint"></div>
+ <div id="touch"><div id="stick"><div></div></div><div id="actions"><button data-key="KeyE">Ride</button><button data-key="ShiftLeft">Run</button><button data-key="KeyK">Block</button><button data-key="Space">Roll</button><button data-key="KeyJ">Strike</button></div></div>
+ <button class="icon" id="pause" aria-label="Pause">Ⅱ</button>
+</div>
+<div id="damage"></div>
+<main id="menu">
+<header>
+<div class="device"><svg><use href="#trim"/></svg><svg><use href="#crest"/></svg><svg><use href="#trim"/></svg></div>
+<h1><span>Adventures Of</span> <strong>Ediseu</strong></h1>
+<div class="rule"><i></i></div>
+</header>
+<nav></nav>
+<output id="saveStatus" role="status" aria-live="polite"></output>
+</main>
+<section id="scene" hidden><div id="story"><h2></h2><p></p><button id="next">Continue <span class="key">Enter</span></button></div></section>
+<section id="panel" hidden><div class="box"><button class="icon" id="close" aria-label="Back"><svg><use href="#cross"/></svg></button><h2></h2><div class="rule"><i></i></div><div id="content"></div></div></section>
+<footer>
+<div id="guide"><span class="key">↑</span><span class="key">↓</span> Select <span class="key">Enter</span> Confirm</div>
+<div id="utilities"><button class="icon" id="sound" aria-label="Toggle sound" title="Toggle sound (M)"><svg><use href="#audio"/></svg></button><button class="icon" id="fullscreen" aria-label="Fullscreen" title="Fullscreen (F)"><svg><use href="#full"/></svg></button></div>
+</footer>
+<script src="three.js"></script><script src="world.js"></script><script src="materials.js"></script><script src="actors.js"></script><script src="save-menu.js"></script><script src="main.js"></script>
+</body></html>

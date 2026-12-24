@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Update 9 checklist · Adventures of Ediseu</title>
+<style>
+@font-face{font-family:Roman;src:url(roman.woff2)}
+*{box-sizing:border-box}body{background:#0e100f;color:#e8e0cc;margin:0;font:16px/1.55 system-ui,sans-serif}main{width:min(94%,820px);margin:4vh auto 12vh;padding:14px}header{border-top:1px solid #84653e;padding-top:22px}header>a{color:#e2c491;letter-spacing:.08em;font:16px Roman;text-decoration:none}h1{font:normal clamp(32px,6vw,54px)/1.15 Roman;color:#f3d59e;margin:.65em 0 .4em}p{max-width:68ch;color:#c4bcaa}strong{color:#efe8d8}nav{display:flex;gap:7px;flex-wrap:wrap;position:sticky;top:0;background:#0e100ff7;padding:16px 0;z-index:2}button{padding:11px 16px;background:#171b19;color:#cec4ad;border:1px solid #554a38;cursor:pointer;border-radius:3px;font:inherit;font-size:14px}button:hover,button[aria-pressed=true]{color:#ffe9bd;border-color:#bf965b;background:#352618}summary{cursor:pointer;color:#efd2a1;font:19px Roman;padding:17px 0}summary span{float:right;font:14px system-ui;color:#ae9e7f}details{border-top:1px solid #453829}article{display:grid;grid-template-columns:2.3em 1fr auto;gap:.65em;padding:11px 0;border-top:1px solid #ffffff0c;align-items:baseline}article small{color:#9c927f;font-variant-numeric:tabular-nums}article b{font-weight:500;color:#93c5ab;font-size:13px}article.open b{color:#f2b074}[hidden]{display:none!important}@media(max-width:520px){nav button{font-size:13px;padding:9px}article{font-size:14px}article b{font-size:12px}summary{font-size:16px}}
+</style></head>
+<body><main><header><a href="./">Adventures of Ediseu</a>
+<h1>Update 9 checklist</h1>
+<p>This list reconstructs the 154 tasks from the development notes. The original numbered text was incomplete. “In build” includes features carried forward from Update 8. It describes what the code provides, including items that still need broader playtesting.</p>
+<p><strong>Test coverage</strong> includes three difficulties through the original campaign, nine later chapter triggers, checkpoint recovery, seven horse approaches, four tree profiles routes through both palace wings, skiff travel in both directions, 5,403 shared terrain edges and 5,552 map boundary samples. The CPU preview fell below 60 FPS. The shaders compiled separately, but hardware performance and mobile play remain unverified.</p>
+</header><nav id="filters" aria-label="Filter checklist"></nav><div id="entries"></div>
+<script>
+const rows=[
+ "# Rendering and performance",
+ "~Sustained 60 FPS on supported hardware remains unverified",
+ "~Frame pacing still drops on the CPU renderer",
+ "+Reuse cached tree meshes and instance repeated materials",
+ "+Share terrain heights and normals across chunks",
+ "+Reduce distant ridge detail and texture shimmer",
+ "~Test flicker and object visibility over the whole map",
+ "+Stage world loading and reuse static depth buffers",
+ "# Ediseu and combat",
+ "+Drive gait timing from distance traveled",
+ "+Adjust planted feet to the slope",
+ "+Smooth the original red cloak on turns and stops",
+ "~Eliminate occasional weapon and cloth intersections",
+ "+Block strikes through obstacles",
+ "+Resolve enemy pursuit, separation and knockback against scenery",
+ "+Pull the camera forward at obstructions",
+ "# Horse",
+ "+Limit approach turns and lock a mounting flank",
+ "+Route around obstacles after the whistle",
+ "+Choose a clear place to dismount",
+ "+Blend between standing and riding poses",
+ "+Align the horse to changes in slope",
+ "~Replace processed hoof and gallop effects with field recordings",
+ "+Smooth mounted camera height",
+ "# Palace access",
+ "+Keep the entrance clear and walkable",
+ "+Check the interior camera in both wings",
+ "+Add warm light around candles and hearths",
+ "+Connect royal chambers to a furnished banquet hall",
+ "+Add the kitchen, armory and a barred cell",
+ "+Walk down and back up the vault stairs",
+ "+Animate the King during his audience",
+ "+Give furniture and partitions collision boundaries",
+ "# People and creatures",
+ "+Route villagers around solid scenery",
+ "+Use ten sculpted face profiles and women in the settlements",
+ "+Vary expressions, head motion and conversation gestures",
+ "~Prevent every overlap in crowds and narrow passages",
+ "+Let mythical animals rest, roam, flee and return",
+ "+Preserve Devi’s second phase and route pursuing enemies",
+ "# Landscape and weather",
+ "+Compare every terrain tile edge at both detail levels and sample map boundaries",
+ "+Add rock grain, snow and sharper ridges",
+ "+Align tree collisions with flared bases",
+ "+Steer the Martvili skiff through the canyon and return to shore",
+ "+Light the cave and add shallow rock pools",
+ "+Unify near and distant waves on the Black Sea",
+ "+Blend coastal, forest and cave lighting",
+ "+Move clouds and vary rain over the day",
+ "# Story, controls and saves",
+ "+Exercise chapter triggers and interrupted scenes",
+ "+Introduce Saba at level 4 and keep him off the title screen",
+ "+Preserve the royal audience after Devi",
+ "+Keep English and Georgian interface choices",
+ "~Use synthetic bilingual dialogue pending recorded performances",
+ "+Keep pins on the world map and use Tab for directions through the gates",
+ "+Load legacy checkpoints and preserve campaign saves",
+ "~Test touch controls on physical phones and tablets",
+ "# Forests",
+ "+Build Oriental spruce with solid trunks",
+ "+Mix fir and broadleaf silhouettes",
+ "+Layer drooping 3D boughs",
+ "+Texture branch and needle surfaces",
+ "+Vary height, lean and crown shape",
+ "+Model moss ridges and exposed roots",
+ "+Place fallen timber and mushrooms",
+ "+Gather ferns beneath the canopy",
+ "+Add filtered shafts of light",
+ "+Keep daytime clearer and deepen blue night mist",
+ "+Move trees in the wind",
+ "+Protect the central riding trails",
+ "+Build ruined wayside shrines",
+ "+Keep woodland wildlife and ambient sound",
+ "+Use three geometry tiers without camera-facing trees",
+ "# Ksani and Colchis",
+ "+Frame the entrance in gold",
+ "+Keep round towers and stone walls",
+ "+Hang standards at the gate",
+ "+Place a pair of golden rams",
+ "+Add carved spiral horns and relief details",
+ "+Build a courtyard fountain and gardens",
+ "+Populate the court with guards, a merchant and a noble",
+ "+Frame the throne in gold",
+ "+Add inlaid runners and reflective stone",
+ "+Suspend chandeliers between decorated pillars",
+ "+Furnish the royal bedchamber",
+ "+Set the banquet table",
+ "+Fill treasury chests",
+ "+Stock the manuscript library",
+ "+Equip the lower armory and dungeon",
+ "+Open paired gallery doors automatically",
+ "+Use gold fittings and jewel colors",
+ "+Carry the Golden Fleece motif into the courtyard",
+ "+Sculpt the ram on the fountain",
+ "+Repeat bronze sun reliefs",
+ "+Give royal guards metal helmets and clasps",
+ "+Introduce a separate palace score",
+ "+Use a shared royal seal",
+ "# Tree contact and camera",
+ "+Remove the near-player tree disappearance rule",
+ "+Keep bark opaque during combat",
+ "+Preserve solids in the nearest geometry tier",
+ "+Preserve trunks through the middle tier",
+ "+Keep distant trees volumetric",
+ "+Restrict alpha cutouts to undergrowth",
+ "+Stop players at the trunk base",
+ "+Increase collision clearance for horses",
+ "+Sweep the camera toward Ediseu at a tree",
+ "+Ease the camera back into position",
+ "+Use separate thresholds to prevent rapid tier switching",
+ "+Exercise contact across all four tree profiles",
+ "# Color and lighting",
+ "+Compress bright colors in the graphics shader",
+ "+Adjust saturation by region",
+ "+Control contrast in the cinematic setting",
+ "+Separate actor light from world shadows",
+ "+Warm outdoor sunlight",
+ "+Cap overlapping contact shadows",
+ "+Add local halos around flame sources",
+ "+Cool the forest canopy",
+ "+Adjust exposure in caves and palace rooms",
+ "+Transition gradually from day to night",
+ "+Keep candlelight visible indoors",
+ "+Increase nighttime combat visibility",
+ "+Avoid full-screen CSS filtering in software mode",
+ "+Offer four brightness levels",
+ "+Provide a cinematic lighting toggle",
+ "# Saba",
+ "+Fit the face from front and profile references",
+ "+Keep the short hair and moustache",
+ "+Add an embossed band and medallion",
+ "+Use the supplied olive cloak material",
+ "+Shape rows of leather scales",
+ "+Trim the split tunic with gold",
+ "+Carry a diagonal leather quiver",
+ "+Model arrows and fletching",
+ "+Keep the belt and side pouches",
+ "+Use tall brown leather boots",
+ "+Match the bracers to the reference",
+ "+Add a sheathed knife and metal fittings",
+ "+String beads around a red pendant",
+ "+Keep the companion shorter and slimmer than Ediseu",
+ "+Animate walking, running and mounted travel",
+ "~Refine bow draw and finger contact",
+ "~Mouth movement follows speech timing without phoneme matching",
+ "~Further refine fabric and quiver contact during sharp turns",
+ "# NPC movement",
+ "+Articulate knees and ankles",
+ "+Swing opposing arms",
+ "~Reduce residual sliding on steep slopes",
+ "+Match stride progression to distance",
+ "+Ease between walking and standing",
+ "+Limit turning speed",
+ "+Sample slopes under feet",
+ "+Avoid rotating at nearly stationary destinations",
+ "+Plan around trees and obstacles",
+ "+Respect walls and furnishings",
+ "+Use distinct routes for different roles",
+ "+Steer away from Ediseu and the horse",
+ "+Keep guard destinations away from entrances",
+ "+Replan stalled local routes",
+ "+Patrol the gate and market",
+ "+Turn the King slowly toward visitors",
+ "+Route Saba through indoor passages",
+ "+Slow elderly characters",
+ "+Update distant townspeople less frequently",
+ "+Test movement distance and heading across settlements"
+];
+let sections=[],count=0,remaining=0;
+for(let line of rows){
+ if(line.startsWith('#')){
+  let box=document.createElement('details'),head=document.createElement('summary');
+  head.textContent=line.slice(2);box.append(head);
+  sections.push(box);document.querySelector('#entries').append(box);
+ }else{
+  const open=line.startsWith('~'),item=document.createElement('article');if(open)remaining++;
+  item.className=open?'open':'built';item.innerHTML='<small>'+String(++count).padStart(3,'0')+'</small><span></span><b>'+(open?'Open':'In build')+'</b>';
+  item.querySelector('span').textContent=line.slice(1);sections.at(-1).append(item)
+ }
+}
+for(let [label,cls,n] of [['All','',count],['In build','built',count-remaining],['Open','open',remaining]]){
+ let b=document.createElement('button');b.textContent=label+' · '+n;document.querySelector('#filters').append(b);
+ b.onclick=()=>{
+  document.querySelectorAll('button').forEach(a=>a.setAttribute('aria-pressed',a===b?'true':'false'));
+  for(let box of sections){
+   let shown=0;for(let item of box.querySelectorAll('article')){item.hidden=!!cls&&item.className!==cls;if(!item.hidden)shown++}
+   box.hidden=shown===0;box.open=cls==='open'||box===sections[0];let head=box.firstChild;
+   head.querySelector('span')?.remove();let score=document.createElement('span');score.textContent=shown;head.append(score)
+  }
+ };if(!cls)b.click()
+}
+</script></main></body></html>

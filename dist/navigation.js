@@ -1,0 +1,143 @@
+// Navigation through the shared landscape, with safe coast and canyon traversal.
+let navRoute=[],navKey='',navCells=null;
+function navTarget(){return combat?objective():waypoint||objective()}
+function waypointName(w){const n=sector(w.x,w.s),a=isleAt(w.x,w.s);if(n)return L('Sector ','სექტორი ')+n;if(a)return L(a.en,a.ka);let match=landmarks.filter(a=>distance(a,w)<3).sort((a,b)=>distance(a,w)-distance(b,w))[0];return match?L(match.en,match.ka):L('Custom waypoint','მონიშნული ადგილი')}
+function pathRoute(from,to){
+ // Preserve the fine road grid in the campaign. Route across water and
+ // open fields by bearings, joining the roads at a pass or landing.
+ const far=p=>p.x>304||p.s>1040;
+ const wet=p=>p.x<shoreX(p.s);
+ if(wet(from)||wet(to)){
+  if(wet(from)&&wet(to))return [from,to];
+  const land=wet(from)?to:from;
+  if(far(land)||land.x<shoreX(land.s)+12)return [from,to];
+  const dock={x:jettyX+5,s:343};
+  return wet(from)?[from,...pathRoute(dock,to)]:[...pathRoute(from,dock),to]
+ }
+ if(far(from)||far(to)){
+  if(far(from)&&far(to))return [from,to];
+  const p=far(from)?from:to;
+  const pass=p.x>304?{x:303,s:clamp(p.s,8,1038)}:{x:clamp(p.x,-254,295),s:1039};
+  return far(from)?[from,...pathRoute(pass,to)]:[...pathRoute(from,pass),to]
+ }
+ // Fix the fortress entrances before routing through the wider landscape.
+ // A world grid cell is larger than either entrance.
+ const inFort=p=>inRoyalHall(p.x,p.s)||p.x>-129&&p.x<-78&&p.s>54&&p.s<104;
+ const gate={x:-103.8,s:49},court={x:-103.8,s:65},door={x:-104,s:86},hall={x:-104,s:96};
+ function local(a,b){
+  if(distance(a,b)<.1)return [];
+  let path=walkRoute(a,b,.65)||walkRoute(a,b,.44);
+  return path||[b]
+ }
+ function out(p){
+  let points=[p];
+  if(inRoyalHall(p.x,p.s)){
+   if(Math.abs(p.x+104)>8)points.push(...local(p,hall));
+   points.push(...local(points.at(-1),door))
+  }
+  if(points.at(-1).s>court.s)points.push(...local(points.at(-1),court));
+  points.push(...local(points.at(-1),gate));return points
+ }
+ if((inFort(from)&&inFort(to))||(from.s>=775&&to.s>=775&&distance(from,to)<95)){
+  let path=walkRoute(from,to,.65)||walkRoute(from,to,.44);
+  if(path)return [from,...path]
+ }
+ let left=inFort(from)?out(from):[from],right=inFort(to)?out(to):[to];
+ let result=left.slice(),middle=worldRoute(left.at(-1),right.at(-1));
+ for(let p of middle.slice(1,-1)){
+  let q=safeSpot(p,.76,4.3);if(q&&distance(result.at(-1),q)>1.9)result.push(q)
+ }
+ result.push(...right.reverse());
+ return result
+}
+function worldRoute(from,to){
+ const step=8,nx=91,ns=137,at=(i,j)=>({x:LIMITS.minX+i*step,s:LIMITS.minS+j*step}),pointId=p=>clamp(Math.round((p.s-LIMITS.minS)/step),0,ns-1)*nx+clamp(Math.round((p.x-LIMITS.minX)/step),0,nx-1);
+ if(!navCells){navCells=Array.from({length:nx*ns},(_,id)=>{let q=at(id%nx,Math.floor(id/nx));return {q,y:altitude(q.x,q.s),road:along(q.x,q.s),hazard:mireDepth(q.x,q.s)>0,blocked:isSea(q.x,q.s)||canyonWeight(q.s)>.7&&Math.abs(q.x-riverX(q.s))<20||Math.abs(q.x-riverX(q.s))<6&&crossings(q.s)>12||barriers.some(b=>Math.abs(q.x-b.x)<b.w/2+.6&&Math.abs(q.s-b.s)<b.d/2+.6)}})}
+ const start=pointId(from),end=pointId(to),score=new Float32Array(nx*ns).fill(Infinity),prev=new Int32Array(nx*ns).fill(-1),closed=new Uint8Array(nx*ns),heap=[];
+ function push(n,f){let x={n,f};heap.push(x);let i=heap.length-1;while(i){let p=(i-1)>>1;if(heap[p].f<=f)break;heap[i]=heap[p];i=p}heap[i]=x}
+ function pop(){let t=heap[0],x=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1].f<heap[c].f)c++;if(heap[c].f>=x.f)break;heap[i]=heap[c];i=c}heap[i]=x}return t.n}
+ const distTo=n=>distance(at(n%nx,Math.floor(n/nx)),to);
+ score[start]=0;push(start,distTo(start));let closest=start,best=distTo(start);
+ for(let count=0;heap.length&&count<17000;count++){
+ let n=pop();if(closed[n])continue;closed[n]=1;let p=navCells[n],d=distTo(n);if(d<best){best=d;closest=n}if(n===end||d<7){closest=n;break}
+ for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+ if(!dx&&!dz)continue;let i=n%nx+dx,j=Math.floor(n/nx)+dz;if(i<0||i>=nx||j<0||j>=ns)continue;let id=j*nx+i,q=navCells[id];if(closed[id]||q.blocked)continue;
+ if(Math.abs(q.q.x+104)<42&&q.q.s>42&&q.q.s<116){
+ let x=(q.q.x+p.q.x)*.5,s=(q.q.s+p.q.s)*.5;
+ if(Math.abs(x+104)<30&&s>52&&s<108)continue
+ }
+ let slope=Math.abs(q.y-p.y);if(slope>8)continue;
+ let w=Math.hypot(dx,dz)*step*(1+(q.hazard?9:0)+Math.min(1.8,slope*.19)+Math.min(1.5,q.road*.060));
+ let g=score[n]+w;if(g>=score[id])continue;score[id]=g;prev[id]=n;push(id,g+distTo(id))
+ }}
+ let result=[];for(let n=closest;n>=0&&n!==start;n=prev[n])result.push(at(n%nx,Math.floor(n/nx)));result.reverse();result.unshift({...from});if(best<13)result.push({...to});return result;
+}
+function recalcRoute(force=false){
+ if(!player)return;
+ if(player.eagle){navKey='';navRoute=[];return}
+ let o=navTarget();if(!o){navRoute=[];return}let key=[Math.round(player.x/12),Math.round(player.s/12),Math.round(o.x),Math.round(o.s),combat].join(':');
+ const stale=waypoint&&navRoute.length&&now>(player.nextRoute||0)&&distance(player,navRoute[0])>4;
+ if(force||key!==navKey||stale||distance(player,o)<23&&now>(player.nextRoute||0)){
+  player.nextRoute=now+.42;navKey=key;let from={x:player.x,s:player.s};navRoute=pathRoute(from,o);
+  let next=1,r=player.mounted?.63:.39;
+  // Refine the next few metres instead of sending the compass through a trunk.
+  while(next<navRoute.length-1&&distance(from,navRoute[next])<3)next++;
+  let q=navRoute[next];if(q&&distance(from,q)<25){
+   let path=walkRoute(from,q,r);if(path)navRoute.splice(1,next,...path)
+  }
+ }
+}
+function routePoint(){
+ let o=navTarget();if(!o)return null;if(combat||navRoute.length<2)return o;
+ let i=1;while(i<navRoute.length-1&&distance(navRoute[i],player)<1.48)i++;
+ if(i>1)navRoute.splice(1,i-1);
+ let p=navRoute[1]||o;
+ for(let k=2;k<Math.min(5,navRoute.length);k++){
+  let q=navRoute[k];if(distance(player,q)>13||!freeLine(player,q,player.mounted?.62:.39))break;
+  p=q
+ }
+ return p;
+}
+function setWaypoint(p){
+ if(p){let snapped=safeSpot(p,.71,8);if(!snapped){$('mapScreen').querySelector('p').textContent=L('Choose an open spot','აირჩიე თავისუფალი ადგილი');return}p=snapped}
+ waypoint=p?{x:p.x,s:p.s}:null;navKey='';navRoute=[];lastHud=-100;storage.set(crownSlot?'crownPin':winterSlot?'winterPin':'waypoint',waypoint);if(mode==='map'){drawMap(true);mapCaption()}}
+function mapCaption(){
+ $('mapScreen').querySelector('p').textContent=waypoint?L(waypointName(waypoint)+' · '+Math.round(distance(player,waypoint))+' m','ნიშნული: '+waypointName(waypoint)+' · '+Math.round(distance(player,waypoint))+' მ'):L('Click the map or select a place. Follow the gold route on the minimap.','აირჩიე ადგილი რუკაზე და მიჰყევი ოქროსფერ ხაზს.');
+ $('clearPin').disabled=!waypoint;let a=waypoint&&landmarks.find(a=>distance(a,waypoint)<3);$('landmarkSelect').value=a?a.id:'';
+}
+
+// Both maps use the same path and world coordinates. The radar's outer
+// transform rotates the path, the marker and the terrain together.
+function drawPinRoute(c,full,p){
+ recalcRoute(full);
+ const next=routePoint()||waypoint;
+ let first=navRoute.indexOf(next);
+ const points=first>0?navRoute.slice(first):[next];
+ c.save();
+ c.lineCap='round';c.lineJoin='round';
+ c.beginPath();c.moveTo(p.x,p.s);
+ for(const o of points)c.lineTo(o.x,o.s);
+ c.strokeStyle='#271a0e';c.lineWidth=full?7.4:2.55;c.stroke();
+ c.strokeStyle='#ffd36c';c.lineWidth=full?3.8:1.31;c.stroke();
+ if(!full){
+  const dx=next.x-p.x,ds=next.s-p.s;
+  const angle=Math.atan2(dx,ds),gap=distance(waypoint,p);
+  const turn=Math.atan2(sin(angle-heading),cos(angle-heading));
+  const label=Math.abs(turn)>2.48?L('Turn around','შეტრიალდი'):Math.abs(turn)<.42?L('Straight ahead','პირდაპირ'):turn>0?L('Turn right','მარჯვნივ'):L('Turn left','მარცხნივ');
+  if(!p.spirit&&!offshore&&!voyage&&lastHud===now){
+   const length=points.reduce((sum,o,i)=>sum+distance(o,i?points[i-1]:p),0);
+   $('task').textContent=waypointName(waypoint)+'  ·  '+Math.ceil(length)+L(' m',' მ')+'  ·  '+label
+  }
+  if(gap<44){
+   c.beginPath();c.arc(waypoint.x,waypoint.s,2.35,0,2*pi);
+   c.fillStyle='#ac3016';c.fill();c.strokeStyle='#ffde89';c.lineWidth=.81;c.stroke()
+  }
+  if(gap>6){
+   const reach=Math.min(43,Math.max(8,Math.hypot(dx,ds)));
+   c.translate(p.x+sin(angle)*reach,p.s+cos(angle)*reach);c.rotate(-angle);
+   c.beginPath();c.moveTo(0,3);c.lineTo(-2.9,-2.3);c.lineTo(0,-1.3);c.lineTo(2.9,-2.3);c.closePath();
+   c.fillStyle='#ffe289';c.fill();c.lineWidth=.64;c.strokeStyle='#2e1707';c.stroke()
+  }
+ }
+ c.restore()
+}

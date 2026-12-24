@@ -1,0 +1,175 @@
+// Standard Gamepad mapping: positional buttons are shared by DualSense
+// and Xbox. Never retain a live Gamepad object between polls.
+const padState={device:null,held:[],style:'',dir:0,repeat:0,mapX:.5,mapY:.5,mode:''};
+function padHint(ps,xbox,key){
+ return padState.style==='ps'?ps:padState.style==='xb'?xbox:key
+}
+function padGuide(){
+ return [
+  [L('Cast at Arctic lakes · reel when prompted','გადააგდე ანკესი · ამოიყვანე მინიშნებაზე'),touch?L('Tap','შეეხე'):'F'],
+  [L('Controller · press a button to connect','დასაკავშირებლად დააჭირე ღილაკს'),'PS5 / Xbox'],
+  [L('Move · look','მოძრაობა · კამერა'),'L · R'],
+  [L('Jump / dodge · mount / interact','ახტომა / არიდება · შეჯდომა / მოქმედება'),'✕ · ○ / A · B'],
+  [L('Gather / fish · talk / boat','შეგროვება / თევზაობა · საუბარი / ნავი'),'□ · △ / X · Y'],
+  [L('Attack · guard','შეტევა · დაცვა'),'R1 · L1 / RB · LB'],
+  [L('Sprint · grip','სირბილი · მოჭიდება'),'R2 · L2 / RT · LT'],
+  [L('Eagle · heal · Saba · bag','არწივი · მკურნალობა · საბა · ჩანთა'),'↑ ↓ ← →'],
+  [L('Horse / rear · objective','ცხენი / ყალყი · მიზანი'),'L3 · R3'],
+  [L('Map · pause','რუკა · პაუზა'),'Create · Options / View · Menu'],
+  [L('Map · pin / zoom / clear','რუკა · მონიშვნა / მასშტაბი / წაშლა'),'✕ △ □ / A Y X']
+ ]
+}
+function deadStick(x=0,y=0){
+ const r=Math.hypot(x,y);
+ if(!Number.isFinite(r)||r<=.17)return [0,0];
+ const w=Math.min(1,(r-.17)/.83)/r;
+ return [x*w,y*w]
+}
+function padMap(dt,x,y,hit,first){
+ if(first){padState.mapX=.5;padState.mapY=.5}
+ if(!(first||x||y||hit(0)||hit(2)||hit(3)))return;
+ if(hit(3))toggleAtlas(!wideAtlas);
+ if(hit(2))setWaypoint(null);
+ const a=$('atlas'),p=padState;
+ p.mapX=clamp(p.mapX+x*dt*.56,0,1);p.mapY=clamp(p.mapY+y*dt*.56*a.width/a.height,0,1);
+ if(hit(0)){
+  const b=a.getBoundingClientRect();
+  a.onclick({clientX:b.left+p.mapX*b.width,clientY:b.top+p.mapY*b.height})
+ }
+ drawMap(true);
+ const c=a.getContext('2d');
+ c.save();c.translate(p.mapX*a.width,p.mapY*a.height);
+ c.beginPath();c.arc(0,0,10,0,2*Math.PI);
+ c.moveTo(-15,0);c.lineTo(15,0);c.moveTo(0,-15);c.lineTo(0,15);
+ c.strokeStyle='#1d1713';c.lineWidth=5;c.stroke();
+ c.strokeStyle='#ffedaf';c.lineWidth=2;c.stroke();c.restore()
+}
+function padMenu(dt,x,y,hit,first){
+ const p=padState;
+ const raw=Math.max(Math.abs(x),Math.abs(y))<.42?0:Math.abs(x)>Math.abs(y)?(x>0?1:-1):(y>0?2:-2);
+ p.repeat-=dt;
+ const dir=raw&&(raw!==p.dir||p.repeat<=0)?raw:0;
+ if(dir)p.repeat=raw===p.dir ? .14 : .38;
+ p.dir=raw;
+ if(mode==='inventory'){
+  if(hit(1)||hit(9))satchel.close();
+  else satchel.pad(dir,hit(0),hit(2),first);
+  return
+ }
+ if(mode==='map'){
+  if(hit(1)||hit(8)||hit(9))resume();else padMap(dt,x,y,hit,first);
+  return
+ }
+ if(mode==='story'){
+  if(sceneID===29){
+   if(hit(0))nextScene('river');else if(hit(3))nextScene('watch')
+  }else if(hit(0)||hit(9))nextScene();
+  return
+ }
+ if(hit(1)||hit(9)){back();return}
+ if(mode==='panel'){
+  const a=$('content').querySelectorAll('button');
+  if(dir&&a.length)a[(panelIndex+Math.sign(dir)+a.length)%a.length].focus();
+  if(!a.length&&y)$('panel').querySelector('.box').scrollTop+=dt*y*460;
+  if(hit(0)){if(a.length)a[panelIndex]?.click();else back()}
+ }else if(mode==='inspect'){
+  if(x||y){studioSpin=false;inspectYaw+=x*dt*2;inspectTilt=clamp(inspectTilt+y*dt,-.38,.49)}
+  if(hit(0))$('action3').click();if(hit(2))$('rotate3').click()
+ }else if(['title','pause','dead'].includes(mode)){
+  if(dir)select(selection+Math.sign(dir));
+  if(hit(0))$('menu').querySelector('.sel')?.click()
+ }
+}
+function pollPad(dt){
+ const p=padState;
+ let list=[];
+ try{
+  if(!document.hidden&&navigator.getGamepads)list=Array.from(navigator.getGamepads()).filter(g=>g&&g.connected!==false&&g.mapping==='standard')
+ }catch{} // Embedded browsers may disable this permission.
+ const g=list.find(a=>a.buttons.some(b=>b.pressed))||list.find(a=>a.index===p.device)||list[0];
+ if(!g){
+  if(p.device!==null){
+   const active=!!p.style;
+   Object.assign(p,{held:[],device:null,style:'',dir:0,mode:''});
+   if(active&&mode==='play'&&!document.hidden&&!concert)back()
+  }
+  return
+ }
+ if(p.device!==g.index){p.device=g.index;p.held=[];p.mode='';p.dir=0;p.openingBag=false}
+ const down=g.buttons.map(b=>b.pressed||b.value>.52),prev=p.held,hit=i=>down[i]&&!prev[i];
+ const [x,y]=deadStick(...g.axes.slice(0,2)),[rx,ry]=deadStick(...g.axes.slice(2,4));
+ const first=p.mode!==mode;
+ p.held=down;p.mode=mode;
+ if(first)p.dir=0;
+ // The D-pad press that opens the bag must not also move its cursor.
+ if(mode==='inventory'&&down[15]&&prev[15]&&p.openingBag){
+  if(first)satchel.pad(0,false,false,true);
+  return
+ }
+ p.openingBag=mode==='play'&&hit(15);
+ if(!down.some(Boolean)&&!x&&!y&&!rx&&!ry){
+  p.dir=0;
+  if(first&&p.style&&mode==='inventory')satchel.pad(0,false,false,true);
+  if(first&&p.style&&mode==='map')padMap(dt,0,0,hit,true);
+  return
+ }
+ p.style=/DualSense|054c|PlayStation|^Wireless Controller$/i.test(g.id)?'ps':'xb';
+ if(!begun)listen();
+ if(wakePlayer())return;
+ if(mode!=='play'){
+  padMenu(dt,x||Number(!!down[15])-Number(!!down[14]),y||Number(!!down[13])-Number(!!down[12]),hit,first);
+  return
+ }
+ if(hit(9)){back();return}
+ if(hit(8)){showMap();return}
+ if(!combat&&(rx||ry)){
+  const turn=rx*dt*2.65;
+  if(offshore?.boat)offshore.look+=turn;
+  else if(voyage)voyage.look=clamp(voyage.look+turn,-1.85,1.85);
+  else{
+   heading+=turn;
+   if(player.tavern)player.tavern.watch=false;
+   else fieldHeight=clamp(fieldHeight+ry*dt*1.55,-.86,.96)
+  }
+ }
+ // Inject holds for the whole simulation frame. screen() replaces keys
+ // and resets axes on mode changes; never restore stale input across it.
+ const original=keys,sx=stickX,sy=stickY,temp=keys={...keys};
+ stickX=clamp(sx+x,-1,1);stickY=clamp(sy-y,-1,1);
+ if(down[7])keys.ShiftLeft=true;
+ if(down[6])keys.KeyG=true;
+ if(down[4])keys.KeyK=true;
+ if(down[5])keys.KeyJ=true;
+ const commands=['Space','KeyE','KeyF','KeyT',null,'KeyJ',null,null,null,null,
+  player.mounted?'KeyB':'KeyY','Tab','KeyH','KeyR','KeyL','KeyI'];
+ for(let i=0;i<commands.length&&mode==='play';i++)if(commands[i]&&hit(i))action(commands[i]);
+ return ()=>{if(keys===temp){keys=original;stickX=sx;stickY=sy}}
+}
+
+// Adapt the action tokens in the existing localized HUD, including boats
+// and flight. Do not repeatedly translate already converted button names.
+let previousHint='',originalHint='',hintStyle='';
+function padPrompts(){
+ if(mode==='story'&&sceneID===29){
+  const river=padHint('✕','A','1'),watch=padHint('△','Y','2');
+  if(!$('next').textContent.endsWith('· '+river)){
+   $('next').textContent=L('Open the spring','გახსენი წყარო')+' · '+river;
+   $('vow').textContent=L('Keep the watch','დარჩი დარაჯად')+' · '+watch
+  }
+ }
+ if(mode!=='play')return;
+ const hint=$('hint'),style=padState.style;
+ if(hint.textContent===previousHint&&hintStyle===style)return;
+ if(hint.textContent!==previousHint)originalHint=hint.textContent;
+ hintStyle=style;
+ $('bagKey').textContent=touch?L('Bag','ჩანთა'):style?'→':'I';
+ previousHint=originalHint;
+ if(style){
+  const ps=style==='ps';
+  const tokens={'W / S':'L ↕','A / D':'L ↔',WASD:'L',Mouse:'R',Space:ps?'✕':'A',Shift:ps?'R2':'RT',
+   Tab:'R3',J:ps?'R1':'RB',K:ps?'L1':'LB',H:'↑',R:'↓',L:'←',I:'→',E:ps?'○':'B',F:ps?'□':'X',
+   T:ps?'△':'Y',M:ps?'Create':'View',G:ps?'L2':'LT',Y:'L3',B:'L3',S:'L ↓',V:ps?'Options':'Menu'};
+  previousHint=originalHint.replace(/\b(W \/ S|A \/ D|WASD|Mouse|Space|Shift|Tab|[JKHRLIEFTMGYBSV])\b/g,k=>tokens[k])
+ }
+ if(previousHint!==hint.textContent)hint.textContent=previousHint
+}

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0e0b07">
+<title>Adventures of Ediseu · The Chains of Amirani · Update 12</title>
+
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="chains.css"><link rel="stylesheet" href="inventory.css"></head>
+<body>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="metal" x2=".12" y2="1"><stop stop-color="#835324"/><stop offset=".26" stop-color="#fff4bb"/><stop offset=".51" stop-color="#ba823b"/><stop offset=".79" stop-color="#fae499"/><stop offset="1" stop-color="#906331"/></linearGradient>
+<linearGradient id="red" x2=".8" y2="1"><stop stop-color="#dc4733"/><stop offset=".47" stop-color="#95150e"/><stop offset="1" stop-color="#380704"/></linearGradient>
+<symbol id="crest" viewBox="0 0 100 118">
+<path d="M5 11Q31 13 50 3Q69 13 95 11L92 56Q89 93 50 115Q11 93 8 56Z" stroke="#281209" stroke-width="3" fill="url(#metal)"/>
+<path d="M11 17Q31 19 50 10Q69 19 89 17L86 56Q83 89 50 107Q17 89 14 56Z" fill="#e8d9b6" stroke="#4d1c0a" stroke-width="2"/>
+<path fill="url(#red)" d="M43 12H57V102L50 106L43 102Z M12 44H88V57H12Z"/>
+<g fill="#a62016"><path transform="translate(27 30)" d="M-3 -8H3L2 -2L8 -3V3L2 2L3 8H-3L-2 2L-8 3V-3L-2 -2Z"/><path transform="translate(73 30)" d="M-3 -8H3L2 -2L8 -3V3L2 2L3 8H-3L-2 2L-8 3V-3L-2 -2Z"/><path transform="translate(30 72)" d="M-3 -8H3L2 -2L8 -3V3L2 2L3 8H-3L-2 2L-8 3V-3L-2 -2Z"/><path transform="translate(70 72)" d="M-3 -8H3L2 -2L8 -3V3L2 2L3 8H-3L-2 2L-8 3V-3L-2 -2Z"/></g></symbol>
+<symbol id="trim" viewBox="0 0 200 50">
+<g fill="none" stroke="currentColor"><path d="M0 27H189M52 24Q122 22 145 14T177 11Q186 17 180 20T174 15M106 30Q165 32 172 40T187 37Q186 32 182 35"/><path d="M88 23Q132 19 145 7Q161 -4 167 4M138 31Q154 33 166 44"/></g>
+<path fill="currentColor" d="M130 19Q156 12 154 2Q146 11 130 19M87 30Q122 31 141 37Q125 30 87 30M181 27L191 22L200 27L191 32Z"/>
+</symbol>
+<symbol id="audio" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z" fill="currentColor"/><path d="M15 8Q19 12 15 16M18 5Q25 12 18 19" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="M6 6L18 18M6 18L18 6" fill="none" stroke="currentColor" stroke-width="2.5"/></symbol>
+</defs><defs>
+ <radialGradient id="ochre" cx=".32" cy=".27" r=".75"><stop stop-color="#fff397"/><stop offset=".43" stop-color="#e5b429"/><stop offset=".85" stop-color="#996011"/><stop offset="1" stop-color="#542309"/></radialGradient>
+ <radialGradient id="ruby" cx=".32" cy=".24" r=".8"><stop stop-color="#ff9a6d"/><stop offset=".4" stop-color="#da3630"/><stop offset=".85" stop-color="#821326"/><stop offset="1" stop-color="#470817"/></radialGradient>
+ <linearGradient id="leafInk" x2=".92" y2=".85"><stop stop-color="#d6de65"/><stop offset=".56" stop-color="#739338"/><stop offset="1" stop-color="#193e25"/></linearGradient>
+ <linearGradient id="rim"><stop stop-color="#87542b"/><stop offset=".28" stop-color="#ffefb5"/><stop offset=".5" stop-color="#b08241"/><stop offset=".85" stop-color="#f9cb78"/><stop offset="1" stop-color="#864d26"/></linearGradient>
+ <linearGradient id="vial" x2=".15" y2="1"><stop stop-color="#f8f1ce" stop-opacity=".48"/><stop offset=".38" stop-color="#48585a" stop-opacity=".5"/><stop offset="1" stop-color="#14262b"/></linearGradient>
+ <g id="stem">
+  <path d="M32 24Q32 12 39 6" fill="none" stroke="#996332" stroke-width="3"/>
+  <path d="M35 15Q22 20 10 5Q27 2 35 15M36 13Q41 4 55 9Q43 17 36 13" fill="url(#leafInk)"/>
+  <path d="M34 15 16 7" stroke="#faf599" opacity=".65"/>
+ </g>
+ <g id="stopper">
+  <path d="M25 4H39L38 16H26Z" fill="#a85d30" stroke="#d69954"/>
+  <path d="M27 5H31V14H27Z" fill="#ffce81" opacity=".55"/>
+  <rect x="22" y="10" width="20" height="6" rx="2" fill="url(#rim)"/>
+  <path d="M25 18H39M25 20H39" stroke="#d0ad67" stroke-width="1.4"/>
+ </g>
+ <g id="gleam" opacity=".78" fill="#fff6c4">
+  <path d="M17 43Q14 34 23 30Q19 35 19 42Z"/><circle cx="21" cy="46" r="1.5"/>
+  <path d="M40 50Q46 48 48 42Q46 50 40 50"/>
+ </g>
+</defs>
+<symbol id="art-wood" viewBox="0 0 64 64">
+ <g transform="rotate(-24 32 32)" stroke="#382114" stroke-width="1.5">
+  <path fill="#68381f" d="M9 26H51Q61 32 51 44H9Z"/>
+  <path fill="#a15d32" d="M15 12H51Q62 19 51 30H15Z"/>
+  <path fill="#874924" d="M14 33H53Q63 40 53 51H14Z"/>
+  <path stroke="#df9e5b" d="M19 16H47M24 21L36 20M18 37H49M17 42H31M21 46H44"/>
+  <path fill="#d4aa61" d="M32 11H38V52H32ZM39 11H42V52H39Z"/>
+  <g fill="#f2c080"><ellipse cx="9" cy="34" rx="6" ry="9"/><ellipse cx="15" cy="21" rx="7" ry="9"/><ellipse cx="14" cy="42" rx="7" ry="9"/></g>
+  <g stroke="#a36332" fill="none"><ellipse cx="15" cy="21" rx="3" ry="5"/><ellipse cx="14" cy="42" rx="3" ry="5"/></g>
+ </g>
+</symbol>
+<symbol id="art-char" viewBox="0 0 64 64">
+ <path fill="#ce703d" stroke="#542e22" stroke-width="1.5" d="M25 24L38 12L41 25M28 39L39 51L38 36M46 32L59 20L57 32L60 44Z"/>
+ <path fill="#b3dbd3" stroke="#293e43" stroke-width="2" d="M4 32Q22 10 49 30L49 34Q21 54 4 32Z"/>
+ <path fill="#398392" d="M6 31Q22 12 49 31Q28 25 6 31"/>
+ <path fill="#e69858" d="M11 37Q30 39 46 34Q27 50 11 37M21 32L31 31L26 37Z"/>
+ <path fill="none" stroke="#436166" stroke-width="2" d="M18 25Q24 33 17 39"/>
+ <circle fill="#21232b" cx="13" cy="30" r="2.5"/><circle fill="#fff" cx="12" cy="29" r=".9"/>
+</symbol>
+<symbol id="art-pear" viewBox="0 0 64 64">
+ <use href="#stem"/>
+ <path fill="url(#ochre)" stroke="#ffd265" stroke-width=".7" d="M32 17C22 16 25 27 16 36S9 58 28 59Q32 57 36 59C54 58 57 44 48 35S42 17 32 17Z"/>
+ <path d="M20 35Q24 31 26 23Q27 20 30 20Q26 22 25 29Z" fill="#fff4ba"/><use href="#gleam"/>
+ <path d="M35 55l2-2m2-9 2-1m1 6 2-1m-17 4 1-1" stroke="#733809"/>
+</symbol>
+<symbol id="art-pomegranate" viewBox="0 0 64 64">
+ <use href="#stem"/>
+ <path fill="url(#ruby)" stroke="#ff9260" stroke-width=".7" d="M31 17C5 10 2 44 17 50L28 54 24 61 31 58 34 62 37 58 43 60 39 53C61 45 56 11 31 17Z"/>
+ <path d="M22 23Q31 18 41 23M31 52Q20 44 23 32" fill="none" stroke="#ec8c62" opacity=".5"/><use href="#gleam" y="-7"/>
+</symbol>
+<symbol id="art-redTulip" viewBox="0 0 64 64">
+ <path d="M33 28Q28 44 32 61" stroke="#8d9f36" stroke-width="3" fill="none"/>
+ <path d="M32 61Q11 54 10 25Q32 43 32 58Q35 37 56 25Q51 53 32 61" fill="url(#leafInk)"/>
+ <path d="M31 58 15 36M35 55 50 34" stroke="#d7c965" fill="none"/>
+ <path d="M22 24Q22 9 33 3Q46 14 42 25" fill="#a51726"/>
+ <path d="M33 35Q14 34 16 7Q40 15 33 35" fill="url(#ruby)"/>
+ <path d="M28 34Q26 17 49 6Q50 37 28 34" fill="url(#ruby)" stroke="#ff7d58" stroke-width=".8"/>
+ <path d="M31 30Q33 20 44 12Q36 20 31 30" fill="#ffd996"/>
+</symbol>
+<symbol id="art-pearElixir" viewBox="0 0 64 64">
+ <path d="M26 13V22Q5 30 11 50L18 59H46L53 50Q59 30 38 22V13Z" stroke="#f2d4a5" stroke-width="1.4" fill="url(#vial)"/>
+ <path d="M14 35Q22 31 32 35T50 35Q55 47 44 56H20Q9 47 14 35" fill="url(#ochre)"/>
+ <path d="M14 35Q23 32 32 35T50 35" stroke="#fff48d" fill="none"/>
+ <use href="#stopper"/><use href="#gleam"/>
+ <path d="M17 57H47M24 24 32 32 40 24" fill="none" stroke="url(#rim)" stroke-width="2"/>
+</symbol>
+<symbol id="art-pomegranateElixir" viewBox="0 0 64 64">
+ <path d="M26 13V23L11 33 15 53 23 60H41L49 53 53 33 38 23V13Z" stroke="#f4dbb0" stroke-width="1.4" fill="url(#vial)"/>
+ <path d="M14 35Q23 30 32 34T50 35L47 52 40 57H24L17 52Z" fill="url(#ruby)"/>
+ <path d="M14 35Q23 30 32 34T50 35M21 34 25 54M43 35 39 54" stroke="#ffaf8b" opacity=".7" fill="none"/>
+ <use href="#stopper"/><use href="#gleam"/>
+ <path d="M15 52H49M25 22 32 30 39 22" stroke="url(#rim)" stroke-width="2" fill="none"/>
+ <path d="M32 24 36 29 32 35 28 29Z" fill="url(#rim)"/>
+</symbol>
+<symbol id="art-tulipPotion" viewBox="0 0 64 64">
+ <path d="M26 13V21C-2 26 6 62 32 60C58 62 66 26 38 21V13Z" stroke="#f7cf9a" stroke-width="1.4" fill="url(#vial)"/>
+ <path d="M13 32Q23 35 31 32T51 32C64 65 1 65 13 32" fill="url(#ruby)"/>
+ <use href="#stopper"/><use href="#gleam"/>
+ <path d="M9 41H55" stroke="url(#rim)" stroke-width="3"/>
+ <circle cx="32" cy="41" r="11" fill="#701723" stroke="url(#rim)" stroke-width="2"/>
+ <path d="M32 34V48M25 41H39" stroke="#ffdc88" stroke-width="4"/>
+</symbol>
+<symbol id="art-bag" viewBox="0 0 28 28">
+ <path d="M11 7V4H17V7M5 7H23L25 23H3ZM4 10L14 17 24 10M12 14H16V19H12Z" fill="#352819" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+</symbol>
+</svg>
+<div id="stage"></div>
+<div id="campLine" hidden></div>
+<div id="backdrop"></div><div id="shade"></div><canvas id="embers"></canvas>
+<div id="grain"></div>
+<dialog id="inventory" aria-labelledby="bagHeading">
+ <button id="closeBag" autofocus>×</button>
+ <div class="bagTitle"><svg><use href="#trim"/></svg><h2 id="bagHeading"></h2><svg><use href="#trim"/></svg></div>
+ <div class="bagStats"><span id="bagHP"></span><span id="bagCoins" style="color:#ffda89"></span><span id="bagBuff"></span><span><span id="bagLabel"></span> <strong id="bagSpace"></strong></span></div>
+ <div class="bagTrack"><div id="bagFill"></div></div>
+ <div class="bagGrid">
+  <strong id="rawLabel"></strong><strong id="brewLabel"></strong>
+  <div id="bagRows"></div><div id="bagLong"></div>
+  <div id="bagExtra"></div>
+ </div>
+ <div class="bagInspect"><span id="bagIcon"></span><div><b id="bagItem"></b><div id="bagEffect"></div></div><span id="bagNotice" role="status"></span></div>
+ <div id="bagGhost" hidden aria-hidden="true"></div>
+ <div id="bagHelp"></div>
+</dialog>
+<div id="hud" hidden>
+ <div id="bagHud"><button id="openBag"><b id="bagKey"></b><svg><use href="#art-bag"/></svg><span id="bagCount"></span></button><span id="elixirTime"></span></div>
+ <button id="gatherNode" hidden></button>
+ <div id="mireWarning" hidden>
+  <span id="mireClock"></span>
+  <div><strong id="mireLabel"></strong><small id="mireCost"></small></div>
+  <i id="mireBar"></i>
+ </div>
+ <div id="life"><div id="portrait"></div><div id="bars"><div class="bar"><i id="hp"></i></div><div class="bar small"><i id="energy"></i></div></div></div>
+ <button id="leaveBoat" type="button"></button><div id="kit"></div><div id="fpsReadout" hidden></div><div id="goal"><div><b id="zone"></b><span id="task"></span></div><svg><use href="#crest"/></svg></div>
+ <canvas width="330" height="330" id="radar"></canvas>
+ <div id="foe" hidden><div id="enemyName"></div><div class="bar"><i id="enemyHP"></i></div></div>
+ <div id="bark" hidden></div><div id="toast"></div><div id="hint"></div>
+ <div id="touch"><div id="stick"><div></div></div><div id="actions"><button data-key="KeyR">Heal</button><button data-key="KeyQ">↶</button><button data-key="KeyC">↷</button><button id="boatAction" data-key="KeyE">Ride</button><button data-key="ShiftLeft">Run</button><button data-key="KeyK">Block</button><button id="jumpAction" data-key="Space">Roll</button><button data-key="KeyT">Talk</button><button data-key="KeyJ">Strike</button></div></div>
+ <button class="icon" id="pause" aria-label="Pause">Ⅱ</button>
+</div>
+<button id="chart" class="icon">M</button><section id="mapScreen" hidden><div><h2></h2><canvas width="570" height="720" id="atlas"></canvas><p></p><div id="mapActions"><button id="atlasZoom">All sectors</button><select id="landmarkSelect" aria-label="Choose landmark"></select><button id="clearPin">Clear pin</button><button id="storyPin">Story objective</button><button id="mapNext">Return to game</button></div><button class="icon" id="exitMap">×</button></div></section><div id="damage"></div>
+<aside id="viewer" hidden>
+ <div id="inspectHeader"><h2>Ediseu</h2><p></p></div>
+ <button id="leave3" class="icon">×</button>
+ <div class="tools3">
+ <button id="rotate3"></button><button id="action3"></button><button id="out3">−</button><button id="in3">+</button>
+ </div>
+</aside>
+<main id="menu">
+<header>
+<div class="device"><svg><use href="#trim"/></svg><svg><use href="#crest"/></svg><svg><use href="#trim"/></svg></div>
+<h1><span>Adventures Of</span> <strong>Ediseu</strong></h1>
+<div class="rule"><i></i></div>
+<div id="subtitle"></div></header>
+<nav></nav>
+<output id="saveStatus" role="status" aria-live="polite"></output>
+</main>
+<section id="scene" hidden><div id="story"><img id="royalPortrait" src="king.webp" alt="Georgian king" hidden><span id="chapter"></span><h2></h2><p></p><button id="next">Continue <span class="key">Enter</span></button><button id="vow" hidden></button></div></section>
+<section id="panel" hidden><div class="box"><button class="icon" id="close" aria-label="Back"><svg><use href="#cross"/></svg></button><h2></h2><div class="rule"><i></i></div><div id="content"></div></div></section>
+<footer>
+<div id="guide"><span class="key">↑</span><span class="key">↓</span> Select <span class="key">Enter</span> Confirm</div>
+<div id="utilities"><button id="language"></button><button class="icon" id="sound" aria-label="Toggle sound" title="Toggle sound (M)"><svg><use href="#audio"/></svg></button><button class="icon" id="fullscreen" aria-label="Fullscreen" title="Fullscreen (F)"><svg><use href="#full"/></svg></button></div>
+</footer>
+<script src="three.js"></script><script src="world.js"></script><script src="lines.js"></script><script src="figures.js"></script><script src="gpu.js"></script><script src="raster.js"></script><script src="village.js"></script><script src="regions.js"></script><script src="realm.js"></script><script src="life.js"></script><script src="navigation.js"></script><script src="cast.js"></script><script src="hunt.js"></script><script src="winter.js"></script><script src="polar.js"></script><script src="birds.js"></script><script src="tavern.js"></script><script src="tkashmafa.js"></script><script src="inventory.js"></script><script src="foraging.js"></script><script src="fox.js"></script><script src="koxi.js"></script><script src="satchel.js"></script><script src="campfire.js"></script><script src="eagle.js"></script><script src="pad.js"></script><script src="save-menu.js"></script><script src="campaign.js"></script>
+</body></html>

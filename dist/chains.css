@@ -1,0 +1,196 @@
+@font-face{font-family:Kartuli;src:url(ka.woff2);font-weight:100 900}
+:root{--gold:#e1bc77;--pale:#ffefcf;font-family:Cinzel,Kartuli,Georgia,serif}
+:lang(ka){font-family:Kartuli,Georgia,serif!important;letter-spacing:0!important;text-transform:none!important}
+#backdrop{background:url(cover.webp) 59% 33%/cover;transform:none;filter:saturate(.88) brightness(.92)}
+#shade{background:linear-gradient(90deg,#02090eac,#07101776 27%,transparent 60%),linear-gradient(0deg,#000a10bd,transparent 34%),radial-gradient(ellipse at 65% 41%,transparent 43%,#0107138c)}
+#grain{opacity:.4}
+#menu{left:25%;top:47%;width:calc(43 * var(--u))}
+h1 strong{font-size:calc(10.4 * var(--size))}
+h1 strong:lang(ka){font-size:calc(6.1 * var(--size));line-height:1.45;padding-bottom:.05em}
+h1 span:lang(ka){font-size:calc(3.75 * var(--size))}
+.device svg:nth-child(2){height:calc(6.35 * var(--size))}
+#subtitle,#chapter{font-size:clamp(14px,1.29vw,27px);letter-spacing:.22em;color:#f3d598;text-transform:uppercase;margin:.65em 0 0}
+nav{margin-top:calc(2.68 * var(--size));gap:.18rem}
+nav button{height:calc(3.95 * var(--size));font-size:clamp(16px,calc(1.48 * var(--size)),34px);letter-spacing:.105em}
+nav button.sel i{background:linear-gradient(0deg,#26070580,transparent 50%,#26040466),linear-gradient(90deg,transparent,#671611dd 20%,#951e14fa 50%,#671611dd 80%,transparent)}
+#language{font:600 16px Kartuli,Georgia;text-shadow:0 2px 5px black;color:#ffde9c}
+#language:hover{color:white}
+body.story #shade{background:linear-gradient(#02070e6e,transparent 35%,#01050942)}
+#scene{border-block:5vh solid #030506;background:linear-gradient(transparent 25%,#0106128c 60%,#030506 99%)}
+#story{padding-bottom:5vh}
+#story h2{margin:.27em 0 .4em}
+#story p{margin-bottom:1em;line-height:1.5}
+#story p:lang(ka){font-size:clamp(16px,1.5vw,28px)}
+#chapter{font-size:clamp(12px,1.16vw,20px)}
+#panel{background:#00070bd9}
+.box{background:radial-gradient(ellipse at top,#213033,#080e11 77%);max-height:90dvh;touch-action:pan-y}
+#content{gap:.22em}
+#content b{font-family:Cinzel,Kartuli}
+#pause{font-family:Georgia!important}
+#portrait{background:#221d19 url(hero.png) 50% 1% / 345% auto;border:4px ridge #ceac6e}
+#bars{width:21vw}
+#kit{position:absolute;left:11%;top:calc(4% + clamp(52px,5.6vw,100px));font-size:.92em;line-height:1.55;color:#ffe7ae;padding:2px 12px;background:linear-gradient(90deg,#0a0e13c9,#090c11ad 80%,transparent)}
+#goal{max-width:32%;background:linear-gradient(90deg,transparent,#05090995 40%,#02040877 92%,transparent);padding-left:1.8em}
+#goal b{margin-bottom:.16em}
+#task,#hint{font:normal clamp(16px,1.36vw,24px)/1.42 Georgia,serif}
+#bark{position:absolute;left:50%;bottom:17%;width:min(65%,850px);transform:translateX(-50%);text-align:center;font:normal clamp(18px,1.6vw,29px)/1.4 Georgia,serif;color:#fff3d6;background:linear-gradient(90deg,transparent,#070d18c9 15%,#070d18c9 85%,transparent);padding:.56em 1.7em}
+#toast{bottom:28%;pointer-events:none}
+#chart{display:none;position:absolute;bottom:5%;left:14%;font-size:16px;font-family:Cinzel!important}
+.play #chart{display:block}
+#radar{cursor:pointer;pointer-events:auto}
+body.play #shade{background:radial-gradient(ellipse,transparent 36%,#060c14a1 109%);box-shadow:inset 0 0 45px #02070955}
+body.map footer,body.play #grain{display:none}
+#hud{filter:none}
+#mapScreen{background:#040a10cc;backdrop-filter:blur(5px);z-index:6}
+#mapScreen>div{position:relative;border:1px solid #b99355;background:#0c181b;padding:1.1em;outline:1px solid #765934;outline-offset:4px;max-width:94vw}
+#mapScreen h2{font-size:clamp(17px,2.8vh,28px);padding:0 2em}
+#mapScreen p{font:normal 16px Georgia,serif;margin:6px 0}
+#exitMap{position:absolute;right:8px;top:8px}
+#atlas{height:min(67vh,94vw);max-width:85vw}
+#hint{max-width:66%;padding:.55em 2.1em}
+#actions button{font:600 clamp(9px,1.6vw,15px) Kartuli,Georgia}
+@media(max-aspect-ratio:1/1){
+ #backdrop{background-position:72% 30%}
+ #shade{background:linear-gradient(#01060a24,#01050999 37%,#02080dec 79%)}
+ #menu{left:50%;width:96%;top:57%;--size:min(2vw,1.4vh)}
+ #menu nav button{height:5.8vh}
+ #guide{display:none}footer{justify-content:end}
+ #goal{top:14%;max-width:85%}#kit{left:19%}
+ #foe{top:26%}
+ #bark{width:96%;bottom:28%}
+ #hint{bottom:19%;font-size:14px}
+ #chart{bottom:4%;left:4%}
+}
+@media(max-height:550px){
+ #menu nav{gap:0;margin-top:1vh}
+ #menu nav button{height:7.3vh;font-size:13px}
+ #subtitle{font-size:12px}
+ #story{padding-bottom:2vh}#story p{font-size:16px}
+ #kit{top:19%;font-size:11px}
+ #goal{max-width:40%}#goal svg{width:3em}
+ #task,#hint,#bark{font-size:13px}
+ #foe{top:17%}
+ #toast{font-size:14px}
+}
+@media(pointer:coarse){
+ #chart{bottom:41%;left:4%}
+ #hint{bottom:1%;max-width:52%;font-size:13px}
+ #actions{width:min(38vw,45vh)}
+ #pause{bottom:53%}
+ #bark{bottom:27%;font-size:14px;max-width:57%}
+}
+.rendered #backdrop,body.inspect footer,body.inspect #embers{display:none!important}
+body.inspect #shade{background:radial-gradient(ellipse,transparent 27%,#07131a7a 80%,#03090edf)}
+#viewer{position:absolute;inset:0;text-shadow:1px 2px 6px black;cursor:grab}
+#viewer:active{cursor:grabbing}
+#inspectHeader{position:absolute;left:4%;top:6%}
+#inspectHeader h2{font-size:clamp(25px,3.44vw,62px);color:#ffdf9d;letter-spacing:.12em;margin:0}
+#inspectHeader p{font:17px Georgia,serif;margin:.6em 0}
+#leave3{right:4%;position:absolute;top:6%;font-size:29px;background:#130d0ac9}
+.tools3{position:absolute;display:flex;left:50%;transform:translateX(-50%);bottom:3.3%;background:#0d0d0fe6;outline:1px solid #b78952;box-shadow:0 6px 21px #0009}
+.tools3 button{white-space:nowrap;padding:.65em 1.22em;border-right:1px solid #be9b5559;font-size:clamp(13px,1.18vw,20px);color:#ffdfa2}
+.tools3 button:hover{background:#6c201b}
+@media(max-width:700px){.tools3 button{padding:.61em .79em}#inspectHeader p{font-size:14px;max-width:68vw}}
+
+/* Original cinematic artwork on title, world remains live in campaign. */
+body.title #stage,body.title #viewer{display:none!important}
+html.rendered body.title #backdrop{display:block!important;opacity:1!important;background-image:url(cover.webp)!important;background-position:center 34%!important;background-size:cover!important}
+/* Classic dark, artwork-free title. */
+html body.title{background:#10100e}
+html.rendered body.title #backdrop,html body.title #backdrop,body.title #shade{display:none!important}
+body.title #menu{left:50%;top:49%;width:min(720px,94vw);--size:min(1vw,1.35vh)}
+body.title h1 strong{font-size:clamp(54px,10vw,132px);line-height:1.05;filter:none;text-shadow:0 2px 0 #311e10,0 4px 18px #000}
+body.title h1 span{font-size:clamp(18px,2.25vw,31px);letter-spacing:.22em;color:#c6ad78}
+body.title .device svg:nth-child(2){height:clamp(42px,7vh,74px)}
+body.title nav{margin:clamp(14px,3vh,34px) auto 0;max-width:420px;gap:4px}
+body.title nav button{height:clamp(32px,5.4vh,52px);font-size:clamp(15px,1.6vw,21px);color:#c5b58e}
+body.title nav button.sel{color:#ffe3a2;border:1px solid #896c3f}
+body.title nav button.sel i{background:#341711}
+body.title #embers{opacity:.21}
+body.title #grain{opacity:.18}
+#fpsReadout{position:absolute;right:2%;bottom:3%;font:12px monospace;color:#d8e4ce;background:#0009;padding:4px 7px;pointer-events:none}
+#mapScreen #mapActions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#mapActions button{pointer-events:auto;border:1px solid #96794a;padding:.45em .8em;color:#eadcb7;background:#111b1c;font-size:14px}
+#mapActions button:hover{background:#3f2d18}
+#royalPortrait{height:min(31vh,290px);width:auto;object-fit:contain;border:1px solid #a38a55;box-shadow:0 6px 30px #000;display:block;margin:0 auto 10px}
+#royalPortrait[hidden]{display:none}
+
+#landmarkSelect{width:100%;background:#111b1c;color:#eadcb7;border:1px solid #96794a;padding:.38em;font:14px Georgia,serif;text-align:center} #fpsReadout{right:6%;bottom:3.5%} body.title h1 strong{color:#c6a36a;background:none;-webkit-text-fill-color:#c6a36a;text-shadow:0 3px 0 #51331d,0 5px 18px #000}
+#panel .box{max-height:88dvh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#98734c #17130e}
+#panel #content .row{min-height:2.3em}
+#leaveBoat{display:none}
+#hud.boating #leaveBoat{display:block;pointer-events:auto;position:absolute;left:50%;bottom:13%;transform:translateX(-50%);color:#ffe8bd;background:#121816ea;border:1px solid #9f8659;padding:.63rem 1.2rem;font:16px Kartuli,Georgia;cursor:pointer;white-space:nowrap;z-index:8}
+#hud.boating :is(#radar,#kit,#life,#actions),body:has(#hud.boating) #chart{display:none!important}
+#vow{margin-left:1.4em;font-size:clamp(14px,1.25vw,22px);color:#e9d4aa}
+#vow:hover,#next:hover{color:white}
+@media(max-width:620px){#vow{display:block;margin:8px auto}#vow[hidden]{display:none}}
+#hud.atSea #actions :is([data-key="KeyJ"],[data-key="KeyK"],[data-key="KeyT"],[data-key="KeyR"]),#hud.atSea.swimming #jumpAction{display:none}
+#hud.atSea :is(#kit,#life,#foe){display:none}
+
+/* Poison exposure sits between the portrait and the quest banner. */
+#mireWarning{
+ --moss:#cfefac;position:absolute;top:5.4%;left:50%;transform:translateX(-50%);
+ display:flex;align-items:center;gap:.75em;white-space:nowrap;padding:.42em 1.1em .52em;
+ font:clamp(13px,1.06vw,20px)/1.18 Georgia,Kartuli,serif;color:var(--moss);
+ background:linear-gradient(90deg,#0c211de6,#071815f5,#0c211de6);
+ border-block:1px solid #b4c88689;box-shadow:0 4px 24px #05161166;pointer-events:none
+}
+#mireWarning[hidden]{display:none}
+#mireClock{font:600 2em/1 Georgia,serif;font-variant-numeric:tabular-nums;border-right:1px solid #b7d98a6b;padding-right:.37em}
+#mireWarning strong{font:600 1em/1.25 Cinzel,Kartuli,serif;letter-spacing:.065em}
+#mireWarning small{display:block;font-size:.93em;color:#f4ecd0}
+#mireBar{position:absolute;height:2px;bottom:-1px;left:0;background:var(--moss);box-shadow:0 0 8px var(--moss);transition:width .1s linear}
+#mireWarning.urgent{--moss:#ffca76}
+#mireWarning.toxic{--moss:#ff9774;background:#301310ed}
+#hud:has(#foe:not([hidden])) #mireWarning{top:18%}
+@media(max-width:960px),(max-height:510px){
+ #mireWarning,#hud:has(#foe:not([hidden])) #mireWarning{top:auto;bottom:14%;font-size:12px}
+}
+@media(orientation:portrait){#mireWarning{bottom:27%}}
+/* Leave a clear sightline from Ediseu to the queen's casting hand. */
+@media(min-width:961px) and (min-height:511px) and (orientation:landscape){
+ #hud:has(#foe:not([hidden])) #mireWarning{
+  top:calc(4% + clamp(52px,5.6vw,100px) + 2.65em);left:3%;transform:none
+ }
+}
+#hud:has(#mireWarning:not([hidden])) #enemyName{color:#e7ffcf;text-shadow:0 2px 4px #020904,0 0 9px #09270c}
+#hud:has(#mireWarning:not([hidden])) #enemyHP{background:linear-gradient(#7fbd5c,#36763e 55%,#20442c)}
+#hud.inn :is(#life,#kit,#radar,#foe,#actions button:not(#boatAction,[data-key="KeyQ"],[data-key="KeyC"])){display:none}
+#hud.inn #bark{max-width:min(86vw,42em);background:linear-gradient(90deg,transparent,#1a0d06eb 10% 90%,transparent);color:#ffeabb;padding:.65em 2em;text-align:center}
+#hud.inn #boatAction{min-width:5.8em}
+
+@media(pointer:fine){body.play,body.play *{cursor:none!important}}
+
+#atlas.wide{display:block;width:min(87vw,110vh);height:auto;max-height:62vh;cursor:crosshair}
+#mapScreen>div{max-height:96vh;overflow:auto}
+#mapScreen #mapActions #atlasZoom{color:#ffda8a;border-color:#ca9959}
+
+/* A speaker's portrait travels with the subtitle, including overheard lines. */
+#bark:has(.speaker-portrait){padding:.6em 1.3em .6em 4.9em;min-height:4.35em;align-content:center;text-align:left;background:linear-gradient(90deg,#17130ff5,#121415eb 68%,#0c121bd1);border-block:1px solid #cba3698a}
+#hud.inn #bark:has(.speaker-portrait){padding-left:4.9em;text-align:left;background:linear-gradient(90deg,#1a0d06f5,#180f0bed 75%,#180f0bcb)}
+.speaker-portrait{position:absolute;left:.69em;top:50%;transform:translateY(-50%);width:3.45em;aspect-ratio:1;border-radius:50%;background:#493629 url(speakers.webp) no-repeat;background-size:700% 200%;border:2px solid #c5a05d;box-shadow:0 0 0 2px #28190a,0 0 0 3px #916738,inset 0 0 .64em #2513037a}
+.speaker-name{display:block;color:#ffda91;font:600 .82em/1.55 Cinzel,Georgia,serif;letter-spacing:.07em}
+
+/* Display modes stay separate from scene detail. */
+.graphicsOptions{display:grid;gap:.6em;font:normal clamp(15px,2.1vh,19px) Georgia,Kartuli,serif}
+.graphicsOptions h3{margin:.25em 0;color:#d5b678;font:600 .78em Cinzel,Kartuli,serif;letter-spacing:.12em;text-transform:uppercase}
+.graphicsOptions .resolutions,.graphicsOptions .presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em}
+.graphicsOptions .presets{grid-template-columns:repeat(3,minmax(0,1fr))}
+.videoChoice{padding:.76em .15em;border:1px solid #85643c80;color:#d8c7a7;background:#120d09ad;font:inherit;line-height:1.2}
+.videoChoice small{display:block;color:#b6a180;font-size:.77em;letter-spacing:.065em;margin-top:.27em}
+.videoChoice[aria-pressed=true]{color:#ffe3a2;border-color:#bd924c;background:linear-gradient(115deg,#4f311d,#2b1e12)}
+.videoChoice[aria-pressed=true]::before{content:'◆';font-size:.55em;vertical-align:middle;margin-right:.65em;color:#eec479}
+.videoChoice[aria-pressed=true] small{color:#e2c895}
+.videoChoice:hover,.videoChoice:focus-visible{outline:1px solid #f6d890;outline-offset:2px;color:white}
+.graphicsOptions p,.graphicsOptions output{margin:0;font-size:.84em;line-height:1.4;color:#c5b595}
+.graphicsOptions output{border-top:1px solid #97794c75;padding-top:.75em;color:#edcf93;font-variant-numeric:tabular-nums}
+@media(max-height:540px){
+ body.title #menu{top:48%;width:96vw}
+ body.title #menu header{font-size:12px}
+ body.title #menu h1 strong{font-size:9vh}
+ body.title #menu h1 span{font-size:3.5vh}
+ body.title #menu .device{display:none}
+ body.title #menu nav{gap:1px;margin-top:1.4vh}
+ body.title #menu nav button,body.pause #menu nav button{height:7.7vh;font-size:clamp(12px,3.6vh,17px)}
+ .graphicsOptions{gap:.32em}.videoChoice{padding:.4em .15em}
+}

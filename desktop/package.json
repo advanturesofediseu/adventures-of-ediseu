@@ -1,0 +1,6 @@
+{
+ "name":"adventures-of-ediseu",
+ "productName":"Adventures of Ediseu",
+ "version":"59.1.0",
+ "main":"launcher/entry.cjs"
+}

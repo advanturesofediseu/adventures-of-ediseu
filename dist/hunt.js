@@ -1,0 +1,409 @@
+// Optional encounters share the campaign save, but never advance the main chapter.
+const visitors=[], localModels=new Map();
+let loadingPeople=0;
+function createVisitors(){
+ if(visitors.length)return;
+ const people=[
+ ['Stablehand','Beka','ბექა','მეჯინიბე',pathX(17)-3,17,'A tired horse needs a walk. Ease off the reins before the climb.','დაღლილი ცხენი ნაბიჯით ატარე. აღმართამდე სადავე მიუშვი.'],
+ ['Shepherd','Tedo','თედო','მწყემსი',pathX(87)+4,87,'The goats came down before dawn. Something stirred above the snow line.','თხები გათენებამდე ჩამოვიდნენ. თოვლში რაღაც შეირხა.'],
+ ['Blacksmith','Goga','გოგა','მჭედელი',-99,72,'Wait for the last instant to raise your guard. Then strike.','ხმალი ბოლო წამს მოიგერიე და მაშინვე შეუტიე.'],
+ ['Palace-Guard','Zviad','ზვიადი','სასახლის მცველი',-103,82,'Leave your horse outside. The king receives visitors beyond the courtyard.','ცხენი გარეთ დატოვე. მეფე ეზოს მიღმა გელოდება.'],
+ ['Merchant','Nino','ნინო','ვაჭარი',western(190)+2,190,'My carts cross the river at three places. Each crossing has a story.','ჩემი ურმები მდინარეს სამ ადგილას კვეთენ. ყველა ხიდს თავისი ამბავი აქვს.'],
+ ['Herbalist','Mzia','მზია','მკურნალი',pathX(254)+3,254,'Take this. The roots are bitter, but they close a wound.','აიღე. მწარე ფესვია, მაგრამ ჭრილობას ახორცებს.'],
+ ['Huntress','Lile','ლილე','მონადირე',pathX(329)-3,329,'Beyond the seal, look beside the northern road for a woman with golden hair.','ბეჭდის მიღმა, ჩრდილოეთის გზასთან, ოქროსთმიან ქალს მოძებნე.'],
+ ['Boatwoman','Ia','ია','მენავე',eastern(394),394,'Read the white water. It tells you where the rock is hiding.','თეთრ ქაფს დააკვირდი. ის გიჩვენებს, სად იმალება კლდე.'],
+ ['Fisherman','Otar','ოთარი','მეთევზე',shoreX(353)+14,353,'I found a golden hair caught in my net. I put it back in the tide.','ბადეში ოქროს თმა ვიპოვე. ისევ ზღვას დავუბრუნე.'],
+ ['Priestess','Salome','სალომე','ქურუმი',pathX(571)-3,571,'A hunter takes only what the mountain gives. Remember that before Dali.','მონადირე მხოლოდ იმას იღებს, რასაც მთა აძლევს. გახსოვდეს ეს დალის წინაშე.'],
+ ['Dali','Dali','დალი','ნადირობის ქალღმერთი',pathX(414)+.42,414,'','']
+ ];
+ for(let [model,name,ka,roleKa,x,s,en,lineKa] of people){
+  let q=safeSpot({x,s},.7,9)||{x,s};
+  visitors.push({...actor(name),...q,homeX:q.x,homeS:q.s,model,ka,role:model==='Dali'?'Goddess of the Hunt':model.replace('-',' '),roleKa,en,lineKa,civilian:true,variant:visitors.length%10,angle:pi})
+  if(model!=='Dali')castCitizen(visitors.at(-1),[8,4,9,6,11,13,10,11,0,13][visitors.length-1])
+ }
+}
+function present(a){return a.model!=='Dali'||camp>=5}
+function interlocutor(){
+ let best=null,d=4.4;
+ for(let a of folk.concat(visitors,crownPeople)){
+  if(!present(a)||!citizenReady(a))continue;
+  const target=a.royal?{x:a.x,s:a.s-.75}:a;
+  let gap=distance(player,a);if(gap<d&&freeLine(player,target,.06)){d=gap;best=a}
+ }
+ return best
+}
+function huntDialogue(a){
+ if(a.highlander)return exchangeLine(a);
+ let p=player;
+ if(a.model==='Herbalist'&&!p.herb){p.herb=true;potions++;checkpoint();bell(665)}
+ if(a.model!=='Dali')return L(a.en,a.lineKa);
+ if(p.hunt===0){
+  p.hunt=1;checkpoint();bell(782);
+  return L('Three snares bind my herd. Ride across all three river bridges marked in gold, then come back to me.','ჩემს ჯოგს სამი მახე აბამს. სამივე ოქროს ნიშნით მონიშნული ხიდი გადაიარე და ჩემთან დაბრუნდი.')
+ }
+ if(p.hunt===15){
+  p.hunt=31;potions+=3;p.hp=100;checkpoint();bell(982);
+  return L('The last snare has broken. Hear their hooves? The pass belongs to them again. Take three remedies.','უკანასკნელი მახე გაწყდა. გესმის ჩლიქების ხმა? უღელტეხილი კვლავ მათია. აიღე სამი წამალი.')
+ }
+ if(p.hunt===31)return L('The herd is safe. Leave the youngest tracks untouched.','ჯოგი უსაფრთხოდაა. ნუკრის კვალს ნუ გაჰყვები.');
+ return L('The river still holds them. Follow the gold marks on your map.','მდინარე ისევ აკავებს მათ. რუკაზე ოქროს ნიშნებს მიჰყევი.')
+}
+function huntTick(p){
+ if(!p.hunt||p.hunt>=15)return;
+ for(let i=0;i<fords.length;i++){
+  let s=fords[i],bit=2<<i;if(p.hunt&bit)continue;
+  let x=p.x-riverX(s);
+  if(Math.abs(s-p.s)>2.53||Math.abs(x)>10){if(p.cross?.i===i)p.cross=null;continue}
+  if(Math.abs(x)<7.7)continue;
+  if(p.cross?.i===i&&p.cross.sign*x<0){
+   p.hunt|=bit;p.cross=null;checkpoint();bell(704+i*80);
+   let n=[2,4,8].filter(k=>p.hunt&k).length;
+   announce(n===3?L('Return to Dali','დაბრუნდი დალისთან'):L('Snares broken','გახსნილი მახეები')+'  '+n+' / 3',4)
+  }else p.cross={i,sign:Math.sign(x)}
+ }
+}
+function huntMap(circle){
+ if(camp<5)return;
+ let a=visitors.find(a=>a.model==='Dali');if(!a||player.hunt===31)return;
+ circle(a.x,a.s,5,'#ffd76f','#472413',1.2);
+ if(player.hunt)fords.forEach((s,i)=>{if(!(player.hunt&(2<<i)))circle(riverX(s),s,4.5,'#ffd76f','#472413',1)})
+}
+function streamVisitor(a){
+ if(a.portrait!=null||typeof fetch==='undefined'||loadingPeople>=2||localModels.has(a.model)||a.retryAt>now)return;
+ loadingPeople++;localModels.set(a.model,null);
+ fetch('citizens/'+a.model+'.glb').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
+ .then(bytes=>readCast(a.model,bytes)).then(m=>{castTier(m,2);localModels.set(a.model,m)})
+ .catch(e=>{console.warn(a.model,e);a.retryAt=now+30;localModels.delete(a.model)}).finally(()=>loadingPeople--)
+}
+function visitorTick(dt,crowd){
+ if(combat)return;
+ huntTick(player);
+ for(let a of visitors){
+  if(!present(a)||distance(a,player)>56)continue;
+  streamVisitor(a);
+  if(a.model==='Dali'){
+   a.talking=Math.max(0,(a.talking||0)-dt);
+   steerYaw(a,Math.atan2(a.x-player.x,player.s-a.s),dt);continue
+  }
+  townStep(a,dt,crowd)
+ }
+}
+// The local cast GLBs are static exports. Generate weights once in bind space.
+// Keep props rigid, with separate knee, neck, cloth and wind pivots.
+function bindResident(key,g,get,source){
+ const chunks=[],height=g.accessors[0].max[1],dali=key==='Dali';
+ const colors=new Uint32Array(32*32),palette=new Float32Array(16*20);
+ textures[source('cloth')]={w:32,h:32,data:colors};
+ for(let node of g.nodes)if(node.mesh!=null){
+  let p=g.meshes[node.mesh].primitives[0],a=p.attributes,mat=g.materials[p.material],photo=!!mat.pbrMetallicRoughness.baseColorTexture;
+  let pos=get(a.POSITION),nor=get(a.NORMAL),idx=get(p.indices),uv=get(a.TEXCOORD_0),j=new Uint8Array(pos.length/3*4),w=new Float32Array(j.length);
+  let tile=p.material,tx=tile%8*4,ty=(tile>>3)*4;
+  if(!photo){
+   const c=parseInt(mat.name,16);
+   for(let y=ty;y<ty+4;y++)for(let x=tx;x<tx+4;x++)colors[y*32+x]=0xff000000|((c&255)<<16)|(c&65280)|(c>>16);
+   for(let k=0;k<uv.length;k+=2){uv[k]=(tx+2)/32;uv[k+1]=(ty+2)/32}
+  }
+  const legs=['403530','382923','75523e','211c19'].includes(mat.name);
+  const locks=dali&&['d79732','f2c369','b57524','ffda84'].includes(mat.name);
+  for(let i=0,k=0;i<pos.length;i+=3,k+=4){
+   const x=pos[i],y=pos[i+1]/height,side=x>-.026?1:0;
+   let b=0,c=0,f=0;
+   if(legs){b=1+side;c=3+side;f=clamp((.316-y)*11,0,1)}
+   else if(locks){b=5;c=6+side;f=clamp((.95-y)*3,0,1)}
+   else if(p.material===1||Math.abs(x)<.121&&y>.84){b=5;c=0;f=clamp((.891-y)*20,0,1)}
+   else if(!dali&&y<.48&&Math.abs(x)<.205&&p.material<5){c=8;f=clamp((.48-y)*4,0,1)}
+   else if(!dali&&Math.abs(x)>.205&&y>.43&&y<.82&&p.material<4){c=9+side;f=clamp((.82-y)*4,0,1)*clamp((Math.abs(x)-.205)*16,0,1)}
+   j[k]=b;j[k+1]=c;w[k]=1-f;w[k+1]=f
+  }
+  const info={source:source(photo?0:'cloth'),tint:0xffffff,shine:photo?.04:.12};
+  chunks.push({name:node.name,info,pos,nor,idx,uv,j,w})
+ }
+ return {key,height,palette,chunks,tiers:[],resident:true,root:joint(null,key)}
+}
+// Merge the costume palette into a single batch without clustering across seams.
+function batchResident(parts,palette){
+ let rest=parts.slice(1),n=rest.reduce((n,p)=>n+p.pos.length/3,0),tri=rest.reduce((n,p)=>n+p.o.geometry.index.count,0);
+ let pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2),j=new Uint8Array(n*4),w=new Float32Array(n*4),idx=new Uint32Array(tri);
+ let i=0,k=0;
+ for(let p of rest){
+  pos.set(p.pos,i*3);nor.set(p.nor,i*3);uv.set(p.o.geometry.attributes.uv.array,i*2);j.set(p.j,i*4);w.set(p.w,i*4);
+  for(let t of p.o.geometry.index.array)idx[k++]=t+i;
+  i+=p.pos.length/3
+ }
+ const geo=new T.BufferGeometry(),o=new T.Mesh(geo);
+ geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('normal',new T.BufferAttribute(nor,3));geo.setAttribute('uv',new T.BufferAttribute(uv,2));geo.setIndex(new T.BufferAttribute(idx,1));
+ geo.userData.skeleton={palette,j,w,pos,nor};o.userData.ink=rest[0].o.userData.ink;
+ return [parts[0],{o,pos,nor,j,w}]
+}
+function residentPose(a,m,t){
+ const h=m.height,phase=(a.odometer||0)*2*pi/1.36,motion=a.gait||0;
+ let R=m.rot??=new T.Matrix4(),P=m.pivot??=new T.Matrix4(),e=m.euler??=new T.Euler();
+ function set(id,y,rx,ry,rz,lift=0,base=0){
+  R.makeRotationFromEuler(e.set(rx,ry,rz));R.elements[13]=lift+y;
+  R.multiply(P.makeTranslation(0,-y,0));
+  if(base)R.premultiply(P.fromArray(m.palette,16*base));
+  R.toArray(m.palette,16*id)
+ }
+ set(0,0,0,0,0);
+ for(let i=0;i<2;i++){
+  let p=phase+i*pi,swing=Math.max(0,sin(p))*motion;
+  set(1+i,h*.53,.36*motion*cos(p)-.21*swing,0,0,.037*swing);
+  set(3+i,h*.27,.43*swing,0,0,0,1+i);
+  set(6+i,h*.92,.043*sin(t*1.8+i),0,.08*sin(t*1.47+i));
+  set(9+i,h*.804,-.135*motion*cos(p)+(a.talking?.067*sin(t*3):0),0,0)
+ }
+ set(5,h*.866,(a.talking?.065:.024)*sin(t*2.5),.095*sin(t*1.2),0);
+ set(8,h*.49,.04*motion*sin(phase*2),0,.054*motion*cos(phase))
+}
+function drawResident(a,dt,d){
+ let m=localModels.get(a.model);if(!m)return;
+ const detail=gpu?(d<7?0:d<14?1:2):d<4?1:2;
+ const parts=castTier(m,detail),dali=a.model==='Dali';
+ a.gait=(a.gait||0)+(Math.min(1,a.speed/1.1)-(a.gait||0))*(1-Math.exp(-12*dt));
+ let frame=Math.floor(now*(d>12?12:35));
+ if(m.frame!==frame||m.detail!==detail){
+  residentPose(a,m,now);if(!gpu)for(let p of parts)softwareSkin(p,m.palette);
+  m.frame=frame;m.detail=detail
+ }
+ let y=floorLevel(a.x,a.s);
+ if(dali){
+  a.arrival??=now;y+=.08+.035*sin(now*1.5)+1.2*Math.exp(-2.6*(now-a.arrival))
+ }
+ m.root.position.set(a.x,y+.017*a.gait*Math.abs(sin((a.odometer||0)*2*pi/1.36)),-a.s);
+ m.root.scale.y=1+.0025*sin(now*2.2+a.variant);m.root.rotation.y=pi+a.angle;m.root.updateMatrixWorld();
+ for(let {o} of parts){o.matrixWorld.copy(m.root.matrixWorld);drawGeometry(o,true,0)}
+ if(a.highlander&&a.variant===2){
+  if(!m.diadem){
+   let g=m.diadem=joint(null,'Crown of the spring');
+   let jewel=paint(0xac182e,.91);
+   for(let i=0;i<14;i++){
+    let t=2*pi*i/14,u=t+2*pi/14,y=m.height-.079;
+    let x=.131*sin(t),z=.136*cos(t);
+    rod(g,'Filigree',gold,[x,y,z],[.131*sin(u),y,.136*cos(u)],.025,.025,7);
+    rod(g,'Lily',bronze,[x,y,z],[x*1.04,y+(i%2?.1:.16),z*1.04],.031,.008,7);
+    if(!(i%2))oval3(g,'Ruby',jewel,x*1.13,y+.039,z*1.13,.014,.021,.014,7,5)
+   }
+   g.matrixAutoUpdate=false
+  }
+  let g=m.diadem;g.matrix.fromArray(m.palette,80).premultiply(m.root.matrixWorld);g.updateMatrixWorld(true);drawTree(g,true)
+ }
+ if(dali&&d<18){
+  if(!m.aura){m.aura=joint(null,'Sun dust');for(let i=0;i<13;i++)oval3(m.aura,'Amber',paint(0xffcb52),0,0,0,.012,.023,.012,5,4)}
+  m.aura.children.forEach((o,i)=>o.position.set(.6*sin(i*2.4+now*.47),(i*.37+now*.38)%2.15,.5*cos(i*2.4+now*.47)));
+  m.aura.position.copy(m.root.position);m.aura.updateMatrixWorld();drawTree(m.aura,true)
+ }
+}
+
+// River traders travel in long loops. The straight portions line up with the
+// decks. The turns at the east and west ends stay outside the parapets.
+const traders=[];
+function planTradeRoutes(){
+ if(traders.length)return;
+ for(let [i,s] of fords.entries()){
+  let x=riverX(s),obs=obstaclesNear(x,s,26),route=[],total=0;
+  const add=(dx,ds)=>{let p={x:x+dx,s:s+ds};if(route.length)total+=distance(route.at(-1),p);route.push({...p,at:total})};
+  for(let side of [1,-1]){
+   add(-side*13,side*1.05);add(side*13,side*1.05);
+   for(let n=1;n<=20;n++){
+    let a=n*pi/20;add(side*(13+3.6*sin(a)),side*1.05*cos(a))
+   }
+  }
+  // Keep only clear lanes. An obstructed caravan can never seal a quest crossing.
+  if(!route.every((p,j)=>!j||freeLine(route[j-1],p,.89,obs)))continue;
+  const team={route,total,x,s,center:x,at:7+i*11,speed:0,phase:0,angle:-pi/2,creak:0,kind:i,travel:0};
+  if(s===109){
+   // West bank of the stone bridge. Leave the centre of the road clear.
+   team.x=x-11.4;team.s=s+2.72;team.angle=0;
+   team.driver={x:x-12.45,s:s+1.78};
+   team.loose={x:x-16,s:s-2,angle:pi/2,speed:0,pause:.3,stride:0};
+   boundary(team.x+.73,team.s,1.58,2.84);
+   boundary(team.x+1.12,team.s+2.18,.54,1.54)
+  }
+  traders.push(team)
+ }
+}
+function roadPoint(w,at){
+ let d=(at%w.total+w.total)%w.total;
+ let j=1;while(j<w.route.length-1&&w.route[j].at<d)j++;
+ let a=w.route[j-1],b=w.route[j],u=(d-a.at)/(b.at-a.at||1);
+ return {x:a.x+(b.x-a.x)*u,s:a.s+(b.s-a.s)*u}
+}
+function fallenDriver(p){
+ if(!p||combat||p.mounted||p.eagle||p.flight||p.launch||p.traverse||p.attack||p.dodge||rideTransition||p.tavern||offshore||voyage||Math.abs(p.s-111)>4)return;
+ return traders.find(w=>w.driver&&distance(w.driver,p)<2.6&&freeLine(p,w.driver,.12))
+}
+function driverLine(){
+ silence();
+ $('bark').textContent="What will my grandfather say?! I can't even drive a horse and the cart";
+ $('bark').hidden=false;barkTime=6
+}
+function walkLooseHorse(w,dt){
+ const a=w.loose;
+ if(a.pause>0){a.pause-=dt;return}
+ if(!a.goal){
+  const q={x:w.center-15.6-rand()*6.5,s:105.5+rand()*7};
+  if(distance(a,q)>1.6&&freeLine(a,q,1.05))a.goal=q;
+  else a.pause=.25;
+  return
+ }
+ const dx=a.goal.x-a.x,ds=a.goal.s-a.s,d=Math.hypot(dx,ds);
+ const turn=steerYaw(a,Math.atan2(-dx,ds),dt*2.2);
+ const target=Math.max(0,cos(turn))*Math.min(1.21,d*2);
+ a.speed+=clamp(target-a.speed,-dt*3,dt*2);
+ if(d<.12){a.goal=null;a.pause=1.6+rand()*3;a.speed=0;return}
+ const step=Math.min(d,a.speed*dt);
+ a.x+=dx/d*step;a.s+=ds/d*step;
+ a.stride+=step*2*pi/horseStride(a.speed);
+ gaitSound(a,a.speed,dt,.26)
+}
+function tradeTick(dt){
+ if(combat||inRoyalHall(player.x,player.s))return;
+ for(let w of traders){
+  if(Math.abs(w.center-player.x)>82||Math.abs(w.route[0].s-player.s)>65)continue;
+  if(w.loose){walkLooseHorse(w,dt);continue}
+  let p=roadPoint(w,w.at),next=roadPoint(w,w.at+1.5),ahead=roadPoint(w,w.at+4);
+  let slow=[player,horseState,saba].some(a=>a&&(distance(a,ahead)<1.26||distance(a,next)<1.11));
+  let v=slow?0:Math.abs(p.x-w.center)>11?.56:1.58;
+  w.speed+=clamp(v-w.speed,-dt*3.8,dt*1.4);
+  let step=dt*w.speed;w.at=(w.at+step)%w.total;w.travel+=step;
+  Object.assign(w,roadPoint(w,w.at));let lead=roadPoint(w,w.at+2.8);
+  w.angle=Math.atan2(w.x-lead.x,lead.s-w.s);
+  w.creak-=dt;
+  if(distance(w,player)<15&&w.speed>.2){
+   gaitSound(w,w.speed,dt,.29);
+   if(w.creak<0){localSound(w,'axle',.21,10,.94+.08*rand());w.creak=2.4+rand()}
+  }else w.ridePhase=(w.ridePhase||0)+2*pi*step/horseStride(w.speed)
+ }
+}
+function merchantCart(kind,overturned=false){
+ const root=joint(null,'Wagon'),body=joint(null,'Oak bed'),wheels=[],horse=ridingHorse(true,true,kind===1?0x623825:0xa15932);
+ const timber=wood3;
+ for(let i=-3;i<=3;i++)regionSolid(body,'Planks',timber,i*.188,.79,0,.178,.12,2.62);
+ for(let s of [-1,1]){
+  for(let z of [-1.16,0,1.16])regionSolid(body,'Upright',timber,.64*s,1.13,z,.09,.84,.09);
+  for(let y of [.94,1.18,1.42])regionSolid(body,'Side boards',timber,.64*s,y,0,.08,.19,2.53);
+  rod(body,'Shaft',timber,[.56*s,.78,.65],[.47*s,1.29,3.12],.059,.042);
+  if(!overturned)rod(body,'Trace',strap,[.18*s,1.73,1.07],[.21*s,1.68,3.71],.016,.016);
+  if(s>0)for(let i=0;i<3;i++)regionSolid(body,'Rear plank',timber,0,.95+i*.23,-1.24,1.22,.18,.08);
+ }
+ for(let z of [-.86,.86])rod(body,'Axle',blackIron,[-.86,.56,z],[.86,.56,z],.075);
+ regionSolid(body,'Box seat',timber,0,1.27,.78,1.26,.14,.48);
+ for(let i=0;i<4;i++){
+  let x=i%2?.29:-.29,z=i<2?-.81:-.13;
+  if(kind===1)oval3(body,'Sack',hideCargo(),x,1.19,z,.29,.41,.325);
+  else{
+   regionSolid(body,'Crate',timber,x,1.16,z,.56,.62,.57);
+   for(let side of [-1,1])regionSolid(body,'Strap',strap,x+.16*side,1.17,z,.055,.64,.58);
+  }
+ }
+ function hideCargo(){return paint(0xb69965)}
+ const hub=joint(null,'Spokes');
+ rod(hub,'Hub',timber,[-.115,0,0],[.115,0,0],.128);
+ for(let i=0;i<20;i++){
+  let a=pi*i/10,b=a+pi/10,A=[0,.52*cos(a),.52*sin(a)],B=[0,.52*cos(b),.52*sin(b)];
+  rod(hub,'Rim',timber,A,B,.052,.052,6);
+  if(i%2===0)rod(hub,'Spoke',timber,[0,0,0],A,.025,.032,6)
+ }
+ let wheel=bakeScenery(hub);
+ for(let s of [-1,1])for(let z of [-.86,.86]){
+  let o=wheel.clone();o.position.set(.782*s,.567,z);root.add(o);wheels.push(o)
+ }
+ root.add(bakeScenery(body));
+ let driver=villagerRig({portrait:[5,8,4][kind%3],seated:true,role:'Merchant'});
+ driver.body.position.set(0,.51,.76);driver.body.scale.setScalar(.9);
+ for(let i=0;i<2;i++){
+  driver.legs[i].hip.rotation.x=-1.44;driver.legs[i].knee.rotation.x=1.42;
+  driver.arms[i].shoulder.rotation.x=-.52;driver.arms[i].elbow.rotation.x=-1.15
+ }
+ if(!overturned)root.add(driver.body);
+ horse.g.traverse(o=>{if(/Saddle|Stirrup|Cantle|Knee roll|Rein/.test(o.name))o.visible=false});
+ if(!overturned)for(let side of [-1,1]){
+  rod(horse.spine,'Trace',strap,[side*.38,1.37,.45],[side*.46,.92,-1.29],.03,.025);
+  rod(horse.spine,'Collar',leather,[side*.22,1.62,.47],[side*.34,.97,.63],.072,.045)
+ }
+ if(!overturned){horse.g.position.z=2.68;root.add(horse.g)}
+ return {root,wheels,driver,horse}
+}
+function drawAccident(w){
+ const {root,driver:r,horse:h}=w.mesh??=merchantCart(w.kind,true);
+ const ground=mountGrade(w),d=w.driver,a=w.loose;
+ root.position.set(w.x,ground.y+.81,-w.s);
+ root.rotation.set(ground.pitch,pi,pi/2+ground.roll,'YXZ');
+ root.updateMatrixWorld();drawTree(root);
+ // Slumped beside the wheel, wiping his eyes between sobs.
+ const sob=.5+.5*sin(now*7),wipe=.5+.5*cos(now*1.73);
+ r.body.position.set(d.x,floorLevel(d.x,d.s)-.75,-d.s);r.body.rotation.y=-1.28;
+ r.torso.rotation.x=.46+.045*sob;
+ r.head.rotation.set(.51+.08*sob,.09*sin(now*2),-.14);
+ for(const [i,arm] of r.arms.entries()){
+  arm.shoulder.rotation.set(i?-.56:-.96+.1*wipe,0,i?.06:.14);
+  arm.elbow.rotation.set(i?-.95:-2.47+.16*wipe,0,i?0:.36);
+  r.legs[i].hip.rotation.set(-1.94,0,i?.27:-.27);
+  r.legs[i].knee.rotation.x=.62;
+  r.legs[i].ankle.rotation.x=1.32
+ }
+ r.body.updateMatrixWorld();drawTree(r.body,true);
+ const slope=mountGrade(a);
+ h.g.position.set(a.x,slope.y,-a.s);
+ h.g.rotation.set(slope.pitch,pi+a.angle,slope.roll,'YXZ');
+ horsePose(h,a.stride,a.speed,now,a);
+ h.neck.rotation.y+=.14*sin(now*1.2);
+ h.g.updateMatrixWorld();drawSteed(h,distance(a,player)>14?2:0);drawTree(h.g,true)
+}
+function renderTrade(){
+ if(combat||inRoyalHall(player.x,player.s))return;
+ for(let w of traders){
+  if(w.loose){if(distance(w,player)<(gpu?65:38))drawAccident(w);continue}
+  let v=locationOf(w);if(v.s< -4||v.s>(gpu?55:27)||Math.abs(v.x)>Math.max(v.s,0)*W/(2*F)+5)continue;
+  let {root,horse,driver,wheels}=w.mesh??=merchantCart(w.kind),ground=mountGrade(w);
+  root.position.set(w.x,ground.y,-w.s);root.rotation.set(ground.pitch,pi+w.angle,ground.roll,'YXZ');
+  for(let o of wheels)o.rotation.x=w.travel/.57;
+  driver.torso.rotation.x=.09+.025*sin(7*w.travel);driver.head.rotation.y=.22*sin(now*.7);
+  let h=mountGrade({x:w.x-2.68*sin(w.angle),s:w.s+2.68*cos(w.angle),angle:w.angle});
+  horse.g.position.y=h.y-ground.y+sin(ground.pitch)*2.68;
+  horse.g.rotation.x=h.pitch-ground.pitch;horsePose(horse,w.ridePhase||0,w.speed,now);
+  root.updateMatrixWorld();actorTier=gpu&&v.s<10?1:2;drawTree(root,true,0);drawSteed(horse,v.s>14?2:0);actorTier=0
+ }
+}
+
+function mountainIbex(){
+ const body=joint(null,'Western tur'),head=joint(body,'Brow',0,1.06,.49);
+ const chestnut=paint(0x9e734e),cream=paint(0xddc49a),soot=paint(0x403125);
+ oval3(body,'Flank',chestnut,0,.79,0,.221,.286,.55,16);
+ oval3(body,'Throat',chestnut,0,.92,.34,.155,.274,.203);
+ oval3(body,'Chest',cream,0,.76,.397,.112,.19,.08);
+ oval3(body,'Tail',soot,0,.91,-.51,.055,.107,.047);
+ oval3(head,'Crown',chestnut,0,.03,.032,.144,.166,.147);
+ oval3(head,'Snout',cream,0,-.06,.149,.086,.113,.143);
+ oval3(head,'Nose',soot,0,-.065,.261,.072,.058,.038);
+ for(let side of [-1,1]){
+  oval3(head,'Eye',blackIron,side*.123,.053,.107,.024,.021,.022,8,5);
+  rod(head,'Ear',chestnut,[side*.086,.058,0],[side*.225,.151,-.078],.049,.019);
+  let prev=[side*.072,.15,0];
+  for(let i=1;i<=11;i++){
+   const a=i*.19,q=[side*(.072+.095*i/11),.15+.465*sin(a),.42*(cos(a)-1)];
+   rod(head,'Ridged horn',i%2?soot:bronze,prev,q,.073-.005*i,.066-.005*i,7);prev=q
+  }
+  for(let z of [-.324,.333]){
+   let x=.131*side,knee=z+(z>0?.026:-.1);
+   oval3(body,'Thigh',chestnut,x,.65,z,.095,.216,.137);
+   rod(body,'Shank',chestnut,[x,.53,z],[x,.274,knee],.066,.037);
+   rod(body,'Fetlock',soot,[x,.274,knee],[x,.063,z],.039,.028);
+   oval3(body,'Hoof',blackIron,x,.045,z+.023,.048,.052,.081,8,4)
+  }
+ }
+ body.remove(head);let g=bakeScenery(body);g.add(head);return {g,head}
+}
+function drawHerd(){
+ const a=visitors[10];if(!a||!present(a)||distance(player,a)>24||combat)return;
+ if(!a.herd)a.herd=[-1,1].map(side=>{
+  let q=safeSpot({x:a.x+side*1.57,s:a.s+1.45},.47,3);
+  if(!q)return null;
+  const r=mountainIbex();r.g.position.set(q.x,floorLevel(q.x,q.s),-q.s);r.g.rotation.y=side*.58;
+  r.g.scale.setScalar(side>0?.78:.96);return r
+ });
+ for(let [i,r] of a.herd.entries())if(r){
+  r.head.rotation.y=.46*sin(now*.87+i*3);r.head.rotation.x=.13+.44*Math.max(0,sin(now*.62+i*3));
+  r.g.updateMatrixWorld();actorTier=gpu?0:2;drawTree(r.g,true);actorTier=0
+ }
+}

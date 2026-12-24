@@ -1,0 +1,43 @@
+@font-face{font-family:Roman;src:url("../game/title.woff2");font-weight:800}
+*{box-sizing:border-box}
+:root{--gold:#e6c588;--paper:#fff2cf;--line:#c9a36163;color-scheme:dark}
+body{margin:0;height:100vh;display:grid;grid-template-rows:64px 1fr 122px;overflow:hidden;color:var(--paper);background:#0b1116;font:16px "Segoe UI",sans-serif}
+header,footer,.status,.actions,.rule,label{display:flex;align-items:center}
+header,footer{z-index:1;padding:0 4.6vw;gap:20px;background:linear-gradient(110deg,#151b20,#0a1016)}
+header{border-bottom:1px solid var(--line);gap:12px}
+header img{width:32px;height:34px;object-fit:contain}
+header span,button.play,h1,.smalltitle,h2{font:800 17px Roman,Georgia,serif}
+small{color:var(--gold);margin-right:auto;border:1px solid var(--line);padding:2px 7px;font-size:12px;letter-spacing:1px}
+button{border:none;cursor:pointer;color:var(--paper);background:transparent;font:inherit;padding:10px 14px;border-radius:2px}
+button:hover{background:#fff2cf13;color:white}
+button:disabled{opacity:.43;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+main{position:relative;display:grid;align-items:center;isolation:isolate}
+main:before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#050d15d9,#07162166 44%,transparent 74%),linear-gradient(transparent 65%,#071014ba),url("../game/cover.webp") 68% 32%/cover}
+.wordmark{width:52vw;text-align:center;text-transform:uppercase;text-shadow:0 4px 10px #0009}
+.smalltitle{font-size:clamp(17px,2vw,27px);letter-spacing:.32em;padding-left:.32em}
+h1{font-size:min(10.3vw,16vh);line-height:1.13;margin:.015em 0 0;letter-spacing:.02em;color:#ffe8b3}
+.rule{justify-content:center;gap:10px;font-size:20px;color:var(--gold);margin-bottom:10px}
+.rule i{height:1px;width:12vw;background:linear-gradient(90deg,transparent,#e6c588)}
+.rule i:last-child{transform:rotate(180deg)}
+.sub{font:normal clamp(14px,1.45vw,20px) Georgia,serif;letter-spacing:.18em;color:var(--gold)}
+footer{border-top:1px solid var(--line);box-shadow:0 -10px 32px #0003;justify-content:space-between}
+.status{gap:12px}
+.status i{height:9px;width:9px;flex-shrink:0;border-radius:50%;background:var(--gold);box-shadow:0 0 12px currentColor}
+body[data-phase=ready] .status i{color:#80c99a;background:currentColor}
+#detail{font-size:14px;color:#bac0c2;margin-top:5px}
+progress{accent-color:var(--gold);width:100%;height:8px}
+.actions{gap:12px;flex-shrink:0}
+#action,#optionsPane button{border:1px solid var(--line);color:var(--gold)}
+button.play{padding:0 24px;height:56px;min-width:18vw;background:linear-gradient(#a43929,#691d16);border:1px solid #ecca8e;box-shadow:inset 0 0 0 3px #5b1616,inset 0 0 0 4px #d5ac6566,0 4px 12px #0006;text-transform:uppercase;letter-spacing:.09em}
+.play em{font-style:normal}
+.play span{font:15px "Segoe UI Symbol",sans-serif;color:#ffdf9d;margin-right:6px}
+.play:hover{filter:brightness(1.16)}
+dialog{background:#141c22;color:var(--paper);border:1px solid var(--gold);max-width:min(86vw,500px);padding:32px 40px;box-shadow:0 20px 80px #000a}
+dialog::backdrop{background:#01070bc9}
+h2{font-size:25px;color:var(--gold);margin:0 0 18px}
+dialog p{white-space:pre-line;color:#d3d6d4;line-height:1.55;font-size:15px}
+#close{position:absolute;top:5px;right:6px;font-size:24px}
+#optionsPane button{width:100%;margin:4px 0}
+input{width:17px;height:17px;accent-color:var(--gold);margin:0 9px 0 0}
+[hidden]{display:none!important}

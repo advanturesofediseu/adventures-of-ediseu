@@ -1,0 +1,299 @@
+// Triangle rasterizer shared by the entire campaign, including browsers without GPU acceleration.
+// Camera basis uses the simulation's +s = -Z convention. Depth is reciprocal camera distance.
+let mapW,mapH,mapData,mapRepeat;
+let verts=new Float32Array(0),matRead,ambientR,ambientG,ambientB,gloss,alphaCut,litActor;
+
+const hiddenAtDistance=new Set(['Ear fold','Purse stud','Thumb','Gold pendant','Fingertip','Finger','Saddle rivet','Whiskers','Stud','Rein','Stirrup leather','Strap buckle','Braided beard']);
+function drawTree(root,actor=false,hurt=0){
+ if(!root.visible)return;
+ if(actor&&actorTier===2&&hiddenAtDistance.has(root.name)){
+  const m=root.matrixWorld.elements;
+  if((m[12]-viewX)*V+(-m[14]-viewS)*U>9)return
+ }
+ if(root.isMesh){
+ let original=root.geometry;
+ if(actor&&actorTier)root.geometry=root.userData.distantHair||simplifyFigure(root,actorTier)||original;
+ drawGeometry(root,actor,hurt);root.geometry=original
+ }
+ for(let i=0;i<root.children.length;i++)drawTree(root.children[i],actor,hurt)
+}
+let stageFade=0;
+let cull=false,vistaPass=false,vistaFade=0,landPass=false,mountainPass=false,waterPass=0;
+const enclosed=new Set(['Limb','Cannon','Hoof','Tail hair','Ribcage and croup','Shoulder','Cheek','Muzzle','Head','Face','Saddlebag','Saddle','Upper arm','Forearm','Thigh','Trunk','Outcrop','Torso','Pastern','Pinna']);
+// Conservative screen-space test for rigid scenery. Test before transforming
+// the vertex array. Leave animated, planted and near-plane geometry alone.
+const sceneryBounds=new WeakMap();
+function sceneryHidden(g,m){
+ const position=g.attributes.position;
+ let box=sceneryBounds.get(g);
+ if(!box||box.version!==position.version||box.position!==position){
+  g.computeBoundingBox();
+  const {min,max}=g.boundingBox;
+  box={version:position.version,position,x:(max.x+min.x)/2,y:(max.y+min.y)/2,z:(max.z+min.z)/2,
+       w:(max.x-min.x)/2,h:(max.y-min.y)/2,l:(max.z-min.z)/2};
+  sceneryBounds.set(g,box)
+ }
+ const {x,y,z,w,h,l}=box;
+ const X=m[12]-viewX+m[0]*x+m[4]*y+m[8]*z,S=-m[14]-viewS-m[2]*x-m[6]*y-m[10]*z,
+       Y=cam.y-m[13]-m[1]*x-m[5]*y-m[9]*z;
+ const side=X*U-S*V,d=X*V+S*U;
+ const span=Math.abs(m[0]*U+m[2]*V)*w+Math.abs(m[4]*U+m[6]*V)*h+Math.abs(m[8]*U+m[10]*V)*l,
+       extent=Math.abs(m[0]*V-m[2]*U)*w+Math.abs(m[4]*V-m[6]*U)*h+Math.abs(m[8]*V-m[10]*U)*l;
+ if(d+extent<.14)return true;
+ if(d-extent<=.14)return false;
+ const dy=Math.abs(m[1])*w+Math.abs(m[5])*h+Math.abs(m[9])*l;
+ const near=F/(d-extent),far=F/(d+extent);
+ const x0=Math.max(0,Math.floor(W*.5+(side-span)*(side<span?near:far))),
+       x1=Math.min(W-1,Math.ceil(W*.5+(side+span)*(side>-span?near:far))),
+       y0=Math.max(0,Math.floor(cam.hz+(Y-dy)*(Y<dy?near:far))),
+       y1=Math.min(H-1,Math.ceil(cam.hz+(Y+dy)*(Y>-dy?near:far)));
+ if(x0>x1||y0>y1)return true;
+ if((x1-x0)*(y1-y0)>12000)return false;
+ const closest=1.0002/(d-extent);
+ for(let row=y0;row<=y1;row++)
+  for(let i=row*W+x0,end=row*W+x1;i<=end;i++)if(depth[i]<closest)return false
+ return true
+}
+function drawGeometry(object,actor,hurt){
+ if(typeof gpu!=="undefined"&&gpu){gpu.queue(object,actor,hurt);return}
+ const shape=object.geometry,info=object.userData.ink,attrs=shape.attributes,
+ xyz=attrs.position.array,normal=attrs.normal.array,uv=attrs.uv.array,indices=shape.index.array;
+ const m=object.matrixWorld.elements;
+ const planted=object.userData.planted&&rootHeights&&m[12]<368&&m[14]>-1088;
+ if(!actor&&!planted&&xyz.length>=216&&sceneryHidden(shape,m))return;
+ matRead=textures[info.source];alphaCut=!!info.cut;
+ let w=mapW=matRead.w,h=mapH=matRead.h;
+ mapData=matRead.data;mapRepeat=!!matRead.repeat;
+ vistaPass=info.source==='vista';vistaFade=object.userData.blend||0;
+ litActor=actor;gloss=info.shine;mountainPass=info.source==='mountain';landPass=mountainPass||info.source==='ground'||typeof info.source==='string'&&info.source.startsWith('atoll');waterPass=info.source==='polarWater'?4:info.source==='ocean'?1:info.source==='falling'?2:info.source==='mire'?3:0;cull=enclosed.has(object.name);
+ let tint=info.tint,k=actor?.974:info.source==='ground'||mountainPass?1:.93;
+ k*=cpuExposure;
+ ambientR=(tint>>16)/255*k*(1-darkness*(actor?.24:.45)+hurt*.92);
+ ambientG=(tint>>8&255)/255*k*(1-darkness*(actor?.136:.29));
+ ambientB=(tint&255)/255*k*(1.02+darkness*(actor?.1:.013));
+ let count=xyz.length/3;if(verts.length<(count+6)*7)verts=new Float32Array((count+6)*7);
+ const b=verts,offsetX=m[12]-viewX,offsetS=-m[14]-viewS,offsetY=cam.y-m[13];
+ const sx=1/Math.hypot(m[0],m[1],m[2]),sy=1/Math.hypot(m[4],m[5],m[6]),sz=1/Math.hypot(m[8],m[9],m[10]);
+ // Transform lighting directions once for each draw, including nonuniform scales.
+ const ax=m[0]*sx,ay=m[1]*sx,az=m[2]*sx,bx=m[4]*sy,by=m[5]*sy,bz=m[6]*sy,cx=m[8]*sz,cy=m[9]*sz,cz=m[10]*sz;
+ const half=gloss>.4&&actor?1/Math.sqrt(2+1.252*V+.72*U):0;
+ let left=0,right=0,front=0,top=0,bottom=0;
+ for(let n=0,a=0,d=0;n<count;n++,a+=3,d+=7){
+ let x=xyz[a],y=xyz[a+1],z=xyz[a+2];
+ let X=offsetX+m[0]*x+m[4]*y+m[8]*z,S=offsetS-m[2]*x-m[6]*y-m[10]*z,Y=offsetY-m[1]*x-m[5]*y-m[9]*z;
+ if(planted&&y<.145){
+  const w=clamp((.145-y)/.071,0,1);
+  Y-=(rootLevel(X+viewX,S+viewS)-m[13])*w*w*(3-2*w)
+ }
+ let side=X*U-S*V,dist=X*V+S*U;
+ let inv=1/Math.max(.14,dist),px=W*.5+F*side*inv;
+ b[d]=px;b[d+1]=cam.hz+F*Y*inv;b[d+2]=inv;b[d+3]=uv[2*n]*w*inv;b[d+4]=uv[2*n+1]*h*inv;b[d+6]=dist;
+ if(b[d+1]<0)top++;if(b[d+1]>H)bottom++;if(px<0)left++;if(px>=W)right++;if(dist>.14)front++;
+ if(info.source==='ground'||mountainPass){b[d+5]=.83-.4*normal[a]+.23*normal[a+2]+.16*normal[a+1];continue}
+ x=normal[a];y=normal[a+1];z=normal[a+2];
+ const nx=x*ax+y*bx+z*cx,ny=x*ay+y*by+z*cy,nz=x*az+y*bz+z*cz;
+ let sun=-.626*nx+.692*ny+.36*nz,view=nz*U-nx*V;
+ let rim=Math.max(0,1-Math.abs(view)),spec=Math.max(0,view*.86+ny*.38-nx*.32);
+ spec=Math.min(1,spec);let sixth=spec*spec*spec;sixth*=sixth;
+ let value=(actor?.703:.689)+.39*Math.max(sun,0)+.153*ny+.16*Math.max(view,0)+.196*rim*rim+gloss*(.12+.48*sixth*sixth+.07*rim);
+ if(half){
+  let reflection=clamp((view+sun)*half,0,1);
+  let a=reflection*reflection;a*=a;a*=a;a*=a;value+=gloss*.29*a*a
+ }
+ if(info.cut)value=.79+.29*Math.abs(sun);
+ b[d+5]=value
+ }
+ if(top===count||bottom===count||left===count||right===count||!front)return;
+ for(let n=0;n<indices.length;n+=3){
+ let i=indices[n]*7,j=indices[n+1]*7,k=indices[n+2]*7;
+ if((b[i+1]<0&&b[j+1]<0&&b[k+1]<0)||(b[i+1]>H&&b[j+1]>H&&b[k+1]>H)||(b[i]<0&&b[j]<0&&b[k]<0)||(b[i]>W&&b[j]>W&&b[k]>W))continue;
+ if(b[i+6]>.14&&b[j+6]>.14&&b[k+6]>.14)rasterTri(b,i,j,k);
+ else if(b[i+6]>.14||b[j+6]>.14||b[k+6]>.14)clipNear(b,i,j,k,count*7)
+ }
+}
+function clipNear(b,i,j,k,base){
+ let points=[],a=k;
+ for(let c of [i,j,k]){
+ let za=b[a+6],zc=b[c+6];
+ if((zc>.14)!==(za>.14)){
+ let t=(.14-za)/(zc-za),u=1-t;
+ for(let n=0;n<=4;n++){
+ let origin=n===0?W*.5:n===1?cam.hz:0;
+ b[base+n]=origin+((b[a+n]-origin)*u/b[a+2]+(b[c+n]-origin)*t/b[c+2])/.14
+ }
+ b[base+5]=b[a+5]*u+b[c+5]*t;b[base+6]=.14;points.push(base);base+=7
+ }
+ if(zc>.14)points.push(c);a=c
+ }
+ for(let m=2;m<points.length;m++)rasterTri(b,points[0],points[m-1],points[m])
+}
+function rasterTri(b,i,j,k){
+ let x=b[i],y=b[i+1],x1=b[j],y1=b[j+1],x2=b[k],y2=b[k+1];
+ let u0=Math.max(0,Math.ceil(Math.min(x,x1,x2))),u1=Math.min(W-1,Math.floor(Math.max(x,x1,x2))),v0=Math.max(0,Math.ceil(Math.min(y,y1,y2))),v1=Math.min(H-1,Math.floor(Math.max(y,y1,y2)));
+ if(u0>u1||v0>v1)return;
+ let dx=x1-x,dy=y1-y,ex=x2-x,ey=y2-y,D=dx*ey-dy*ex;if(Math.abs(D)<(landPass?1e-8:.01))return;
+ // Back faces of opaque, closed forms cannot contribute to the image.
+ if(cull&&D>0)return;
+ let ax=ey/D,ay=-ex/D,bx=-dy/D,by=dx/D;
+ let z=b[i+2],za=b[j+2]-z,zb=b[k+2]-z,u=b[i+3],ua=b[j+3]-u,ub=b[k+3]-u,v=b[i+4],va=b[j+4]-v,vb=b[k+4]-v;
+ let l=b[i+5],la=b[j+5]-l,lb=b[k+5]-l,tw=mapW,th=mapH,data=mapData;
+ let longEdge=u1-u0>14&&v1-v0>5;
+ let horizontal=longEdge&&Math.abs(y1-y)>.001&&Math.abs(y2-y)>.001&&Math.abs(y2-y1)>.001;
+ let m01=dx/dy,m02=ex/ey,m12=(x2-x1)/(y2-y1);
+ for(let h=v0;h<=v1;h++){
+ let lo=u0,hi=u1;
+ if(horizontal){
+ let a=x+(h-y)*m01,e=x+(h-y)*m02,c=x1+(h-y1)*m12;
+ if((y-h)*(y1-h)>0)a=c;
+ if((y-h)*(y2-h)>0)e=c;
+ lo=Math.max(lo,Math.floor(Math.min(a,e)));hi=Math.min(hi,Math.ceil(Math.max(a,e)))
+ }
+ let q=(lo-x)*ax+(h-y)*ay,t=(lo-x)*bx+(h-y)*by;
+ for(let col=lo,n=h*W+col;col<=hi;col++,q+=ax,t+=bx,n++){
+ if(q<-.00004||t<-.00004||q+t>1.00004)continue;
+ let iz=z+q*za+t*zb;if(depth[n]>=iz)continue;let d=1/iz;
+ let tx=(u+q*ua+t*ub)*d,ty=(v+q*va+t*vb)*d;
+ // Atlas edge samples must leave space for the bilinear neighbours.
+ if(mapRepeat){tx-=Math.floor(tx/tw)*tw;ty-=Math.floor(ty/th)*th}
+ if(tw>1){
+  const pad=(litActor||tw===2048||mapRepeat)?1.001:.001;
+  tx=Math.min(tw-pad,Math.max(0,tx));ty=Math.min(th-pad,Math.max(0,ty))
+ }
+ let idx=tw===1?0:(ty|0)*tw+(tx|0),c=data[idx];
+ let r=c&255,g=c>>8&255,bl=c>>16&255;
+ if(alphaCut&&(r+g+bl>594&&Math.min(r,g,bl)>154||!(c>>>31)))continue;
+ let seaSurface=waterPass===1||tw===2048&&c>>>24===4;
+ if(seaSurface){
+ let lateral=(col-W*.5)*d/F,X=viewX+d*V+lateral*U,S=viewS+d*U-lateral*V;
+ if(d>87){r=30;g=80;bl=97}else{
+ let ripple=sin(S*.77+X*.33+now*.78),v=sin(X*.76+S*.13+1.2*ripple-now*.71)+.54*sin(S*1.44-X*.57+now)+.21*sin(X*3+S*4+now*2)*clamp((32-d)/22,0,1);
+ v*=clamp((87-d)/67,0,1);
+ let foam=Math.max(0,v-.87)*clamp((48-d)*.035,0,1);
+ r=30+v*7+foam*58;g=80+v*10+foam*59;bl=97+v*13+foam*62}
+ }else if(waterPass===3){
+  const side=(col-W*.5)*d/F,X=viewX+d*V+side*U,Z=-viewS-d*U+side*V;
+  const wave=sin(4.2*X+9*Z+now*1.3)+.48*sin(8*X-16*Z+now);
+  const line=sin(2.1*X+.45*Z+.31*wave)+.51*sin(6.7*X-.71*Z+.41*wave);
+  const k=.48*clamp((line+.45)/1.99,0,1)+.19*clamp((wave-1.1)/.38,0,1);
+  r=9+105*k;g=27+159*k;bl=29+111*k
+ }else if(waterPass===4){
+  const side=(col-W*.5)*d/F,X=viewX+d*V+side*U,Z=-viewS-d*U+side*V;
+  const warp=sin(X*1.8+Z*2.2+now)+cos(X*3.1-Z*1.45-now*.53);
+  const ripple=sin(X*3+Z*9+now*2.2+warp*2.3)+.7*sin(X*6-Z*15+now*1.6+warp*3);
+  const glint=seaSmooth((ripple-1.45)/.25)*52*seaSmooth((35-d)/28),chop=ripple+.46*warp;
+  r+=5*chop+glint;g+=8*chop+glint;bl+=9*chop+glint
+ }else if(waterPass){
+ let wave=waterPass===1?sin(tx*.32+ty*.43+now*.9)+sin(tx*.21-ty*.28+now*1.2):sin(tx*.77+ty*.21-now*9)+sin(tx*.43-ty*.38+now*13);let foam=Math.max(0,wave-.88);r+=wave*8+foam*29;g+=wave*9+foam*24;bl+=wave*10+foam*13;
+ }else if(mountainPass||tw===2048&&c>>>24>=5){
+  const lateral=(col-W*.5)*d/F,X=viewX+d*V+lateral*U,S=viewS+d*U-lateral*V;
+  const Y=cam.y+(cam.hz-h)*d/F;
+  let stone=mountainPass?g/255:((c>>>24)-5)/250,cover=mountainPass?r/255:g/255;
+  let trail=mountainPass?0:r/255,light=mountainPass?1:bl/186;
+  if(!mountainPass&&d<65){
+   const a=data[idx+1],b=data[idx+tw],e=data[idx+tw+1];
+   if(a>>>24>=5&&b>>>24>=5&&e>>>24>=5){
+    const u=tx-(tx|0),v=ty-(ty|0),w0=(1-u)*(1-v),w1=u*(1-v),w2=(1-u)*v,w3=u*v;
+    cover=(g*w0+(a>>8&255)*w1+(b>>8&255)*w2+(e>>8&255)*w3)/255;
+    stone=((c>>>24)*w0+(a>>>24)*w1+(b>>>24)*w2+(e>>>24)*w3-5)/250;
+    trail=(r*w0+(a&255)*w1+(b&255)*w2+(e&255)*w3)/255;
+    light=(bl*w0+(a>>16&255)*w1+(b>>16&255)*w2+(e>>16&255)*w3)/186
+   }
+  }
+  const detail=clamp(1-d/125,0,1),broad=clamp(1-d/495,0,1);
+  const cell=(X*42&511)+((S*68.25&511)<<9);
+  const grass=textures.grass[cell],soil=textures.mud[cell];
+  const slate=textures.slate[((X*53+Y*18)&511)+(((Y*45-S*40)&511)<<9)];
+  const grit=((soil&255)-100)*detail,patch=((textures.mud[(X*7&511)+((S*11.4&511)<<9)]&255)-100)*broad;
+  const frost=clamp(cover+(patch*.0038+grit*.0014)*cover*(1-cover)*4,0,1);
+  const exposed=clamp(stone+(patch*.002+grit*.001)*stone*(1-stone)*4,0,1)*(1-trail*.8);
+  const tint=(1-exposed)*(1-trail),shade=(1-exposed)*trail;
+  const grain=(grit*.096+patch*.074-58*trail);
+  r=(tint*(79+((grass&255)*.87-79)*detail)+shade*(102+grit)+exposed*(91+((slate&255)-97)*.61*broad))*(1-frost)+(196+grain)*frost;
+  g=(tint*(93+((grass>>8&255)*.87-93)*detail)+shade*(81+grit)+exposed*(101+((slate>>8&255)-100)*.61*broad))*(1-frost)+(215+grain)*frost;
+  bl=(tint*(58+((grass>>16&255)*.87-58)*detail)+shade*(63+grit)+exposed*(111+((slate>>16&255)-104)*.61*broad))*(1-frost)+(231+grain)*frost;
+  r*=light;g*=light;bl*=light
+ }else if(tw===2048){
+ let px=tx-(tx|0),py=ty-(ty|0),m=data[idx+1],a=data[idx+tw],e=data[idx+tw+1];
+ let lgt=((bl*(1-px)+(m>>16&255)*px)*(1-py)+((a>>16&255)*(1-px)+(e>>16&255)*px)*py)/186;
+ let type=c>>>24,trail=r/255,woods=g/255;
+ let scale=21;
+ let u=tx*scale,v=ty*scale;
+ let cell=(u&511)+((v&511)<<9);
+ let fine=textures.mud[((u*2.31&511)+((v*2.31&511)<<9))]&255;
+ let grain=(fine-94)*.21*clamp(1.37-d*.065,0,1);
+ // Smooth the road edge between coarse samples.
+ trail=((r*(1-px)+(m&255)*px)*(1-py)+((a&255)*(1-px)+(e&255)*px)*py)/255;
+ if(type===4||type===3){
+ let wave=sin(tx*.57+ty*.91+now*1.1)+sin(tx*1.07+ty*1.6+now*.7);
+ let crest=Math.max(0,wave-.92),sea=type===4;
+ r=(sea?29:22)+wave*6+crest*52;g=(sea?82:103)+wave*10+crest*49;bl=(sea?111:107)+wave*11+crest*43;
+ lgt+=.43+Math.max(0,grain)*.012;
+ }else{
+ let rock=type===2||lgt<.09;
+ let soil=rock?textures.slate[cell]:textures.mud[cell],leaf=textures.leaves[cell],grass=textures.grass[cell];
+ let mix=rock?1:clamp(trail+(fine-94)*.0028,0,1);
+ let f=(1-mix)*woods,bg=(1-mix-f)*.87;
+ r=(soil&255)*mix+(leaf&255)*f+(grass&255)*bg;
+ g=(soil>>8&255)*mix+(leaf>>8&255)*f+(grass>>8&255)*bg;
+ bl=(soil>>16&255)*mix+(leaf>>16&255)*f+(grass>>16&255)*bg;
+ if(type===1){
+  let snow=clamp(woods+(fine-96)*.001,0,1),grain2=(fine-108)*.12;
+  r+=(189+grain2-57*trail-r)*snow;
+  g+=(208+grain2-59*trail-g)*snow;
+  bl+=(225+grain2-56*trail-bl)*snow
+ }
+ }
+ r=Math.max(0,(r+grain)*lgt);g=Math.max(0,(g+grain)*lgt);bl=Math.max(0,(bl+grain)*lgt)
+ }
+else if(litActor&&tw!==1){
+ let px=tx-(tx|0),py=ty-(ty|0),m=data[idx+1],a=data[idx+tw],e=data[idx+tw+1];
+ r=(r*(1-px)+(m&255)*px)*(1-py)+((a&255)*(1-px)+(e&255)*px)*py;
+ g=(g*(1-px)+(m>>8&255)*px)*(1-py)+((a>>8&255)*(1-px)+(e>>8&255)*px)*py;
+ bl=(bl*(1-px)+(m>>16&255)*px)*(1-py)+((a>>16&255)*(1-px)+(e>>16&255)*px)*py;
+ }
+ let shade=seaSurface||waterPass===3?1.07:l+q*la+t*lb;
+ if(!seaSurface&&roomMix)shade*=.86+.21*clamp(1-d/11,0,1);
+
+ if(mireMix&&tw===2048){r*=1-.46*mireMix;g*=1-.19*mireMix;bl*=1-.35*mireMix}
+ if(landPass&&!mountainPass&&!seaSurface&&d>40&&tw===2048&&c>>>24===0){
+  const k=clamp((d-40)/190,0,1),trail=(c&255)/255,grove=(c>>8&255)/255;
+  r+=(78+trail*35-19*grove-r)*k;g+=(94-trail*8-26*grove-g)*k;bl+=(57+trail*11-10*grove-bl)*k
+ }
+ let rgb=clamp(r*ambientR*shade,0,255)|clamp(g*ambientG*shade,0,255)<<8|clamp(bl*ambientB*shade,0,255)<<16;
+ if(stageFade&&((col*37+h*53)&127)<stageFade*128)continue;
+ let fade=0,fog=hazeLUT[Math.min(2047,d*12|0)];
+ if(vistaPass){
+  const side=(col-W*.5)/F,radius=d*Math.sqrt(1+side*side);
+  fog=vistaFog[Math.min(1500,radius|0)];fade=vistaFade
+ }
+ if(landPass||seaSurface){
+  const side=(col-W*.5)/F,radius=d*Math.sqrt(1+side*side);
+  fog=landFog[Math.min(1500,radius|0)];
+  if(mountainPass&&radius>1070&&h<cam.hz)fade=seaSmooth((radius-1070)/420);
+  if(seaSurface){
+   fog=Math.min(199,Math.max(25,radius*.72+darkness*72));
+   if(radius>280)fog+=(255-fog)*seaSmooth((radius-280)/900)
+  }
+ }
+ if(mireMix&&d>4.8)fog+=(255-fog)*mireMix*mireHaze[Math.min(511,(d-4.8)*8|0)];
+ depth[n]=iz;
+ const result=mixColor(rgb,fog|0);
+ if(fade){
+  const bg=pixels[n],k=1-fade;
+  pixels[n]=0xff000000|((bg&255)*fade+(result&255)*k)|(((bg>>8&255)*fade+(result>>8&255)*k)<<8)|(((bg>>16&255)*fade+(result>>16&255)*k)<<16)
+ }else pixels[n]=result
+ }}
+}
+const mireHaze=Float32Array.from({length:512},(_,i)=>1-Math.exp(-i*.008));
+const landFog=new Uint8Array(1501),vistaFog=new Uint8Array(1501);
+const hazeLUT=new Int32Array(2048),fogTables=[new Int32Array(2048),new Int32Array(2048)],fogKeys=[-1,-1];
+function setHaze(hero=false){
+ const i=+hero,key=Math.round(darkness*500);
+ if(!hero&&fogKeys[0]!==key)for(let d=0;d<=1500;d++){
+  vistaFog[d]=255*(1-Math.exp(-d*(.00079+darkness*.005))*(1-seaSmooth((d-1120)/370)));
+  landFog[d]=255*(1-Math.exp(-d*(.00105+darkness*.0048))*(1-seaSmooth((d-1070)/420)));
+ }
+ if(fogKeys[i]===key){hazeLUT.set(fogTables[i]);return}
+ for(let j=0;j<hazeLUT.length;j++)hazeLUT[j]=256*(1-Math.exp(-Math.max(0,j/12-(hero?8:3.5))*(hero?.004+darkness*.018:.003+darkness*.028)))|0
+ fogTables[i].set(hazeLUT);fogKeys[i]=key
+}
