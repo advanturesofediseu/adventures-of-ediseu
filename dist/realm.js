@@ -679,6 +679,22 @@ function speakingNearby(p){
  }
  return false
 }
+// Follow the hoof clock between 60 Hz gait samples. Two beats per
+// trot become a longer lift and a short landing kick at full gallop.
+const saddleView={rise:0,sway:0,pitch:0};
+function ridingCamera(p){
+ const v=saddleView;
+ v.rise=v.sway=v.pitch=0;
+ if(!p.mounted||p.flight||p.launch||p.rear||p.speed<.45)return v;
+ const speed=p.saddleSpeed??p.speed;
+ const t=(p.ridePhase||0)+2*pi*p.speed*ambientDebt/horseStride(speed);
+ const weight=seaSmooth((p.speed-.45)/5.85),fast=gallopBlend(speed);
+ const trot=weight*(1-fast),run=weight*fast,g=t-2*pi*leadStart;
+ v.rise=-.036*trot*cos(2*t-.32)+run*(.091*sin(g-.32)-.026*cos(3*g));
+ v.sway=.022*trot*sin(t)+run*(.059*sin(g+.48)+.012*sin(2*g));
+ v.pitch=.002*trot*sin(2*t)+run*(.004*cos(g)-.002*sin(3*g));
+ return v
+}
 function paintWorld(dt){
  let p=player,z=combat?1:fieldZoom;
  let inside=inRoyalHall(p.x,p.s),zoom=(inside?3.1:p.mounted?5.58:4.28)*z+surge*(camp===3?3.12:1.8),shoulder=.404*z+surge*.48;
@@ -729,10 +745,12 @@ function paintWorld(dt){
   shoulder=.25+.96*seaSmooth((depth-3.35)/1.6);
   height=clamp(height+.1,1.56,2.28)
  }
- ;[zoom,shoulder]=cameraBoom(p,cameraYaw,zoom,shoulder,dt);
+ const rideView=ridingCamera(p);
+ ;[zoom,shoulder]=cameraBoom(p,cameraYaw,zoom,shoulder+rideView.sway,dt);
  let near=clamp((2.5-zoom)/1.5,0,1);
  let hz=.36-surge*.067+shake*(rand()-.5)-(fieldHeight+.22*near)*F/(zoom*H);
- height+=(1.6+.58*riding-height)*near;
+ height+=(1.6+.58*riding-height)*near+rideView.rise*(1-near);
+ hz+=rideView.pitch*(1-near);
  if(igloo)hz=clamp(.41-fieldHeight*F/(Math.max(zoom,1)*H),.16,.68);
  if(cottage)hz=clamp(hz,.19,.61);
  if(p.eagle)return paintFlight(p,dt,zoom,shoulder,height,hz);

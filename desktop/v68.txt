@@ -1,0 +1,1 @@
+Walk up and press E within 4 m of your horse to mount quietly. Farther away, E still calls your horse. Release movement to coast or hold S, Down Arrow or pull back on the stick to brake. Riding camera movement follows the hoofbeats, building from a light sway at a walk to a stronger bounce at a gallop.

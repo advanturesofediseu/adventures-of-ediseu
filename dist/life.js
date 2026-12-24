@@ -118,7 +118,7 @@ function resetLife(){
  snowTracks.length=0;trackIndex=0;companionMount=null;rideTransition=null;hoofClock=0;breathClock=3.5;stopAmbient();
  if(!folk.length){
  const people=[
- ['Giorgi','გიორგი',5,8,'Stable keeper','მეჯინიბე','Press E to call your horse. Stay in a clear place while he approaches.','დაუსტვინე E ღილაკით, ცხენი მოვა.'],
+ ['Giorgi','გიორგი',5,8,'Stable keeper','მეჯინიბე','Press E beside your horse to mount, or from farther away to call it.','ახლოს E ღილაკით ცხენზე შეჯდები, შორიდან კი დაუძახებ.'],
  ['Tamar','თამარი',-12,35,'Healer','მკურნალი','The old seals still hold a secret. Take a remedy for the journey.','ძველი ბეჭდები საიდუმლოს ინახავს. წამალი წაიღე.'],
  ['Lado','ლადო',18,65,'Watchman','გუშაგი','The watchtower road is dangerous. Keep your blade ready.','კოშკის გზა საშიშია. მზად იყავი.'],
  ['Davit','დავითი',-105,62,'Royal guard','სამეფო მცველი','Welcome to Ksani. Keep the peace within these walls.','კეთილი იყოს შენი მობრძანება ქსანში.'],
@@ -203,12 +203,69 @@ function flankClear(q,p){
  const other=p===player?saba:player,h=p===player?companionMount:horseState;
  if(other&&distance(q,other)<(other.mounted?1.26:.84))return false;
  if(h&&h.state!=='ridden'&&distance(q,h)<1.03)return false;
- return !folk.concat(visitors,crownPeople).some(a=>distance(a,q)<.8)
+ for(let i=0;i<3;i++){
+  const group=i===0?folk:i===1?visitors:crownPeople;
+  for(let j=0;j<group.length;j++)if(distance(group[j],q)<.8)return false
+ }
+ return true
 }
 function setTransition(h,tr){
  h.transition=tr;if(h===horseState)rideTransition=tr
 }
-function whistleHorse(p=player,h=horseState){
+const nearbyMountRange=4;
+function startMount(p,h,side){
+ setTransition(h,{type:'on',time:0,hx:h.x,hs:h.s,dx:p.x-h.x,dz:p.s-h.s,side,startAngle:p.angle});
+ h.state='mounting';p.mountBlend=0;p.speed=0;
+ if(p===player)p.swordBlend=0;
+ localSound(h,'saddle',p===player?.44:.21,9)
+}
+// A parked horse keeps its position and bearing. Approach the nearer
+// stirrup, stepping around the muzzle or rump when arriving end-on.
+function mountParked(p,h){
+ const c=cos(h.angle),b=sin(h.angle),x=p.x-h.x,z=p.s-h.s;
+ const lateral=x*c+z*b,along=z*c-x*b,near=lateral<0?-1:1;
+ const level=floorLevel(h.x,h.s);
+ if(inSnowHome(h)||inCottage(h)||palaceGround(h.x,h.s))return false;
+ for(const side of [near,-near]){
+  if(side!==near&&Math.abs(lateral)>.45&&Math.abs(along)<1.6)continue;
+  const q={x:h.x+side*1.14*c,s:h.s+side*1.14*b};
+  if(!flankClear(q,p)||!freeLine(h,q,.43)||palaceGround(q.x,q.s)||inCottage(q)||inSnowHome(q)||
+     Math.abs(floorLevel(q.x,q.s)-level)>.65)continue;
+  let corner=null;
+  if((side*lateral<.86||side!==near)&&Math.abs(along)>.78){
+   const offset=Math.sign(along)*Math.min(Math.abs(along),1.63);
+   corner={x:q.x-b*offset,s:q.s+c*offset};
+   if(!freeLine(p,corner,.43)||!flankClear(corner,p))continue
+  }
+  if(!freeLine(corner||p,q,.43))continue;
+  h.speed=p.whistle=0;
+  if(distance(p,q)<.19)startMount(p,h,side);
+  else setTransition(h,{type:'walk',time:0,side,corner,q,pace:0});
+  if(p===player)callPartner(true,true);
+  return true
+ }
+ return false
+}
+function walkToMount(dt,p,h,tr){
+ const target=tr.corner||tr.q,d=distance(p,target);
+ if(tr.time>3.5||!flankClear(tr.q,p)){
+  p.speed=0;setTransition(h,null);haltCall(h);
+  if(p===player){callPartner(false);announce(L('Move beside the saddle','უნაგირს მიუახლოვდი'))}
+  return
+ }
+ if(d<.04){
+  if(tr.corner){tr.corner=null;p.speed=0}
+  else startMount(p,h,tr.side);
+  return
+ }
+ const dx=target.x-p.x,dz=target.s-p.s;
+ const turn=steerYaw(p,Math.atan2(-dx,dz),dt*8);
+ tr.pace=Math.min(tr.pace+dt*12,2.65,tr.corner?3:Math.sqrt(17*d));
+ const step=Math.min(d,dt*tr.pace*clamp(cos(turn),0,1)),x=p.x,s=p.s;
+ move(p,dx*step/d,dz*step/d);
+ p.speed=Math.hypot(p.x-x,p.s-s)/dt
+}
+function whistleHorse(p=player,h=horseState,quiet=false){
  const main=p===player;
  if(!h||h.transition||p.flight)return;
  p.bank=0;
@@ -227,6 +284,11 @@ function whistleHorse(p=player,h=horseState){
   tell(L('Move to level ground to dismount','ჩამოსასვლელად სწორ ადგილზე გადადი'));return
  }
  if(h.state==='coming'||h.state==='aligning'){tell(L('Your horse is coming','ცხენი მოდის'));return}
+ if(distance(p,h)<=nearbyMountRange){
+  if(p.attack>.08)return;
+  if(!mountParked(p,h))tell(L('Move beside the saddle','უნაგირს მიუახლოვდი'));
+  return
+ }
  if(distance(p,h)>32||!walkRoute(h,p,.53)){
   for(let j=0;j<12;j++){
    let angle=heading+j*2.4,q=safeSpot({x:p.x-sin(angle)*12,s:p.s-cos(angle)*12},.75,2);
@@ -234,7 +296,10 @@ function whistleHorse(p=player,h=horseState){
   }
  }
  Object.assign(h,{state:'coming',callTime:0,speed:0,dock:null,route:null,settling:false,retry:0,blocked:0,ridePhase:h.phase,saddleSpeed:0,lastHorseSpeed:0,contacts:null,finalBearing:null,travelTurn:0});
- p.whistle=.85;localSound(p,'whistle',main?.65:.28,16,main?1:1.19);if(main)callPartner(true);tell(L('Your horse is coming','ცხენი მოდის'),2.4)
+ h.quiet=quiet;
+ if(!quiet){p.whistle=.85;localSound(p,'whistle',main?.65:.28,16,main?1:1.19)}
+ if(main)callPartner(true);
+ tell(L('Your horse is coming','ცხენი მოდის'),2.4)
 }
 function dockHorse(h,p){
  let candidates=[];
@@ -282,6 +347,7 @@ function mountTick(dt,p=player,h=horseState){
  }
  if(h.transition){
   let tr=h.transition;tr.time+=dt;
+  if(tr.type==='walk'){walkToMount(dt,p,h,tr);return true}
   const time=clamp(tr.time/1.28,0,1),q=time*time*(3-2*time);
   const progress=tr.type==='on'?time:1-time;
   // Keep the rider planted while guiding the blade into the belt. Mirror on exit.
@@ -296,7 +362,7 @@ function mountTick(dt,p=player,h=horseState){
   p.speed=0;
   if(tr.time>=1.28){
    p.mounted=tr.type==='on';if(p.mounted)p.angle=h.angle;delete p.mountBlend;delete p.stirrup;delete p.gettingOff;delete p.swordBlend;h.state=p.mounted?'ridden':'waiting';p.ridePhase=h.phase;
-   p.gait=0;p.saddleSpeed=0;p.lastHorseSpeed=0;p.contacts=null;p.whistle=0;h.dock=null;h.route=null;h.speed=0;
+   p.reinBrake=false;p.gait=0;p.saddleSpeed=0;p.lastHorseSpeed=0;p.contacts=null;p.whistle=0;h.dock=null;h.route=null;h.speed=0;
    setTransition(h,null);if(main)checkpoint()
   }
   return true
@@ -307,7 +373,7 @@ function mountTick(dt,p=player,h=horseState){
  if(p.roof||p.traverse||palaceGround(p.x,p.s)||h.callTime>26||h.retry>3){
   haltCall(h);if(main)announce(L('Call again on open ground','თავისუფალ ადგილზე დაუძახე'));return false
  }
- if(was<.58&&h.callTime>=.58)localSound(h,'neigh',main?.29:.17,16,main?.97:1.09);
+ if(!h.quiet&&was<.58&&h.callTime>=.58)localSound(h,'neigh',main?.29:.17,16,main?.97:1.09);
  // Stop the rider for the last few strides. Replanning continuously against
  // held movement used to leave the horse parked behind the player.
  if(p.dodge>0||p.attack>.08){h.settling=false;h.dock=null;h.speed=0;return false}
@@ -335,8 +401,7 @@ function mountTick(dt,p=player,h=horseState){
  }else{
   h.state='aligning';h.speed=0;
   if(Math.abs(steerYaw(h,q.angle,dt*2.4))<.055&&p.speed<.18){
-   setTransition(h,{type:'on',time:0,hx:h.x,hs:h.s,dx:p.x-h.x,dz:p.s-h.s,side:q.side,startAngle:p.angle});
-   h.state='mounting';p.mountBlend=0;if(main)p.swordBlend=0;localSound(h,'saddle',main?.44:.21,9)
+   startMount(p,h,q.side)
   }
  }
  return h.settling||!!h.transition
@@ -823,10 +888,10 @@ function partnerHorse(){
  }
  return h
 }
-function callPartner(on){
+function callPartner(on,quiet=false){
  const h=partnerHorse();if(!h)return;
  if(saba.wait)return;
- h.request={on,after:now+(on?.34:.16)};
+ h.request={on,quiet,after:now+(on?.34:.16)};
  saba.path=null;saba.routeTime=0;saba.speed=0
 }
 function resetArcherAim(a){a.drawing=false;a.shot=1.05;a.aimYaw=0}
@@ -886,7 +951,7 @@ function partnerTick(dt){
  if(req&&!h.transition&&req.after<=now){
   h.request=null;
   if(req.on!==a.mounted){
-   a.speed=0;whistleHorse(a,h)
+   a.speed=0;whistleHorse(a,h,req.quiet)
   }else if(!req.on)haltCall(h)
  }
  if(mountTick(dt,a,h)){a.path=null;a.routeTime=0;return true}
@@ -932,7 +997,7 @@ function riderJump(){
  const a=player;
  if(!a.mounted||a.rear>0||a.flight||combat||rideTransition||a.jumpReady>now||palaceGround(a.x,a.s))return;
  if(a.tired||a.endurance<12){announce(L('Let your horse rest','დაასვენე ცხენი'));return}
- let [x,s]=input(),n=Math.hypot(x,s);
+ let [x,s]=input(),n=a.reinBrake?0:Math.hypot(x,s);
  // Releasing W between physics frames must not turn a gallop into a standing jump.
  let pace=Math.max(a.speed,n>.06?(keys.KeyX?2.3:keys.ShiftLeft||keys.ShiftRight?10:5.5):0);
  let angle=a.angle;

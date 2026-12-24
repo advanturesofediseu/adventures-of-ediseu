@@ -629,7 +629,7 @@ function follow(dt,target){
  if(partnerTick(dt)||a.wait&&!combat){
   if(!a.flight&&a.wait)a.speed=0;
   if(!a.speed&&!a.flight){a.saddleSpeed=0;a.bank=0}
-  advanceWalk(a,0,dt);return
+  advanceWalk(a,companionMount?.transition?.type==='walk'?a.speed*dt:0,dt);return
  }
 
  let gap=distance(p,a);
@@ -791,6 +791,7 @@ function update(dt,draw=true,elapsed=dt,frameDt=dt){
  if(player.reeling&&((player.reeling.t+=dt)>.72||player.attack||player.guard||player.mounted||player.eagle||player.traverse||player.fishing))player.reeling=null;
  if(ambientDt&&player.s>986&&player.x<390&&typeof polarTick==='function')polarTick(ambientDt);
  satchel?.tick(elapsed);meteorTick(elapsed);if(offshore){seaTick(dt,draw,frameDt);return}if(voyage?.tour){riverTour.tick(dt,draw);return}if(voyage){riverTick(dt,draw);return}let p=player;let ridingLocked=p.launch||mountTick(dt);p.rear=Math.max(0,(p.rear||0)-dt);if(p.rear)ridingLocked=true;
+ const mountStep=rideTransition?.type==='walk'?p.speed*dt:0;
  if(toastTime>0&&(toastTime-=dt)<=0)$('toast').textContent='';
  if(barkTime>0&&(barkTime-=dt)<=0)$('bark').hidden=true;
  if(p.launch){
@@ -828,7 +829,15 @@ function update(dt,draw=true,elapsed=dt,frameDt=dt){
  }
  let dash=(keys.ShiftLeft||keys.ShiftRight)&&p.stamina>2&&!p.guard&&(x||z)&&!combat;
  if(p.tired&&p.endurance>=28)p.tired=false;
- if(p.mounted&&p.tired)dash=false;
+ // Pull back while moving to set the reins. Keep them set through
+ // standstill until release. A fresh backward input at rest can turn.
+ const pull=keys.KeyS||keys.ArrowDown?1:clamp((-stickY-.17)/.83,0,1);
+ if(p.mounted&&!p.flight&&!ridingLocked){
+  if(!pull)p.reinBrake=false;
+  else if(!p.pullHeld&&p.speed>.18)p.reinBrake=true;
+  p.pullHeld=pull>0;
+  if(p.tired||p.reinBrake||keys.KeyX)dash=false
+ }else p.pullHeld=p.reinBrake=false;
  let vel=p.mounted?dash?gallopSpeed:keys.KeyX?2.3:6.3:combat?3.1:2.06;
  if(!combat&&!ridingLocked&&onFoot(p)&&(x||z))vel=runningPace(p,dash,dt);
  else{
@@ -844,16 +853,20 @@ function update(dt,draw=true,elapsed=dt,frameDt=dt){
  if(p.guard)vel*=.45;if(p.attack>.12)vel*=.6;
  if(p.dodge>0&&!ridingLocked){x=p.dx;z=p.dz;vel=p.mounted?17:9}
  if(p.mounted&&!p.flight&&!ridingLocked){
-  let throttle=Math.hypot(x,z),want=vel*throttle;
+  let throttle=p.reinBrake?0:Math.hypot(x,z),want=vel*throttle;
   if(throttle>.03){
    let diff=steerYaw(p,Math.atan2(-x,z),dt*(4.6-.135*p.speed));
    want*=clamp(1-Math.abs(diff)*.42,0,1);
    p.bank=(p.bank||0)+(-clamp(diff,-1,1)*.105*clamp(p.speed/7,0,1)-(p.bank||0))*Math.min(1,dt*6)
   }else p.bank=(p.bank||0)*Math.exp(-dt*8);
-  // Ease the first stride and absorb momentum while braking.
-  let thrust=12+4*clamp(p.speed/3,0,1),brake=13+8*clamp(p.speed/7,0,1);
-  const approach=want>=5.5&&p.speed>=5.5?1-Math.exp(-dt*12):1;
-  vel=p.speed+clamp((want-p.speed)*approach,-dt*brake,dt*thrust);x=-sin(p.angle);z=cos(p.angle)
+  // Release to coast. Pulling the reins shortens the stop, with
+  // proportional pressure on a stick. Bleed speed gently near the halt.
+  const pace=clamp(p.speed/gallopSpeed,0,1),thrust=12+4*clamp(p.speed/3,0,1);
+  const brake=throttle>.03?13+8*pace:10+10*pace+(p.reinBrake?pull*(10+4*pace):0);
+  const approach=want>0?1-Math.exp(-dt*12):1;
+  vel=p.speed+clamp((want-p.speed)*approach,-dt*brake,dt*thrust);
+  if(!want&&vel<.06)vel=0;
+  x=-sin(p.angle);z=cos(p.angle)
  }
  let oldX=p.x,oldS=p.s;
  p.speed=vel*Math.hypot(x,z);
@@ -873,7 +886,7 @@ function update(dt,draw=true,elapsed=dt,frameDt=dt){
  if(typeof headwaters!=='undefined'&&p.mounted&&headwaters.at(p)&&floorLevel(p.x,p.s)<11.35){
   p.x=oldX;p.s=oldS
  }
- let covered=Math.hypot(p.x-oldX,p.s-oldS);
+ let covered=mountStep+Math.hypot(p.x-oldX,p.s-oldS);
  p.speed=covered/dt;
  urgeHorse(p,dash&&!ridingLocked&&!airborne);
  p.endurance=clamp(p.endurance+dt*(p.mounted&&dash&&p.speed>7?-3.4:p.mounted&&p.speed>4?4:12),0,100);
@@ -964,13 +977,14 @@ function hud(a){
  if(combat&&a){$('enemyName').textContent=a.frost?L('Frost Devi','ყინულის დევი'):a.ardazi?L('Ardazi','არდაზი'):a.boss?L('Devi','დევი')+(a.hp<.5*a.max?L('   ·   Enraged','   ·   განრისხებული'):''):L('Raider','მძარცველი');$('enemyHP').style.width=clamp(a.hp/a.max*100,0,100)+'%'}
  $('hint').textContent=touch?(combat?L('Guard on red','წითელზე დაიცავი თავი'):''):combat?L('J   Strike     ·     RMB / K   Block / parry     ·     Space   Dodge     ·     R   Heal','J   დარტყმა     ·     RMB / K   დაცვა     ·     Space   არიდება     ·     R   წამალი'):p.s<20?L('WASD   Move   ·   Mouse   Look   ·   V   3D model   ·   E   Horse   ·   H   Eagle   ·   M   Map','WASD   მოძრაობა   ·   V   3D მოდელი   ·   E   ცხენი   ·   H   არწივი   ·   M   რუკა'):L('Space   Jump     ·     E   Horse     ·     H   Eagle     ·     M   Map','Space   ნახტომი     ·     E   ცხენი     ·     H   არწივი     ·     M   რუკა');
  if(touch)$('jumpAction').textContent=combat||p.spirit&&!p.mounted?L('Roll','არიდება'):L('Jump','ნახტომი');
- else if(p.mounted&&p.speed>8.5&&(keys.ShiftLeft||keys.ShiftRight))$('hint').textContent=L('Space   Jump    ·    Shift + E   Vault off','Space   ნახტომი    ·    Shift + E   გადმოხტომა');
- else if(p.mounted)$('hint').textContent=L('Space   Jump    ·    Shift   Gallop    ·    E   Dismount    ·    M   Map','Space   ნახტომი    ·    Shift   ჭენება    ·    E   ჩამოქვეითება    ·    M   რუკა');
+ else if(p.mounted&&p.speed>8.5&&(keys.ShiftLeft||keys.ShiftRight))$('hint').textContent=L('S   Brake    ·    Space   Jump    ·    Shift + E   Vault off','S   დამუხრუჭება    ·    Space   ნახტომი    ·    Shift + E   გადმოხტომა');
+ else if(p.mounted)$('hint').textContent=L('S   Brake    ·    Space   Jump    ·    Shift   Gallop    ·    E   Dismount    ·    M   Map','S   დამუხრუჭება    ·    Space   ნახტომი    ·    Shift   ჭენება    ·    E   ჩამოქვეითება    ·    M   რუკა');
  if(!combat&&camp>=5&&!winterActive()&&p.hunt!==31){
   let n=[2,4,8].filter(k=>p.hunt&k).length;
   $('hint').textContent=!p.hunt?L('M · Find Dali at the gold mark','M · იპოვე დალი ოქროს ნიშანთან'):n===3?L('M · Return to Dali','M · დაბრუნდი დალისთან'):L('Dali · Cross the marked bridges','დალი · გადაიარე მონიშნული ხიდები')+'  '+n+' / 3'
  }
- if(!combat){let a=interlocutor();if(a)$('hint').textContent=L('T · Talk to '+a.name,'T · ესაუბრე '+a.ka);else if(rideTransition||['coming','aligning'].includes(horseState?.state))$('hint').textContent=L('Your horse is approaching','ცხენი მოდის')}
+ if(!combat){let a=interlocutor();if(a)$('hint').textContent=L('T · Talk to '+a.name,'T · ესაუბრე '+a.ka);else if(rideTransition)$('hint').textContent='';else if(['coming','aligning'].includes(horseState?.state))$('hint').textContent=L('Your horse is approaching','ცხენი მოდის');
+  else if(!touch&&!p.mounted&&!p.roof&&!p.traverse&&horseState?.state==='waiting'&&distance(p,horseState)<=nearbyMountRange)$('hint').textContent=L('E   Mount','E   შეჯდომა')}
  if(!combat&&riverLanding(p)>=0)$('hint').textContent=p.mounted?L('E · Dismount for the boat','E · ჩამოქვეითდი ნავთან'):L('T · Board the river boat','T · ჩაჯექი ნავში');
  if(p.s>699&&!rideTransition&&horseState.state!=='coming'&&horseState.state!=='aligning'){
   let hint=frostHint()||(!combat&&winterHint());if(hint)$('hint').textContent=hint
