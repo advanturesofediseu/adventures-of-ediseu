@@ -840,6 +840,11 @@ function littleCreature(a){
  let p=joint(g,'Leg',side*.104,.26,z);rod(p,'Leg',fur,[0,0,0],[0,-.24,.02],.043,.028,7);legs.push(p);
  }g.scale.setScalar(scale);return {g,head,tail,legs}
 }
+function drawParkedHorse(h){
+ let r=h.rig??=h===companionMount?ridingHorse(true):personalSteed(player);horsePose(r,h.phase,h.speed?(h.saddleSpeed??h.speed):0,now,h);
+ let plane=r.plane||mountGrade(h);
+ r.g.position.set(h.x,plane.y,-h.s);r.g.rotation.set(plane.pitch,pi+h.angle,plane.roll,'YXZ');r.g.updateMatrixWorld();actorTier=gpu?0:2;drawTree(r.g,true,0);drawSteed(r);actorTier=0
+}
 function drawLife(dt){
  if(typeof woodYard!=='undefined')woodYard.draw();
  if(typeof headwaters!=='undefined'){headwaters.draw();snowVillage.draw();if(typeof household!=="undefined")household.draw()}
@@ -851,9 +856,7 @@ function drawLife(dt){
  if(h&&h.state!=='ridden'&&(!inRoyalHall(player.x,player.s)||inRoyalHall(h.x,h.s))&&distance(player,h)<42&&locationOf(h,viewLife0).s>.1&&!(player.dialoguePan>.12&&locationOf(h,viewLife1).s<3.35)){
  let projected=locationOf(h,viewLife2);
  if(Math.abs(projected.x)>projected.s*W/(2*F)+2.4)continue;
- let r=h.rig??=h===companionMount?ridingHorse(true):personalSteed(player);horsePose(r,h.phase,h.speed?(h.saddleSpeed??h.speed):0,now,h);
- let plane=r.plane||mountGrade(h);
- r.g.position.set(h.x,plane.y,-h.s);r.g.rotation.set(plane.pitch,pi+h.angle,plane.roll,'YXZ');r.g.updateMatrixWorld();actorTier=gpu?0:2;drawTree(r.g,true,0);drawSteed(r);actorTier=0
+ drawParkedHorse(h)
  }}
  for(let a of wild){
  let p=locationOf(a,viewLife3);if(p.s<.3||p.s>24||Math.abs(p.x)>p.s*.85)continue;

@@ -125,6 +125,12 @@ function originalAltitude(x,s,ungraded=false){
   let blend=(1-t*t*(3-2*t))*(1-u*u*(3-2*u))*clamp((d-5)/2,0,1);
   land+=(waterLevel(j)+1.49-land)*blend
  }
+ // A short high shelf above Svaneti. Blend back to the unchanged
+ // road at the first checkpoint and to the old hills on either side.
+ if(s<0&&s> -90&&dx<42){
+  const w=seaSmooth((-s)/42)*seaSmooth((s+90)/40)*(1-seaSmooth((dx-5)/37));
+  land+=(18.2-land)*w
+ }
  if(x>85&&x<200&&s>264&&s<505&&martviliLots.length)land=terraceHeight(x,s,land);
  if(!ungraded&&x< -298&&x> -327&&s>302&&s<375)land=mosiniGrade(x,s,land);
  if(x< -110&&s>155&&s<693)land=mireBed(x,s,land);
@@ -619,7 +625,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  if(typeof gpu!=='undefined'&&gpu){gpu.begin(yaw);if(!indoor||U<-.2&&viewS<=99&&Math.abs(viewX+104)<8&&x< -94&&x> -114){drawMountains();drawVillage(zoom,shoulder)}renderStructures(indoor);if(!indoor&&typeof riverTour!=="undefined")riverTour.water();drawMartviliResidents();return}
  // Reuse the static valley between curtain updates on software rendering.
  const skyRate=auroraStrength()?8:.45;
- let cacheable=mode!=='play'||(!shower&&!player.speed&&!combat);
+ let cacheable=mode==='play'?(!shower&&!player.speed&&!combat):!(typeof descent!=='undefined'&&descent);
  let view=cacheable?[W,H,paletteKey,viewX,viewS,yaw,cam.hz.toFixed(2),cam.y.toFixed(4),Math.round(darkness*100),zoom,(indoor?0:Math.floor(now*skyRate))].join():'';
  if(cacheable&&view===stillKey){pixels.set(staticColor);depth.set(staticDepth)}
  else{
@@ -666,6 +672,7 @@ function characterPass(cast,dt,show=null){
   drawEagle(player);
   if(saba?.eagle)drawEagle(saba)
  }
+ if(typeof descent!=='undefined'&&descent&&!player.mounted)drawParkedHorse(horseState);
  if(mode==='play'){drawFleet();if(typeof satchel!=='undefined')satchel?.draw();drawLife(dt);if(player?.spirit)drawThorns(player.spirit)}if(typeof gpu!=='undefined'&&gpu)gpu.flush();else ctx.putImageData(frame,0,0);
  if(mode==='play'&&typeof treasure!=='undefined'&&!concert&&!player.tavern&&!offshore&&!player.eagle)treasure.glow();
  if(mode==='play'&&typeof household!=='undefined')household.overlay();

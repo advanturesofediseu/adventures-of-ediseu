@@ -44,3 +44,12 @@ for(const [res,wide] of [[480,854],[720,1280],[1080,1920],[2160,3840]]){
 }
 assert.equal(test.renderSize(2560,1080,2,2,true,true,false,2160)[0],4096)
 console.info('Passed manual resolutions, rotation, independent presets and wide aspect cap')
+vm.runInNewContext('classicFrame=true',test)
+test.opts.resolution=1080
+test.resizeGame()
+assert.equal(test.screenCanvas.width,1440)
+assert.equal(test.screenCanvas.height,1080)
+vm.runInNewContext('classicFrame=false',test)
+test.resizeGame()
+assert.equal(test.screenCanvas.width,1920)
+console.info('Passed 4:3 and full display switching')

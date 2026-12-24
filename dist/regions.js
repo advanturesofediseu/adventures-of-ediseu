@@ -1062,7 +1062,7 @@ function renderStructures(indoor=false){
  if(!indoor)drawMire();
  const soft=typeof gpu==='undefined'||!gpu;
  for(let o of structures){if(indoor&&!o.palace&&o.g.name!=='Ksani Royal Palace · interior'&&(U>-.2||viewS>99||Math.abs(viewX+104)>8))continue;
- if(!indoor&&o.outline&&(viewX-o.x)**2+(viewS-o.s)**2>=((typeof gpu==='undefined'||!gpu)?104:184)**2)continue;
+ if(!indoor&&o.outline&&(viewX-o.x)**2+(viewS-o.s)**2>=buildingRange(soft)**2)continue;
  let q=locationOf(o,viewRegions0);if(q.s< -o.r||q.s>((typeof gpu==='undefined'||!gpu)?185:341)+o.r||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+o.r)continue;
  const low=o.mosini?(viewX-o.x)**2+(viewS-o.s)**2>(soft?18:72)**2:q.s>(soft&&opts.adaptive&&typeof scale3!=="undefined"&&scale3<.56?25:soft?38:99);
  drawTree(o.far&&low&&o.r<35?o.far:o.g);

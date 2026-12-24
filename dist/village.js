@@ -1,4 +1,8 @@
 // World assets. Each level of detail is fixed in world space.
+// Show the castle and town in detail during the opening panorama.
+function buildingRange(soft){
+ return soft&&!(typeof descent!=='undefined'&&descent)?104:184
+}
 const geoCache=new Map(),terrainChunks=[];
 const rockFace=ink('soils',16,649,612,1215),bark3=ink('soils',642,650,1234,1234),
  stone3=ink('grove',184,550,214,756),roof3=ink('grove',556,514,685,541),
@@ -339,7 +343,7 @@ function drawVillage(zoom,shoulder){
  const range=soft?(low?82:108):205;
  function collect(o){
  let dx=o.x-viewX,ds=o.s-viewS,x=dx*U-ds*V,s=ds*U+dx*V,h=o.h;
- if((o.j===3||o.j===4)&&dx*dx+ds*ds>=(soft?104:184)**2)return;
+ if((o.j===3||o.j===4)&&dx*dx+ds*ds>=buildingRange(soft)**2)return;
  const bound=o.viewBound;
  if(o.j<=2){
   if(s< -bound||dx*dx+ds*ds>range*range||Math.abs(x)>Math.max(0,s)*fov+bound*1.35)return;
@@ -371,7 +375,7 @@ function drawVillage(zoom,shoulder){
   }
  }
  scan(understoryCells,92);
- scan(skylineCells,soft?115:210);
+ scan(skylineCells,buildingRange(soft)+26);
  // WebGL already regroups by geometry and resolves depth in hardware.
  if(soft)list.sort((a,b)=>a.viewDepth-b.viewDepth);
  for(let o of list){
@@ -803,7 +807,7 @@ function drawVistas(soft,low,fov,treeLimit){
   for(const item of tile.items){
    const x=item.x-viewX,s=item.s-viewS,d=x*V+s*U;
    if(d< -item.r||Math.abs(x*U-s*V)>d*fov+item.r*corner)continue;
-   const start=item.island?(soft?88:215):item.forest?(soft?treeLimit:176):soft?104:184;
+   const start=item.island?(soft?88:215):item.forest?(soft?treeLimit:176):buildingRange(soft);
    const stop=!item.tier?reach:item.tier===1?(soft?low?310:455:570):(soft?low?151:215:420);
    const r2=x*x+s*s;
    if(r2<start*start||r2>stop*stop)continue;

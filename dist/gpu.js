@@ -578,7 +578,7 @@ function initGPU(){
  if(bear)gl.uniform4f(uniforms.bearShadow,bear.x,Math.max(floorLevel(bear.x,bear.s),bear.l.y),-bear.s,.83);
  else gl.uniform4f(uniforms.bearShadow,0,0,0,0);
  for(let idx=0;idx<2;idx++){
-  const a=mode==='play'?(idx?(concert?.archer||saba):player):null;
+  const a=mode==='play'?(idx?(concert?.archer||saba):player):typeof descent!=='undefined'&&descent?(idx?(player.mounted?null:horseState):player):null;
   gl.uniform4f(uniforms[shadowNames[idx]],a?.x||0,a?floorLevel(a.x,a.s):0,-(a?.s||0),a?1:0)
  }gl.uniform3f(uniforms.eye,viewX,cam.y,-viewS);gl.uniform2f(uniforms.basis,U,V);gl.uniform2f(uniforms.proj,2*F/W,2*F/H);gl.uniform1f(uniforms.horizon,1-2*cam.hz/H);gl.uniform3fv(uniforms.fog,fog);gl.uniform1f(uniforms.darkness,darkness);gl.uniform1f(uniforms.mire,mireMix);gl.uniform1f(uniforms.time,now);
  // Texture units 1–5 are reserved for the terrain for this context.

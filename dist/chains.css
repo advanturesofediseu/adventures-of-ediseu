@@ -204,3 +204,61 @@ body.title #grain{opacity:.18}
 #mapScreen #mapPosition:hover,#mapScreen #mapPosition:focus-visible{background:#dbb55d17}
 #mapPosition.copied:before{content:'✓';position:absolute;right:145px;top:9px;color:#b4eeac}
 @media(max-width:600px),(max-height:465px){#mapScreen #mapPosition{font-size:11px;padding:1px 4px}#mapScreen .mapBand{margin-bottom:4px}#mapScreen .mapBand h2{font-size:14px;letter-spacing:.02em}}
+
+/* The renderer and HUD share one 4:3 aperture on wide displays. */
+@media(min-aspect-ratio:4/3){
+ html:has(body.classic),body.classic{background:#000}
+ .classic :is(#stage,#shade,#hud,#grain,#damage,#embers,#scene){
+  width:133.333333vh;left:50%;right:auto;transform:translateX(-50%)
+ }
+ .classic #scene{--outer:var(--window)}
+ .classic #chart{left:calc(50vw - 48vh)}
+}
+body.prologue #embers,body.prologue #grain{display:none}
+body.prologue #shade{background:radial-gradient(ellipse,transparent 44%,#0a071161 104%)}
+body.prologue #scene{
+ --window:min(100vw,133.333333vh);
+ --pad:calc((100vh - var(--window)*.5625)*.5);
+ --matte:1;--location:0;--voice:0;--black:1;
+ display:block;cursor:default;pointer-events:auto;background:transparent;border:none;
+}
+.prologue #scene::before,.prologue #scene::after{
+ content:"";position:absolute;inset:0;pointer-events:none
+}
+.prologue #scene::before{
+ border-block:calc(var(--pad)*var(--matte)) solid #000;
+ border-inline:calc((var(--outer,100vw) - var(--window))*.5*var(--matte)) solid #000;
+ background:linear-gradient(0deg,rgba(0,0,0,.38),transparent 29%);
+}
+.prologue #scene::after{background:#000;opacity:var(--black)}
+.prologue #story{padding:0;max-width:none;text-align:center}
+.prologue :is(#chapter,#story h2,#story p,#next){position:absolute;z-index:1;margin:0}
+.prologue :is(#chapter,#story h2){
+ width:100%;left:0;opacity:var(--location);text-align:center;line-height:1.1
+}
+.prologue #chapter{
+ top:calc(var(--pad) + var(--window)*.08);
+ font-size:clamp(12px,calc(var(--window)*.015),20px);
+ letter-spacing:.24em;color:#ffdb95;text-shadow:0 1px 5px #160e01,0 1px 9px #231503
+}
+.prologue #story h2{
+ top:calc(var(--pad) + var(--window)*.112);
+ font-size:clamp(24px,calc(var(--window)*.048),74px);letter-spacing:.12em;
+ color:#fff2d4;text-shadow:0 2px 6px #1f1309,0 2px 18px #15100b
+}
+.prologue #story h2::after{
+ content:"";display:block;height:1px;width:21%;margin:.29em auto;
+ background:linear-gradient(90deg,transparent,#e3b16c,#fff6d2,#e3b16c,transparent)
+}
+.prologue #story p{
+ left:50%;transform:translate(-50%,50%);bottom:calc(var(--pad)*.5);
+ width:min(88%,44em);color:#fff6e3;opacity:var(--voice);
+ font:normal clamp(14px,min(2.7vh,2.25vw),30px)/1.28 Georgia,Kartuli,serif
+}
+.prologue #next{
+ right:2%;top:calc(var(--pad)*.5);transform:translateY(-50%);
+ padding:.4em .65em;color:#ddc595;opacity:var(--matte);
+ font:600 clamp(12px,1.9vh,18px) Cinzel,Kartuli,serif;letter-spacing:.08em
+}
+.prologue #next:hover,.prologue #next:focus-visible{color:#fff}
+@media(max-height:450px){.prologue #story p{font-size:clamp(11px,3.45vh,14px);width:96%}}

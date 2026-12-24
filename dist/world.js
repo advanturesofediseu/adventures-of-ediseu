@@ -40,7 +40,7 @@ function renderSize(width,height,dpr,quality,hardware,adaptive,portrait=false,re
 function sceneDetail(){
  return typeof opts==='undefined'?2:opts.detail??(opts.quality>=2?2:opts.quality??2)
 }
-let renderDpr=0,pixelExtent=null,displayObserver=null;
+let classicFrame=false,renderDpr=0,pixelExtent=null,displayObserver=null;
 function watchDisplay(){
  if(displayObserver||typeof ResizeObserver==='undefined')return;
  // Monitor the viewport, never the backing store changed by resizeGame.
@@ -71,7 +71,7 @@ function resizeGame(event){
  renderDpr=window.devicePixelRatio||1;
  if(pixelExtent&&(pixelExtent.cssW!==innerWidth||pixelExtent.cssH!==innerHeight||pixelExtent.dpr!==renderDpr))pixelExtent=null;
  const accelerated=typeof gpu!=='undefined'&&!!gpu;
- const [width,height]=renderSize(innerWidth,innerHeight,renderDpr,opts.quality,accelerated,opts.adaptive,portraitDetail,opts.resolution,pixelExtent);
+ const [width,height]=renderSize(classicFrame?Math.min(innerWidth,innerHeight*4/3):innerWidth,innerHeight,renderDpr,opts.quality,accelerated,opts.adaptive,portraitDetail,opts.resolution,classicFrame?null:pixelExtent);
  if(W===width&&H===height&&screenCanvas.width===width&&screenCanvas.height===height&&(accelerated?!frame:frame&&frame.width===width&&frame.height===height)){
   if(previousDpr!==renderDpr&&typeof updateRenderStatus==='function')updateRenderStatus();
   return

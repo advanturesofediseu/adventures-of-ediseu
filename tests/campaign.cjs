@@ -1,7 +1,7 @@
 const fs=require('fs'), vm=require('vm'),assert=require('assert')
 process.chdir(require('path').resolve(__dirname,'../dist'))
 const read=n=>fs.readFileSync(n+'.js','utf8')
-let ctx={console,assert,Math,performance, matchMedia:()=>({matches:false}),window:{addEventListener(){}},THREE:require(process.cwd()+'/three.js'), Image:class{},Audio:class{play(){return Promise.resolve()}pause(){}},document:{body:{},getElementById(){return {classList:{toggle(){}},style:{},getContext(){},querySelector(){return {}}}}}}
+let ctx={console,assert,Math,performance, matchMedia:()=>({matches:false}),window:{addEventListener(){}},THREE:require(process.cwd()+'/three.js'), Image:class{},Audio:class{play(){return Promise.resolve()}pause(){}},document:{body:{},getElementById(){return {classList:{toggle(){}},style:{setProperty(){}},getContext(){},querySelector(){return {}}}}}}
 vm.createContext(ctx)
 let core=read('campaign').split("$('leaveBoat').onclick")[0];
 vm.runInContext(read('world')+read('lines')+read('figures')+read('village')+read('regions')+read('realm')+read('life')+read('hunt')+read('winter')+core+`
@@ -99,7 +99,8 @@ assert.deepStrictEqual(folk.filter(a=>a.gift).map(a=>a.giftKey).join(','),'Tamar
 let entry={x:-104,s:86,mounted:false};for(let i=0;i<100;i++)move(entry,0,.1);assert.ok(inRoyalHall(entry.x,entry.s));assert.ok(entry.s>95);
 console.info('Fourteen named portrait geometries, five women and walkable palace entrance passed');
 
-whistleHorse();assert.equal(horseState.state,'coming');
+// Move outside the direct-mount radius for the distant call.
+horseState.s-=8;whistleHorse();assert.equal(horseState.state,'coming');
 for(let j=0;j<500&&!player.mounted;j++)mountTick(.035)
 assert.equal(player.mounted,true);assert.equal(save.mounted,true);
 whistleHorse();for(let j=0;j<50;j++)mountTick(.035)
