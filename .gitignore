@@ -1,0 +1,24 @@
+node_modules/
+*.pem
+# Keep signing, local configuration and player data private.
+*.key
+*.pfx
+*.p12
+*.pem.*
+.env
+.env.*
+.openai/
+SaveGame*.json
+Backups/
+GameUpdates/
+# Local outputs and unpacked runtimes
+desktop/installer/payload/
+desktop/game/
+*.exe
+*.zip
+*.bundle
+*.log
+__pycache__/
+.DS_Store
+Thumbs.db
+pc-exports/
