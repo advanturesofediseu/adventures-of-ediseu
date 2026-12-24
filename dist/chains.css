@@ -196,3 +196,11 @@ body.title #grain{opacity:.18}
 }
 
 #kupreTask:not(:empty){display:block;margin-top:.32em;color:#adf1c0;font:normal clamp(13px,1.13vw,20px)/1.35 Georgia,Kartuli,serif;text-shadow:0 1px 3px #000,0 0 6px #001b0b}
+
+/* Keep the coordinates outside the canvas so they can be selected at any zoom. */
+#mapScreen .mapBand{display:flex;position:relative;align-items:center;justify-content:space-between;gap:6px;margin:0 40px 12px 0;min-height:40px}
+#mapScreen .mapBand h2{margin:0;padding:0;text-align:left;line-height:1.1}
+#mapScreen #mapPosition{display:grid;flex:none;text-align:right;padding:2px 10px 2px 4px;background:transparent;color:#fde5af;border:none;border-right:2px solid #ad8951;letter-spacing:0;line-height:1.4;font:14px/1.4 ui-monospace,monospace;text-transform:none;user-select:text;cursor:copy}
+#mapScreen #mapPosition:hover,#mapScreen #mapPosition:focus-visible{background:#dbb55d17}
+#mapPosition.copied:before{content:'✓';position:absolute;right:145px;top:9px;color:#b4eeac}
+@media(max-width:600px),(max-height:465px){#mapScreen #mapPosition{font-size:11px;padding:1px 4px}#mapScreen .mapBand{margin-bottom:4px}#mapScreen .mapBand h2{font-size:14px;letter-spacing:.02em}}

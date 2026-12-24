@@ -2151,7 +2151,7 @@ function seaArcher(b,pull,v){
   const c=a.swimPose,waist=.92*sabaScale;
   const rot=strokeQ.setFromEuler(strokeEuler.set(c.pitch,pi+saba.angle,0,'YXZ'));
   const pos=oarHand.set(0,-waist,0).applyQuaternion(rot);
-  pos.x+=saba.x;pos.z-=saba.s;pos.y+=seaY+c.height;
+  pos.x+=saba.x;pos.z-=saba.s;pos.y+=(water.level??seaY)+c.height;
   if(b){
    base.position.lerp(pos,1-seat);base.position.y+=.68*v.motion.arc;
    base.quaternion.slerp(rot,1-seat)
@@ -2172,16 +2172,17 @@ function seaHero(v,b){
  const r=coastalModels.hero??=human('ediseu'),m=v.motion,seat=m?m.blend??(m.kind==='board'?0:1):b?1:0;
  const wet=m?m.wet||m.kind==='jump':!b;
  const stroke=b?.stroke||0,pull=m?0:b?.pull||0,drive=-cos(stroke)*pull,dip=sin(stroke)*pull;
- const deep=wet?seaSmooth((.12-dryDistance(player.x,player.s))/1.67):0;
+ const deep=v.depth??(wet?seaSmooth((.12-dryDistance(player.x,player.s))/1.67):0);
  const swim=deep*(1-seat),c=swimCycle(v,player.speed,swim),a=v.actor??=actor('ediseu');
  a.atSea=true;a.phase=0;pose(r,a,now);
  const root=coastalModels.root??=joint(null,'Seafarer');
  if(!r.body.parent)root.add(r.body);
- const arc=m?.arc||0,tilt=swim*c.pitch;
+ const arc=m?.arc||0,soak=v.soak||0,tilt=swim*c.pitch-1.14*soak;
  const target=b?(b.turtle?oarHand.set(-.59,.97,.24):oarHand.set(0,0,1.14)).applyMatrix4(b.rig.g.matrixWorld):null;
  const bank=m?.kind==='land'?m.target:m?.from||player;
- const landY=floorLevel(bank.x,bank.s),seaHeight=seaY-1.09+c.height;
+ const landY=floorLevel(bank.x,bank.s),seaHeight=(v.level??seaY)-1.09+c.height;
  let y=landY+(seaHeight-landY)*deep;
+ if(soak)y+=(v.level-1.21+.021*sin(now*1.76)-y)*soak;
  if(target)y+=(target.y-.32-y)*seat;
  root.position.set(player.x+(target?target.x-b.x:0)*seat,y+.49*arc,-player.s+(target?target.z+b.s:0)*seat);
  let yaw=pi+player.angle;
@@ -2204,6 +2205,16 @@ function seaHero(v,b){
   if(swim){
    arm.shoulder.quaternion.slerp(limb.shoulder,swim);
    arm.elbow.quaternion.slerp(limb.elbow,swim)
+  }
+ }
+ if(soak){
+  r.head.rotation.x+=.62*soak;
+  r.torso.rotation.x+=.09*soak;
+  for(const [k,arm] of r.arms.entries()){
+   const side=k?1:-1;
+   arm.shoulder.rotation.set(-.23-.39*soak,0,side*(.2+.83*soak));
+   arm.elbow.rotation.x=-.22-.41*soak;
+   r.legs[k].hip.rotation.x=-.24*soak;r.legs[k].knee.rotation.x=.39*soak
   }
  }
  // Keep wet wool behind the shoulders and below the surface.
@@ -2243,7 +2254,7 @@ function swimRipples(v,p=player){
    const lift=(1-v.swim)*(.5+.5*cos(beat-.12))**5+v.swim*(.5+.5*cos(v.phase-.12))**5;
    const ahead=.34+.69*lift,width=side*(.37+.085*lift);
    g.rotation.y=p.angle+side*.32;
-   g.position.set(p.x+width*cos(p.angle)-ahead*sin(p.angle),seaY+.006,
+   g.position.set(p.x+width*cos(p.angle)-ahead*sin(p.angle),(v.level??seaY)+.006,
     -p.s-width*sin(p.angle)-ahead*cos(p.angle));
    g.scale.set(pace*(.53+lift),pace*(.05+lift*(.92+.62*v.swim)),pace*(1.54-.42*lift));
    g.updateMatrixWorld();drawTree(g)
@@ -2265,7 +2276,7 @@ function swimRipples(v,p=player){
  for(let i=0;i<2;i++){
   const g=coastalModels.rings[i],f=(now*.84+i*.5)%1,burst=clamp(1-(now-(v.splash??-2))/.8,0,1);
   const radius=.32+f*(.57+burst*1.5),trail=(v.speed??p.speed)*f*.36;
-  g.position.set(p.x+sin(p.angle)*trail,seaY+.009,-p.s+cos(p.angle)*trail);
+  g.position.set(p.x+sin(p.angle)*trail,(v.level??seaY)+.009,-p.s+cos(p.angle)*trail);
   g.scale.set(radius,.89+burst*3,radius);g.rotation.y=p.angle+f*.32;
   g.updateMatrixWorld();drawTree(g)
  }

@@ -60,7 +60,7 @@ drawTree=record
 console.log('Koxi, both trees, deliveries, lumber rack collision, one-time coins, full inventory, purchase and reload passed')
 }
 {
- assert.equal(wild.filter(isForestFox).length,45)
+ assert.equal(wild.filter(isForestFox).length,55)
  const crash=traders.find(w=>w.loose)
  assert(crash&&traders.filter(w=>!w.loose).length===2)
  const d=crash.driver

@@ -89,8 +89,10 @@ function updateAmbient(){
   const river=Math.hypot(Math.max(0,Math.abs(x-riverX(s))-6),h);
   stream=Math.max(.44*(1-seaSmooth(falls/28)),.12*(1-seaSmooth(river/12))*canyonWeight(s))
  }
+ const cascade=Math.hypot(x-114,s-1017,player.eagle?.height||0);
+ if(cascade<49)stream=.49*(1-seaSmooth(cascade/49));
  const type=player.tavern?(opts.dub===2?'':'pub'):Math.abs(x+65)<9&&s>956&&s<974?'royal':
-  winterMix(x,s)>.5?'snow':voyage?'stream':inRoyalHall(x,s)?'royal':shore<surfRange?'surf':
+  cascade<49?'stream':winterMix(x,s)>.5?'snow':voyage?'stream':inRoyalHall(x,s)?'royal':shore<surfRange?'surf':
   stream>0?'stream':shadeForest(s)>.65?'forest':'';
  const volume=type==='stream'?stream:type==='surf'?.32*(1-seaSmooth(shore/surfRange)):.32;
  if(type===ambientKind){
@@ -144,12 +146,12 @@ function resetLife(){
  }
  for(const a of wild)a.joy=0;
  // Retain all seven antlered animals and the original fox territories.
- if(!wild.length)for(let i=0;i<52;i++){
+ if(!wild.length)for(let i=0;i<62;i++){
  let s=304+i*13.1,x=pathX(s)+(i%2?1:-1)*(9+6*sin(i*7)**2);
  if(i>=22){
-  const n=i-22;
+  const n=i>=52?((i-52)*3+.5):i-22;
   s=301+n*9.54+2*sin(n*4);
-  x=pathX(s)+(n%2?1:-1)*(20+12*cos(n*3.7)**2)
+  x=pathX(s)+(i%2?1:-1)*(i>=52?40+4*sin(i):20+12*cos(n*3.7)**2)
  }
  const a={x,s,kind:i<22?i%3:i%2*2,phase:i*.81,speed:0,angle:i*2.399,rig:null};
  if(a.kind!==1&&!clearPoint(x,s,.48,obstaclesNear(x,s,2))){
@@ -761,6 +763,8 @@ function littleCreature(a){
 }
 function drawLife(dt){
  if(typeof woodYard!=='undefined')woodYard.draw();
+ if(typeof headwaters!=='undefined'){headwaters.draw();snowVillage.draw();if(typeof household!=="undefined")household.draw()}
+ if(typeof treasure!=='undefined'&&!player.tavern)treasure.draw();
  if(viewS>540&&viewX<880&&typeof drawPolarLife==='function')drawPolarLife();
  if(typeof drawBirds==='function')drawBirds();
  drawTracks();drawCrown(dt);renderTrade();drawHerd();drawPastures();

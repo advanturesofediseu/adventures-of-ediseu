@@ -19,11 +19,50 @@ function petFox(p){
  p.petFox={fox,time:0,stroke:0};p.bladeRest=4;
  return true
 }
+// Choose a reachable clearing instead of continuously pushing into a blocked
+// sinusoidal target. Keep a body-length margin around trunks when turning.
+function roamFox(a,d2,dt){
+ const p=player,home={x:a.homeX,s:a.homeS},range=distance(a,home);
+ const flee=d2<49&&range<18&&(combat||p.mounted||p.attack);
+ if(flee!==a.fleeing){a.fleeing=flee;a.path=null;a.waitFox=0}
+ if(a.waitFox>0&&!flee){a.waitFox-=dt;a.speed=0;return true}
+ if(!a.path?.length){
+  for(let k=0;k<7;k++){
+   const angle=flee?Math.atan2(a.x-p.x,a.s-p.s)+(k%2?1:-1)*k*.39:
+     a.phase+now*.32+2.4*k;
+   const radius=flee?6:2+4.8*(.5+.5*sin(now*.61+a.phase+k));
+   const center=flee?a:home;
+   const q=range>16&&!flee?home:{x:center.x+sin(angle)*radius,s:center.s+cos(angle)*radius};
+   const len=distance(a,q);
+   if(len<1.1||Math.abs(floorLevel(q.x,q.s)-floorLevel(a.x,a.s))>len*.69)continue;
+   if(freeLine(a,q,.5)){a.path=[q];break}
+   if(k===3)a.path=walkRoute(a,q,.46);
+   if(a.path?.length)break
+  }
+  if(!a.path?.length){a.waitFox=.26;a.speed=0;return true}
+ }
+ const goal=a.path[0],d=distance(a,goal);
+ if(d<.09){
+  a.path.shift();
+  if(!a.path.length&&!flee)a.waitFox=.55+1.45*(.5+.5*cos(a.phase+now));
+  a.speed=0;return true
+ }
+ const turn=steerYaw(a,Math.atan2(a.x-goal.x,goal.s-a.s),dt*(flee?8:5.6));
+ const want=(flee?4.2:1.48)*clamp(d*1.8,.25,1)*Math.max(0,cos(turn));
+ const step=Math.min(d,dt*(a.speed+clamp(want-a.speed,-dt*10,dt*6)));
+ const ox=a.x,os=a.s;
+ if(step>.00001)move(a,(goal.x-a.x)*step/d,(goal.s-a.s)*step/d);
+ const actual=Math.hypot(a.x-ox,a.s-os);
+ a.stall=step>.001&&actual<step*.45?(a.stall||0)+dt:0;
+ if(a.stall>.24){a.path=null;a.phase+=1.7;a.stall=0}
+ a.speed=actual/Math.max(dt,.0001);a.stride=(a.stride||0)+actual*(flee?5.2:7.3);
+ return true
+}
 function foxTick(a,d2,dt){
  const p=player,state=p.petFox?.fox===a?p.petFox:null;
  a.joy=Math.max(0,(a.joy||0)-dt);
- if(!state&&(d2>4.7*4.7||combat||p.mounted||p.attack||p.eagle))return false;
- a.speed=0;a.behavior='curious';
+ if(!state&&(d2>4.7*4.7||combat||p.mounted||p.attack||p.eagle))return roamFox(a,d2,dt);
+ a.speed=0;a.path=null;a.behavior='curious';
  const dx=a.x-p.x,ds=a.s-p.s,d=Math.hypot(dx,ds);
  steerYaw(a,Math.atan2(dx,-ds),dt*6);
  if(!state)return true;
@@ -109,11 +148,13 @@ function makeFox(a){
 }
 function poseFox(a){
  const r=a.rig??=makeFox(a),t=now+a.phase,joy=seaSmooth((a.joy||0)/.75),stride=a.stride||0;
- const walk=clamp(a.speed/2,0,1),stroke=player.petFox?.fox===a?strokeMix(player.petFox.stroke):0;
+ const walk=clamp(a.speed/1.5,0,1),stroke=player.petFox?.fox===a?strokeMix(player.petFox.stroke):0;
  r.g.position.set(a.x,floorLevel(a.x,a.s)+.048*walk*Math.abs(sin(stride)),-a.s);
- r.g.rotation.y=pi+a.angle;
+ const dx=-sin(a.angle)*.26,ds=cos(a.angle)*.26;
+ const slope=Math.atan2(floorLevel(a.x-dx,a.s-ds)-floorLevel(a.x+dx,a.s+ds),.52);
+ r.g.rotation.set(clamp(slope,-.42,.42),pi+a.angle,.026*walk*sin(stride),'YXZ');
  r.head.rotation.set(-.16*joy+.058*sin(t*2)+.083*stroke*cos(6.7*t),.14*sin(t*2.38)*(1-stroke),.115*joy);
- r.tail.rotation.set(.038+.42*joy,.14*sin(3*t)+.84*joy*sin(t*14),.056*cos(3*t));
+ r.tail.rotation.set(.038+.42*joy,.14*sin(3*t)+walk*.13*sin(stride+.5)+.84*joy*sin(t*14),.056*cos(3*t));
  for(let i=0;i<2;i++){
   r.eyes[i].visible=joy<.32;r.lashes[i].visible=!r.eyes[i].visible;
   r.smile[i].rotation.x=-.32+.62*joy;

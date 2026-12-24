@@ -1,0 +1,141 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict')
+process.chdir(require('path').resolve(__dirname,'../dist'))
+const read=n=>fs.readFileSync(n+'.js','utf8')
+const memo=new Map()
+const ctx={scale3:1,gpu:null,Blob,TextDecoder,bytes:key=>{const b=fs.readFileSync(key+'.glb');return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)},console,assert,Math,performance,matchMedia:()=>({matches:false}),window:{addEventListener(){}},THREE:require(process.cwd()+'/three.js'),Image:class{},Audio:class{play(){return Promise.resolve()}pause(){}},document:{body:{},getElementById(){return {classList:{toggle(){}},style:{},getContext(){},querySelector(){return {}}}}},localStorage:{setItem:(k,v)=>memo.set(k,v),getItem:k=>memo.get(k)}}
+const elements=new Map()
+function element(){
+ const parts=new Map()
+ return {style:{},dataset:{},classList:{toggle(){}},children:[],replaceChildren(){this.children=[]},append(el){this.children.push(el)},
+   querySelector(key){if(!parts.has(key))parts.set(key,element());return parts.get(key)},
+   setAttribute(){},showModal(){this.open=true},close(){this.open=false},getContext(){}}
+}
+Object.assign(ctx.document,{createElement:element,getElementById(id){
+ if(!elements.has(id))elements.set(id,element())
+ return elements.get(id)
+}})
+Object.assign(ctx,{clearTimeout(){},setTimeout(){}})
+const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure']
+vm.runInNewContext(files.map(read).join('\n')+read('campaign').split("$('leaveBoat').onclick")[0]+`
+world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions()
+snowVillage.build()
+const base={region:2,camp:0,x:98,s:1000,hp:47,potions:3,found:[],mounted:false}
+start(base)
+assert.equal(treasure.all.length,15)
+assert.equal(wild.filter(isForestFox).length,55)
+const original=treasure.snapshot()
+const originalCoins=satchel.coins
+const jump=q=>Object.assign(player,{x:q.x,s:q.s,speed:0})
+const dt=1/60
+const playback=drawTree
+drawTree=g=>g.traverse(o=>assert(o.matrixWorld.elements.every(Number.isFinite)))
+for(let i=0;i<15;i++){
+ const c=original[i]
+ assert.equal(!!isleAt(c.x,c.s),i<3)
+ if(i>=6)assert.equal(sector(c.x,c.s),i-5)
+ jump(c)
+ viewX=c.x;viewS=c.s-2;U=1;V=0
+ treasure.draw()
+ action('KeyE')
+ assert.equal(save.inventory.coins,originalCoins+(i+1)*15)
+ assert(distance(c,treasure.all[i])>34)
+ assert(!treasure.near(player))
+ treasure.draw()
+}
+const positions=treasure.snapshot()
+start(save);assert.equal(satchel.coins,227)
+assert.deepEqual(treasure.snapshot(),positions)
+console.log("All chests, new locations, gold and reload passed")
+for(const a of snowVillage.people){
+ jump({x:a.x-1,s:a.s});action('KeyE');assert($('bark').textContent.includes(a.name))
+ viewX=player.x-2;viewS=a.s;U=0;V=1;snowVillage.draw()
+}
+assert.equal(snowVillage.homes.length,4)
+console.log("Liza and Dachi greetings and render transforms passed")
+for(const point of [player,...positions,...snowVillage.people]){
+ const label=mapPosition(point)
+ assert(Math.abs((parseFloat(label.lat)-42)*111320-point.s)<.056)
+ assert(Math.abs((parseFloat(label.lon)-42)*82727-point.x)<.042)
+}
+showPosition(player)
+assert($('mapPosition').querySelector('span:first-child').textContent.includes(mapPosition(player).lat))
+console.log("Coordinates reproduce saved locations to within 6 cm per axis")
+keys={};now=0;nightMix=0
+const [liza,dachi]=snowVillage.people
+jump({x:liza.x-.45,s:liza.s+.18})
+player.hp=70;player.stamina=21;action('KeyF')
+assert.equal(player.hp,80);assert.equal(player.stamina,36)
+action('KeyF');assert.equal(player.hp,80)
+jump({x:dachi.x-.4,s:dachi.s-.3});action('KeyF')
+assert($('bark').textContent.includes('Dachi'))
+jump({x:65,s:1448})
+for(let j=0;j<880;j++){household.tick(.05)}
+checkpoint();assert(Math.abs(save.polarFamily.seconds-44)<.01)
+jump({x:10,s:200});household.tick(500);assert(!household.arrived)
+start(save);jump({x:65,s:1448})
+for(let j=0;j<919;j++)household.tick(.05)
+assert(!household.arrived);household.tick(.05);assert(household.arrived)
+viewX=59;viewS=1448;U=0;V=1
+let rescueSeen=false,returned=false
+const all=[...household.kids,liza,dachi]
+// Deterministic scheduling keeps a shared story from interrupting the rescue test.
+const oldRandom=Math.random
+Math.random=()=>.02
+for(let j=0;j<2300;j++){
+ household.tick(.05)
+ if(j%30===0){snowVillage.draw();household.draw()}
+ for(const a of all)assert(distance(a,household.fire)>=1.139,a.name+' crossed the hearth')
+ if(household.kids[0].escort)rescueSeen=true
+ if(rescueSeen&&!household.kids[0].escort&&distance(household.kids[0],household.fire)<2.5)returned=true
+}
+assert(rescueSeen&&returned,'parent must retrieve Semi')
+nightMix=.9
+for(let j=0;j<500;j++)household.tick(.05)
+for(const a of all)assert(distance(a,household.fire)<2.6,a.name+' away at night '+a.task)
+checkpoint();start(save);assert(household.arrived)
+nightMix=0;now=86
+assert(household.snow()>.9)
+for(let j=0;j<500;j++)household.tick(.05)
+for(const a of all)assert(distance(a,household.fire)<2.6,a.name+' away in snow '+a.task)
+console.log('F actions, return visit, 90s arrival, family animation, fire clearance, retrieval, night and reload passed')
+Math.random=oldRandom;nightMix=0;now=0;household.reset()
+
+viewX=118;viewS=981;U=1;V=0
+headwaters.draw()
+assert(sector(115,1061)===5)
+assert(floorLevel(115,1061)>floorLevel(118,1002)+40)
+jump(headwaters.pool)
+keys={KeyW:true};heading=0
+update(dt,false)
+assert(player.freshWater?.depth>.9)
+assert(player.speed>2)
+keys.ShiftLeft=true
+update(dt,false)
+assert(player.speed>4)
+assert(!offshore)
+assert(headwaters.drawActor(player))
+keys={}
+for(const q of headwaters.springs){
+ jump(q);player.hp=40;player.stamina=7;
+ action("KeyE");assert(player.bathing)
+ for(let i=0;i<60*9;i++)update(dt,false)
+ assert.equal(player.hp,100);assert.equal(player.stamina,100)
+ assert(headwaters.drawActor(player))
+ action("KeyE");assert(!player.bathing)
+}
+console.log("Source, pool, strokes, both springs, rest pose and full recovery passed")
+for(const f of wild.filter(isForestFox)){
+ jump({x:f.x-8,s:f.s})
+ let travelled=0
+ for(let i=0;i<480;i++){
+  const x=f.x,s=f.s
+  now+=1/30
+  foxTick(f,100,1/30)
+  travelled+=Math.hypot(x-f.x,s-f.s)
+  assert(clearPoint(f.x,f.s,.32,obstaclesNear(f.x,f.s,2)))
+ }
+ assert(travelled>2,'stuck '+f.x+' '+f.s+' '+travelled)
+}
+console.log("All 55 foxes travelled on clear paths")
+
+`,ctx)

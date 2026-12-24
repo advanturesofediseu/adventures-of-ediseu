@@ -83,6 +83,10 @@ function terraceHeight(x,s,y){
  return y+(surface-y)*influence*cave*bridge*seaSmooth((bank-7)/3.6)
 }
 function altitude(x,s,ungraded=false){
+ const y=originalAltitude(x,s,ungraded);
+ return s>961&&s<1112&&x>64&&x<162&&typeof headwaters!=='undefined'?headwaters.grade(x,s,y):y
+}
+function originalAltitude(x,s,ungraded=false){
  if(x< -448||x>304||s>1040)return newHeight(x,s);
  let dx=Math.abs(x-pathX(s)),bank=Math.abs(x-riverX(s));
  let a=Math.min(1,dx/58),flank=a*a*(3-2*a);
@@ -108,7 +112,7 @@ function shadeForest(s){return clamp((s-170)/163,0,1)*clamp((667-s)/108,.23,1)}
 
 const textures={},scenery=[],blocks=[],lamps=[],particles=[],art={},terrain=new Uint32Array(2048*4096);
 let ready=false,viewX,viewS,U,V,darkness,heading=0;
-const assets=Promise.all(['court-art.webp','colchis-stone.webp','mosini.webp','ksani-cast.webp','tkashmafa.webp','king-turnaround.webp','colchis.webp','soils.webp','hero.png','mantle.png','profile.png','land.webp','grove.png','guards.webp','riders.webp','monster.webp'].map(name=>new Promise((ok,err)=>{
+const assets=Promise.all(['liza.webp','dachi.webp','court-art.webp','colchis-stone.webp','mosini.webp','ksani-cast.webp','tkashmafa.webp','king-turnaround.webp','colchis.webp','soils.webp','hero.png','mantle.png','profile.png','land.webp','grove.png','guards.webp','riders.webp','monster.webp'].map(name=>new Promise((ok,err)=>{
  let img=new Image();art[name.split('.')[0]]=img;img.onload=()=>ok();img.onerror=err;img.src=name
 })));
 function sample(img,x,y,w,h,size=256,ht=size){let c=canvas(size,ht);c.drawImage(img,x,y,w,h,0,0,size,ht);
@@ -154,7 +158,7 @@ async function initRealm(){
  };
  await yieldStage(15);makeLand();for(let key of Object.keys(art))delete art[key];await yieldStage(35);
  // Retain the previous release’s placement seed independently of texture resolution.
- seed=2141995312;createScenery();pubBoard();addRegions();await yieldStage(50);landscape3();
+ seed=2141995312;createScenery();pubBoard();addRegions();snowVillage.build();await yieldStage(50);landscape3();
  // Reuse these same trees for the first walk through the woods.
  for(const j of [0,1,2,10]){
   await yieldStage(55+Math.round(j*.6));
@@ -200,6 +204,8 @@ function makeLand(){
  if(fort>.8){path=.84;leaves=0;type=2}
  if(sea>10&&sea<76){leaves=Math.max(leaves,.84)}
  if(canyon>.6&&bank<8)type=3;
+ // The raised snow shelf and vertical cliff have their own water surfaces.
+ if(s>984&&s<1076&&x>65&&x<161&&(type===3||type===2))type=0;
  if(s>680&&!type){
   let coverage=clamp(winterMix(x,s)+.24*w-.05,0,1);
   if(coverage>.03&&s>684){type=1;leaves=coverage;light=clamp(.85+.105*w+.036*rng()-(Math.abs(u-1.14)<.18?.1:0),.48,.97)}
@@ -619,6 +625,7 @@ function characterPass(cast,dt,show=null){
  if(saba?.eagle)saba.eagle.poseReady=false;
  for(let a of cast)if(a.root.visible&&(a!==player||locationOf(a).s>1.18)){
   if(show)stageFade=a.campFade||0;
+  if(typeof headwaters!=='undefined'&&headwaters.drawActor(a))continue;
   animateFigure(a,dt)
  }
  if(show){stageFade=0;drawCampProps(show)}
@@ -626,7 +633,10 @@ function characterPass(cast,dt,show=null){
   drawEagle(player);
   if(saba?.eagle)drawEagle(saba)
  }
- if(mode==='play'){drawFleet();if(typeof satchel!=='undefined')satchel?.draw();drawLife(dt);if(player?.spirit)drawThorns(player.spirit)}if(typeof gpu!=='undefined'&&gpu)gpu.flush();else ctx.putImageData(frame,0,0);weather()
+ if(mode==='play'){drawFleet();if(typeof satchel!=='undefined')satchel?.draw();drawLife(dt);if(player?.spirit)drawThorns(player.spirit)}if(typeof gpu!=='undefined'&&gpu)gpu.flush();else ctx.putImageData(frame,0,0);
+ if(mode==='play'&&typeof treasure!=='undefined'&&!concert&&!player.tavern&&!offshore&&!player.eagle)treasure.glow();
+ if(mode==='play'&&typeof household!=='undefined')household.overlay();
+ weather()
 }
 function paintWorld(dt){
  let p=player,z=combat?1:fieldZoom;
@@ -684,6 +694,12 @@ function paintWorld(dt){
  if(cottage)hz=clamp(hz,.19,.61);
  if(p.eagle)return paintFlight(p,dt,zoom,shoulder,height,hz);
  if(p.song!=null)return paintCampfire(p,concert,dt,zoom,shoulder,height,hz);
+ if(p.freshWater&&!p.flight&&!p.mounted){
+  const w=p.freshWater; height+=(w.level-floorLevel(p.x,p.s)-.51)*w.depth;hz-=.025*w.depth
+ }
+ if(p.bathing){
+  const u=seaSmooth(p.bathing.time/1.3);height+=1.04*u;zoom+=.59*u;hz-=.25*u;shoulder*=1-u;cameraYaw+=1.17*u
+ }
  frameWorld(p.x,p.s,cameraYaw,zoom,shoulder,height+ediseuHeight(p)-floorLevel(p.x,p.s),hz,.132+.868*shadeForest(p.s));
  let cast=[p,...enemies];if(saba)cast.push(saba);
  if(p.spirit)cast.push(p.spirit);

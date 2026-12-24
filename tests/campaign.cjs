@@ -74,7 +74,7 @@ start({region:2,camp:0,x:0,s:0,found:[],potions:3,hp:100,mounted:false})
 assert.equal(traders.length,3);
 console.log('Trading routes',traders.length);
 for(let w of traders){let cart=merchantCart(w.kind);assert.equal(cart.wheels.length,4);for(let i=0;i<400;i++){let p=roadPoint(w,w.total*i/400);assert.ok(Number.isFinite(p.x+p.s))}}
-assert.equal(folk.length,14);assert.equal(wild.length,52);assert.equal(wild.filter(a=>a.kind!==1).length,45);
+assert.equal(folk.length,14);assert.equal(wild.length,62);assert.equal(wild.filter(a=>a.kind!==1).length,55);
 assert.equal(folk.filter(a=>a.female).length,5);
 // Check every assigned portrait, including homonyms and slot zero.
 const expected='Ako Adesha Giorgi Zuki Saba Kupre Saba Fella Sabro Shurgha Tina Tina Semi Mariam'.split(' ');

@@ -193,6 +193,8 @@ function winterWeather(){
  // Layers move at different speeds with the wind and camera yaw.
  if(viewS>956&&viewS<974&&Math.abs(viewX+65)<8.5||viewX> -42&&viewX< -8&&Math.abs(viewS-950)<3){ctx.restore();return}
  let gust=.5+.5*sin(now*.19+sin(now*.3)),squall=player?.winter===5?.24+.46*gust:.55+.42*gust;
+ // Quiet intervals alternate with snowfall at the Arctic lakes.
+ if(viewS>1040&&viewX<=304&&typeof household!=='undefined')squall*=household.snow();
  let a=Math.atan2(V,U);
  if(viewS>991&&typeof polarWind==='function')polarWind(polarMix(viewX,viewS),a);
  for(let layer=0;layer<3;layer++){

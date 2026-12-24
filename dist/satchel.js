@@ -234,11 +234,21 @@ function installSatchel(){
   function nearbyNode(){
     if(mode!=='play'||!garden||!player||offshore||voyage||player.tavern||player.flight||player.eagle||player.launch||rideTransition||
        player.traverse||player.roof||player.hp<=0)return null;
+    if(typeof household!=='undefined'&&!player.fishing){
+      const adult=snowVillage.nearby(player);if(adult)return adult
+    }
     if(typeof woodYard!=='undefined'&&woodYard.near(player))return woodYard;
     return (typeof fishingSpot==='function'&&fishingSpot(player))||garden.target(player,heading,bag);
   }
   function showNode(n){
     const button=typeof padHint==='function'?padHint('□','X','F'):'F';
+    if(n?.arcticAdult){
+      displayed=n;prompt.hidden=false;
+      const label=n.woman?L('Liza · Warm broth','ლიზა · ცხელი ბულიონი'):L('Dachi · Local tip','დაჩი · რჩევა');
+      const text=(touch?'':'['+button+'] ')+label;
+      if(prompt.textContent!==text)prompt.textContent=text;
+      return
+    }
     if(n?.isYard){
       displayed=n;prompt.hidden=false;
       const text=(touch?'':'['+button+'] ')+L('Koxi · Buy wood','კოქსი · იყიდე შეშა')+' · '+bag.rules.woodPrice+
@@ -262,6 +272,7 @@ function installSatchel(){
   function gather(){
     const n=nearbyNode();
     if(!n){showNode(null);return}
+    if(n.arcticAdult){household.interact(n);return}
     if(n.isYard){
       const result=bag.buyWood(n);
       if(result==='empty')return announce(L('Koxi is bringing more wood','კოქსის შეშა მოაქვს'),2);
