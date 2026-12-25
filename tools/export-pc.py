@@ -1,6 +1,6 @@
 """Create the Windows installer and publish it to the game's public GitHub repository."""
 from pathlib import Path
-import hashlib, json, re, shutil, subprocess, sys, tempfile, zipfile
+import os, hashlib, json, re, shutil, subprocess, sys, tempfile, zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "advanturesofediseu/adventures-of-ediseu"
@@ -22,6 +22,18 @@ def preflight(version):
         raise SystemExit("The GitHub main branch must match the local export commit.")
     return head
 
+def sign_windows(exe):
+    """Opt into Authenticode with a token-backed certificate in CurrentUser/My."""
+    thumb = os.environ.get("EDISEU_SIGN_THUMBPRINT")
+    tsa = os.environ.get("EDISEU_TIMESTAMP_URL")
+    if thumb is None and tsa is None:
+        print("Unsigned Windows build (no Authenticode identity configured)")
+        return
+    if not re.fullmatch(r"[a-fA-F0-9]{40}", thumb or "") or not re.fullmatch(r"https?://[^\s]+", tsa or ""):
+        raise SystemExit("Set both EDISEU_SIGN_THUMBPRINT and EDISEU_TIMESTAMP_URL.")
+    run("signtool.exe","sign","/sha1",thumb,"/fd","SHA256","/tr",tsa,"/td","SHA256",exe)
+    run("signtool.exe","verify","/pa","/tw","/v",exe)
+
 def package(runtime, version, folder):
     with tempfile.TemporaryDirectory() as t:
         t=Path(t)
@@ -34,6 +46,7 @@ def package(runtime, version, folder):
         shutil.copy2(DESKTOP/"crest.ico", t/"crest.ico")
         payload=d/"payload"
         (t/"Adventures of Ediseu").rename(payload)
+        sign_windows(payload/"Adventures of Ediseu.exe")
         # Regenerate removals for exactly this payload, including future assets.
         entries=['!macro RemoveGame root']
         for f in sorted(payload.rglob('*'),key=lambda p:(-len(p.parts),str(p))):
@@ -45,6 +58,7 @@ def package(runtime, version, folder):
         script.write_text(src,encoding="utf8")
         run("makensis","-V2",script)
         exe=d/f"Adventures-of-Ediseu-v{version}-Setup-x64.exe"
+        sign_windows(exe)
         assert exe.stat().st_size>1000000
         folder.mkdir(exist_ok=True)
         return Path(shutil.copy2(exe,folder/exe.name))
@@ -77,7 +91,7 @@ def main():
     if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',version):
         raise SystemExit("Expected a numeric PC version.")
     head=preflight(version)
-    for suite in ["release","pc-saves","update59","launcher-choice","pre-export","render-performance","production","offline","packaged-files"]:
+    for suite in ["release","pc-saves","update59","launcher-choice","pre-export","render-performance","production","offline","packaged-files","installer"]:
         run("node",f"tests/{suite}.cjs")
     exe=package(Path(sys.argv[1]).resolve(),version,ROOT/"pc-exports")
     publish(exe,version,head)

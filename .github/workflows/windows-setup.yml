@@ -1,0 +1,60 @@
+name: Windows setup smoke test
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    if: startsWith(github.event.release.tag_name, 'pc-v') && !github.event.release.prerelease
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check setup, repeated upgrades and save isolation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = (Get-Content $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json).release
+          $tag = $release.tag_name
+          if ($tag -notmatch '^pc-v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Unexpected PC version' }
+          $name = "Adventures-of-Ediseu-$($tag.Substring(3))-Setup-x64.exe"
+          $asset = $release.assets | Where-Object name -eq $name
+          $file = Join-Path $env:RUNNER_TEMP 'Setup.exe'
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$name"
+          if (!$asset -or $asset.browser_download_url -ne $url) { throw 'Missing installer' }
+          curl.exe -fsSL --retry 4 --retry-all-errors $url -o $file
+          if ($LASTEXITCODE -ne 0) { throw 'Download failed' }
+          if ("sha256:$((Get-FileHash $file).Hash)" -ne $asset.digest) { throw 'Installer hash mismatch' }
+          $base = Join-Path $env:ProgramFiles 'Adventures of Ediseu'
+          $old = Join-Path $env:LOCALAPPDATA 'Programs\Adventures of Ediseu'
+          $doc = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Advantures of Ediseu'
+          $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AdventuresOfEdiseuPC'
+          $links = @('CommonDesktopDirectory','CommonPrograms') | ForEach-Object {
+            Join-Path ([Environment]::GetFolderPath($_)) 'Adventures of Ediseu - PC.lnk'
+          }
+          foreach ($dir in @($base,$old,$doc)) { if (Test-Path $dir) { throw 'Expected a clean VM' } }
+          New-Item -Type Directory -Path "$old\Previous","$old\Game",$doc -Force | Out-Null
+          Set-Content "$doc\SaveGame.json" 'save sentinel'
+          Set-Content "$old\Previous\old.bin" 'stale'
+          $lock = [IO.File]::Create("$old\Game\Adventures of Ediseu.exe")
+          $shell = New-Object -ComObject WScript.Shell
+          try {
+            foreach ($slot in 'A','B','A') {
+              $result = Start-Process $file -ArgumentList '/S' -Wait -PassThru
+              if ($result.ExitCode -ne 0) { throw "Setup failed in $slot" }
+              if ((Get-ItemPropertyValue $key ActiveSlot) -ne $slot) { throw 'Slot switch failed' }
+              $exe = "$base\Game-$slot\Adventures of Ediseu.exe"
+              if (!(Test-Path $exe)) { throw 'Missing game executable' }
+              foreach ($link in $links) {
+                if ($shell.CreateShortcut($link).TargetPath -ne $exe) { throw "Incorrect shortcut $link" }
+              }
+              Write-Host "Validated slot $slot and both shortcuts"
+            }
+            $result = Start-Process "$base\Uninstall.exe" -ArgumentList '/S' -Wait -PassThru
+            if ($result.ExitCode -ne 0 -or (Test-Path $key)) { throw 'Uninstall failed' }
+            if ((Get-Content "$doc\SaveGame.json") -ne 'save sentinel') { throw 'Save changed' }
+            if (!(Test-Path "$old\Previous\old.bin")) { throw 'Legacy installation changed' }
+            foreach ($link in $links) { if (Test-Path $link) { throw 'Shortcut left behind' } }
+          } finally {
+            $lock.Dispose()
+          }

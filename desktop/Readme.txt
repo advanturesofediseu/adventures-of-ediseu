@@ -1,7 +1,9 @@
 Adventures of Ediseu  |  v79  |  Windows x64
-Windows executables are unsigned. Game content has a signed manifest.
+The game content manifest is signed separately from Windows Setup.
 
-Launch Adventures of Ediseu.exe after installation or extraction.
+Setup requires administrator approval and installs for all users.
+Open Adventures of Ediseu - PC from Start or the desktop as your usual user.
+Older per-user installs and their original shortcuts are left alone.
 Keep the resources folder and supporting files beside the executable.
 The game runs locally and needs no internet connection.
 

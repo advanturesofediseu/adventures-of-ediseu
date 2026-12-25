@@ -33,3 +33,22 @@ To regenerate the ICO from the repository root, run
 ```sh
 magick desktop/000gameicon.webp -define icon:auto-resize=256,128,96,64,48,40,32,24,20,16 -depth 8 desktop/crest.ico
 ```
+
+## Installing and upgrading from PC 79.0.1 onward
+
+Setup requests Windows administrator approval and writes into 64-bit Program Files. Start the game normally from Adventures of Ediseu - PC. A legacy per-user installation and its shortcut stay separate. Once the new game opens and the player has checked their saves, they can uninstall the older entry without the - PC suffix through Windows Settings.
+
+Each machine installation writes to the inactive Game-A or Game-B folder. Keep enough disk space for both copies. On successful extraction and registration the shared shortcuts point to the new build. Updates to game content, settings and Documents saves stay per user. Installing Setup never launches the game as administrator.
+
+## Authenticode signing
+
+Use a Windows build host with the Windows SDK SignTool on PATH. Obtain a publicly trusted code signing identity. Install the certificate in Current User / Personal with its provider's hardware token or cloud key driver. Verify that the provider supports SignTool with the certificate store. Keep the private key with that provider. The update manifest signing key cannot sign Windows software.
+
+Before running the export command, set both environment variables in the same PowerShell session.
+
+```powershell
+$env:EDISEU_SIGN_THUMBPRINT = 'REPLACE_WITH_CERTIFICATE_THUMBPRINT_WITHOUT_SPACES'
+$env:EDISEU_TIMESTAMP_URL = 'REPLACE_WITH_PROVIDER_RFC3161_URL'
+```
+
+The thumbprint selects the certificate. SignTool signs the game executable before packing and signs Setup before generating its checksum. It uses SHA-256 for the signature and timestamp, then verifies both binaries with the Authenticode policy. An incomplete configuration or signing failure stops the export. If both variables are absent, the build is unsigned. Signing identifies the publisher and cannot guarantee that SmartScreen will suppress warnings. The Windows elevation prompt is expected.
