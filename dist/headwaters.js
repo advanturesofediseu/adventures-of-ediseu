@@ -45,9 +45,42 @@ const headwaters=(()=>{
   return springs.find(q=>radius(q,p.x,p.s)<.96)||(radius(pool,p.x,p.s)<1.01?pool:null)
  }
  function wet(p){
-  if(!p||p.mounted||p.flight||p.eagle||p.traverse||p.launch||p.tavern||combat||rideTransition)return;
+  if(!p||p.mounted||p.flight||p.eagle||p.traverse||p.launch||p.dive||p.tavern||combat||rideTransition)return;
   const q=at(p);
   if(q&&!q.hot&&floorLevel(p.x,p.s)<q.y-.55)return q
+ }
+ // Only take over a normal jump on the upper shelf, directly above deep water.
+ const landing={x:116,s:1005},windup=.28,gravity=12,lift=6;
+ function canDive(p){
+  return p&&p.s>=1024.6&&p.s<=1029&&Math.abs(p.x-114)<=5.3&&
+   !p.dive&&!p.mounted&&!p.eagle&&!p.traverse&&!p.flight&&!p.roof&&!p.launch&&
+   !p.petFox&&!p.petBear&&!p.petPenguin&&!p.tavern&&!p.attack&&!p.dodge&&!p.hurt&&!p.fishing&&!p.reeling&&
+   !combat&&!rideTransition&&!voyage&&!offshore&&!encounter&&!descent&&!film&&!concert
+ }
+ function dive(p){
+  if(!canDive(p))return false;
+  const y=floorLevel(p.x,p.s),target=Math.atan2(landing.x-p.x,landing.s-p.s);
+  const duration=(lift+Math.sqrt(lift*lift+2*gravity*(y-pool.y+1.09)))/gravity;
+  p.dive={x:p.x,s:p.s,y0:y,y,time:0,duration,target,angle:p.angle,yaw:heading,turn:0,u:0};
+  p.guard=false;p.speed=p.walkSpeed=p.gait=0;p.stow=.64;p.bladeRest=4;
+  return true
+ }
+ const arc=angle=>Math.atan2(sin(angle),cos(angle));
+ function advanceDive(p,dt){
+  const a=p.dive;a.time+=dt;
+  const t=clamp(a.time-windup,0,a.duration),u=a.u=t/a.duration;
+  p.angle=a.angle+arc(-a.target-a.angle)*seaSmooth(a.time/windup);
+  // A little extra travel off the lip keeps the tuck clear of the falling sheet.
+  const f=u*(1+.28*(1-u));
+  p.x=a.x+(landing.x-a.x)*f;p.s=a.s+(landing.s-a.s)*f;
+  a.y=a.y0+t*(lift-.5*gravity*t);
+  a.turn=2*pi*seaSmooth((u-.04)/.69);
+  const side=sin(a.yaw)<0?-1.12:1.12;
+  heading=a.yaw+arc(side-a.yaw)*seaSmooth(a.time/1.14)+arc(a.target-side)*seaSmooth((u-.63)/.37);
+  if(u<1)return;
+  delete p.dive;
+  p.freshWater={level:pool.y,depth:1,speed:0,swim:0,phase:0,splash:now};
+  noise(.49,.30,1200);checkpoint()
  }
  function canRest(p){
   const q=at(p);
@@ -120,15 +153,17 @@ const headwaters=(()=>{
   if(typeof riverTour==='undefined')grid(g,'River outlet',water,12,40,(u,v)=>{
    const s=964+31*v;return [riverX(s)+(u-.5)*11,runY(s),-s,u,v]
   },true);
+  const lip=1025.3,lipY=56+.063*(lip-1026);
   grid(g,'Meltwater feed',water,12,48,(u,v)=>{
-   const s=1025+50*v;return [source(s)+(u-.5)*12,56+.063*(s-1026),-s,u,v]
+   const s=lip+(1075-lip)*v;return [source(s)+(u-.5)*12,56+.063*(s-1026),-s,u,v]
   },true);
-  // Each curtain travels out from the lip as it accelerates downward.
+  // Share edge positions across strips and with the feed. Independent
+  // offsets exposed slivers of bare rock when seen from the side.
   for(let j=0;j<5;j++){
    grid(g,'Meltwater veil',ribbon,8,36,(u,v)=>{
-    const t=v*v,x=source(1025)+(j+u-2.5)*(2.09+.34*t);
-    const s=1025.3-9.7*v-.27*cos(x*2.1)-.1*sin(v*33+j);
-    return [x+.18*sin(j*4+17*v)*v,55.99-45.1*t,-s,u,t]
+    const t=v*v,lane=j+u,x=source(lip)+(lane-2.5)*(2.4+.03*t);
+    const s=lip-9.7*v-seaSmooth(v*8)*(.27*cos(x*2.1)+.1*sin(v*33+lane));
+    return [x+.18*sin(lane*4+17*v)*v,lipY-45.1*t,-s,u,t]
    })
   }
   for(let i=0;i<62;i++){
@@ -150,6 +185,15 @@ const headwaters=(()=>{
   if(!fixed)build();
   drawTree(fixed);
   if(Math.hypot(viewX-114,viewS-1016)<69){
+   const impact=player?.freshWater?.splash;
+   if(impact!=null&&now-impact<.64){
+    const t=(now-impact)/.64;
+    for(let j=0;j<34;j++){
+     const r=.23+t*(1.1+1.2*sin(j*4)**2);
+     spray.position.set(landing.x+r*sin(j*2.4),pool.y+t*(1-t)*(3+4*cos(j)**2),-landing.s+r*cos(j*2.4));
+     spray.scale.setScalar((.19+.39*sin(8*j)**2)*(1-t));spray.updateMatrixWorld();drawTree(spray)
+    }
+   }
    for(let j=0;j<53;j++){
     const t=(now*(.63+.48*cos(j)**2)+j*.618)%1;
     spray.position.set(114+6.46*sin(j*8)+.78*t*cos(j*5),12+8.5*t*(1-t),-1016+3.1*t+cos(j));
@@ -164,6 +208,6 @@ const headwaters=(()=>{
    }
   }
  }
- return {pin,springs,pool,grade,at,wet,canRest,toggle,tick,draw,drawActor}
+ return {pin,springs,pool,grade,at,wet,canDive,dive,advanceDive,canRest,toggle,tick,draw,drawActor}
 })();
 landmarks.push(headwaters.pin,snowVillage.pin,...snowVillage.coves);

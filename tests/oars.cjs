@@ -68,7 +68,8 @@ const manual=strokes.length;keys={};run(90);assert.equal(strokes.length,manual)
 landBoat(false)
 start({...base,...riverTour.start,camp:5});action('KeyE');assert(voyage.tour&&voyage.crew)
 strokes.length=0
-run(4200)
+// The wildlife bend adds a short slow pass before the five-second landing.
+for(let i=0;i<4700&&voyage;i++)run(1)
 assert.equal(riverTour.boat.state,'return')
 const tourCount=strokes.length;assert(tourCount>35&&tourCount<50)
 run(600);assert.equal(strokes.length,tourCount)

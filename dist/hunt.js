@@ -221,6 +221,7 @@ function planTradeRoutes(){
    boundary(team.x+.73,team.s,1.58,2.84);
    boundary(team.x+1.12,team.s+2.18,.54,1.54)
   }
+  if(s===310)orchardRoute(team);
   traders.push(team)
  }
 }
@@ -414,9 +415,147 @@ function walkLooseHorse(w,dt){
  a.stride+=step*2*pi/horseStride(a.speed);
  gaitSound(a,a.speed,dt,.26)
 }
+// The north bridge trader follows the two cross-roads via the western road.
+// Keep the route clock running outside the draw radius. Only pose nearby rigs.
+function orchardRoute(w){
+ const route=[],stops=[];
+ let total=0;
+ function add(x,s){
+  const p={x,s};if(route.length)total+=distance(route.at(-1),p);
+  route.push({...p,at:total})
+ }
+ const home=128.22,lane=310.92;
+ add(home,lane);add(-96,lane);
+ for(let s=312;s<=341;s++)add(western(s),s);
+ add(western(344)-2,344);add(-299.5,344);stops.push(total);
+ for(let j=1;j<=18;j++)add(-299.5-2.6*sin(j*pi/18),346.6-2.6*cos(j*pi/18));
+ add(-281,344);add(western(344)-2,344);
+ for(let s=341;s>=312;s--)add(western(s),s);
+ add(-96,lane);add(home,lane);add(141,lane);stops.push(total);
+ for(let j=1;j<=18;j++)add(141+2.4*sin(j*pi/18),lane-2.4+2.4*cos(j*pi/18));
+ add(home,lane);stops.push(total);
+ Object.assign(w,{route,total,at:0,x:home,s:lane,angle:pi/2,
+  run:{stops,index:0,wait:9,fruit:0,visits:0,walker:null}})
+}
+function orchardStop(w){
+ const r=w.run;
+ if(r.index===2){
+  w.at=0;r.index=0;r.wait=14;r.visits++;return
+ }
+ const harvest=r.index===0;
+ const seat={x:w.x-.76*sin(w.angle),s:w.s+.76*cos(w.angle)};
+ const who=r.visits%2?2:4;
+ const elder=harvest?null:martviliResidents.find(e=>e.household.a.i===who)?.household;
+ if(!harvest&&!elder){r.index++;return}
+ const side=harvest||elder.home.s>w.s?1:-1;
+ const foot={x:seat.x-side*1.52*cos(w.angle),s:seat.s-side*1.52*sin(w.angle)};
+ const target=harvest?{x:-303.4,s:344}:{x:elder.home.x-2.25,s:elder.home.s};
+ const route=walkRoute(foot,target,.31);
+ if(!route){r.wait=2;return}
+ r.walker={...seat,seat,foot,route,elder,stage:'down',age:0,angle:pi+w.angle,step:0,reach:0,
+  amount:harvest?2+Math.floor(Math.random()*2):r.fruit,way:0,lift:1}
+}
+function orchardWalk(w,dt){
+ const r=w.run,a=r.walker;
+ a.age+=dt;
+ function next(stage){a.stage=stage;a.age=0}
+ if(a.stage==='down'||a.stage==='up'){
+  a.lift=a.stage==='down'?1-seaSmooth(a.age):seaSmooth(a.age);
+  a.x=T.MathUtils.lerp(a.foot.x,a.seat.x,a.lift);a.s=T.MathUtils.lerp(a.foot.s,a.seat.s,a.lift);
+  steerYaw(a,pi+w.angle,4*dt);
+  if(a.age>=1){
+   if(a.stage==='down')next('walk');
+   else{r.walker=null;r.wait=1;r.index++}
+  }
+  return
+ }
+ if(a.stage==='work'){
+  const e=a.elder;
+  steerYaw(a,e?Math.atan2(e.x-a.x,a.s-e.s):-pi/2,4*dt);
+  const duration=e?2.9:a.amount*1.35;
+  const phase=e?a.age/duration:a.age/1.35%1;
+  a.reach=sin(pi*phase)**2;
+  if(e){
+   e.receiving=1;e.visitorX=a.x;e.visitorS=a.s;e.accepted=a.age>=1.45;
+   if(a.age>1.45&&r.fruit){e.gifts=(e.gifts||0)+r.fruit;r.fruit=0}
+  }else r.fruit=Math.min(a.amount,Math.floor(a.age/1.35+.5));
+  if(a.age>=duration){
+   a.reach=0;a.way=a.route.length-2;next('return')
+  }
+  return
+ }
+ const back=a.stage==='return',p=a.way<0?a.foot:a.route[a.way],d=distance(a,p);
+ const turn=steerYaw(a,Math.atan2(p.x-a.x,a.s-p.s),4*dt);
+ const step=Math.min(d,dt*1.73*Math.max(0,cos(turn)));
+ if(d>.001){a.x+=step*(p.x-a.x)/d;a.s+=step*(p.s-a.s)/d;a.step+=step*4}
+ if(d<=step+.001){
+  if(back){if(--a.way< -1)next('up')}
+  else if(++a.way===a.route.length)next('work')
+ }
+}
+function orchardTick(w,dt){
+ const r=w.run;
+ if(r.walker){orchardWalk(w,dt);return}
+ if(r.wait>0){r.wait-=dt;return}
+ const left=r.stops[r.index]-w.at,lead=roadPoint(w,w.at+3.45);
+ const blocked=distance(player,lead)<1.2;
+ const turn=Math.atan2(w.x-lead.x,lead.s-w.s);
+ const v=blocked?0:Math.min(left<.02?0:Math.sqrt(6*left),Math.abs(w.x)>294||w.x>135?2.1:5.4);
+ w.speed+=clamp(v-w.speed,-dt*4,dt*2.2);
+ const step=Math.min(left,dt*w.speed);
+ w.at+=step;w.travel+=step;Object.assign(w,roadPoint(w,w.at));
+ steerYaw(w,turn,dt*1.52);
+ if(left<=step+.02){w.speed=0;w.at=r.stops[r.index];Object.assign(w,roadPoint(w,w.at));orchardStop(w)}
+ if(distance(w,player)<15&&w.speed>.2){
+  gaitSound(w,w.speed,dt,.29);
+  if((w.creak-=dt)<0){localSound(w,'axle',.21,10,1);w.creak=2.6}
+ }else w.ridePhase=(w.ridePhase||0)+2*pi*step/horseStride(w.speed)
+}
+function drawOrchard(w){
+ if(typeof forageMesh==='undefined'||Math.hypot(viewX+305,viewS-344)>82)return;
+ const r=w.run;
+ if(!r.tree){
+  r.tree=bakeScenery(forageMesh('pomegranateTree'));
+  r.tree.position.set(-305,floorLevel(-305,344),-344);
+  r.crop=[];
+  for(let i=0;i<3;i++){
+   const f=bakeScenery(forageMesh('pomegranate'));
+   f.position.set(1.06,1.52+.19*i,(i-1)*.44);r.tree.add(f);r.crop.push(f)
+  }
+  r.tree.updateMatrixWorld(true)
+ }
+ for(let i=0;i<3;i++)r.crop[i].visible=i>=r.fruit;
+ drawTree(r.tree)
+}
+function orchardDriver(w,ground){
+ const {driver,root}=w.mesh,r=w.run,a=r.walker;
+ if(!r.cargo){
+  r.cargo=[];
+  for(let j=0;j<3;j++)r.cargo.push(oval3(root,'Pomegranate',paint(0xb72a26),(j-1)*.21,1.64,-.2,.098,.1,.094));
+  r.held=oval3(driver.arms[1].hand,'Pomegranate',paint(0xc12e27),0,-.06,.07,.093,.098,.094)
+ }
+ for(let j=0;j<3;j++)r.cargo[j].visible=j<r.fruit-(a?1:0);
+ r.held.visible=!!a&&r.fruit>0;
+ const lift=a?a.lift:1,walk=a&&['walk','return'].includes(a.stage)?sin(a.step):0;
+ driver.body.position.set(0,.51,.76);driver.body.rotation.set(0,0,0);
+ if(a){
+  root.updateMatrixWorld(true);
+  const y=T.MathUtils.lerp(floorLevel(a.x,a.s),ground.y+.51,lift)+.27*sin(lift*pi);
+  root.worldToLocal(driver.body.position.set(a.x,y,-a.s));
+  driver.body.rotation.set(-ground.pitch*(1-lift),a.angle-(pi+w.angle),-ground.roll*(1-lift),'YXZ')
+ }
+ for(let i=0;i<2;i++){
+  const f=walk*(i?1:-1),leg=driver.legs[i],arm=driver.arms[i],reach=i&&a?a.reach:0;
+  leg.hip.rotation.x=T.MathUtils.lerp(.58*f,-1.44,lift);
+  leg.knee.rotation.x=T.MathUtils.lerp(.08+.52*Math.max(0,-f),1.42,lift);
+  arm.shoulder.rotation.x=T.MathUtils.lerp(-.14-.35*f-reach*(a?.elder?1:1.85),-.52,lift);
+  arm.elbow.rotation.x=T.MathUtils.lerp(i&&r.held.visible?-1.14+reach*.82:-.25,-1.15,lift)
+ }
+}
 function tradeTick(dt){
  if(combat||inRoyalHall(player.x,player.s))return;
  for(let w of traders){
+  if(w.run){orchardTick(w,dt);continue}
   if(Math.abs(w.center-player.x)>82||Math.abs(w.route[0].s-player.s)>65)continue;
   if(w.loose){
    if(player.kupre==='lead'||player.kupre==='hitch')guideCartHorse(w,dt);
@@ -550,11 +689,16 @@ function renderTrade(){
  if(combat||inRoyalHall(player.x,player.s))return;
  for(let w of traders){
   if(w.loose){if(distance(w,player)<(gpu?65:38))drawAccident(w);continue}
-  let v=locationOf(w,viewHunt1);if(v.s< -4||v.s>(gpu?55:27)||Math.abs(v.x)>Math.max(v.s,0)*W/(2*F)+5)continue;
+  if(w.run)drawOrchard(w);
+  let v=locationOf(w,viewHunt1);
+  if(w.run?.walker?Math.hypot(viewX-w.x,viewS-w.s)>75:v.s< -4||v.s>(gpu?55:27)||Math.abs(v.x)>Math.max(v.s,0)*W/(2*F)+5)continue;
   let {root,horse,driver,wheels}=w.mesh??=merchantCart(w.kind),ground=mountGrade(w);
   root.position.set(w.x,ground.y,-w.s);root.rotation.set(ground.pitch,pi+w.angle,ground.roll,'YXZ');
   for(let o of wheels)o.rotation.x=w.travel/.57;
   driver.torso.rotation.x=.09+.025*sin(7*w.travel);driver.head.rotation.y=.22*sin(now*.7);
+  if(w.run){
+   orchardDriver(w,ground)
+  }
   let h=mountGrade({x:w.x-2.68*sin(w.angle),s:w.s+2.68*cos(w.angle),angle:w.angle});
   horse.g.position.y=h.y-ground.y+sin(ground.pitch)*2.68;
   horse.g.rotation.x=h.pitch-ground.pitch;horsePose(horse,w.ridePhase||0,w.speed,now);

@@ -17,7 +17,7 @@ const bronze=paint(0xc69a53,.88),gold=paint(0xe9bf73,.98),blackIron=paint(0x3129
  skin=ink('hero',265,37,304,55,.04),
  trim=ink('mantle',225,606,322,635,.46),steel=ink('guards',1356,57,1439,92,.57),
  dark=ink('hero',188,533,251,556),strap=ink('hero',276,263,298,284,.12);
-const atlasSize={'ksani-cast':[1536,1792],ediseuSkin:[384,192],saba9:[1774,887],"saba-turnaround":[1962,801],"king-turnaround":[1942,809],"saba-front":[608,1080],"saba-left":[608,1080],"saba-right":[608,1080],colchis:[1254,1254],soils:[1254,1254],hero:[576,832],mantle:[576,832],profile:[576,832],guards:[1672,941],monster:[1536,1024],riders:[1536,1024],grove:[1254,1254],land:[1254,1254],solid:[1,1],ground:[2048,4096]};
+const atlasSize={'ksani-cast':[1536,1792],ediseuSkin:[384,192],ediseuBeard:[384,192],saba9:[1774,887],"saba-turnaround":[1962,801],"king-turnaround":[1942,809],"saba-front":[608,1080],"saba-left":[608,1080],"saba-right":[608,1080],colchis:[1254,1254],soils:[1254,1254],hero:[576,832],mantle:[576,832],profile:[576,832],guards:[1672,941],monster:[1536,1024],riders:[1536,1024],grove:[1254,1254],land:[1254,1254],solid:[1,1],ground:[2048,4096]};
 function grid(g,name,mat,w,h,point,reverse=false,wrap=false){
  const geo=new T.BufferGeometry(),xyz=[],uv=[],idx=[],size=atlasSize[mat.source];geo.userData.grid=[w,h,reverse];
  for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
@@ -124,6 +124,40 @@ function ediseuSkin(im){
  }
  return {w,h,data}
 }
+// Bake fine curved strands into the beard once. Stronger silver at the temples,
+// scattered shorter threads through the chin. No extra transparent geometry.
+function beardAtlas(im){
+ const [w,h]=atlasSize.ediseuBeard,data=new Uint32Array(w*h);
+ let seed=4377;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const u=x/w,v=y/h;
+  // Keep pale details of the original portrait from stretching into stripes.
+  const src=im.data[(256+Math.floor(53*u))+(111+Math.floor(32*v))*im.w];
+  const tone=Math.round(16+.48*Math.min(53,src&255)+5*random()+2*sin(.59*x+v*5));
+  data[x+w*y]=0xff000000|tone|(tone-6)<<8|(tone-9)<<16
+ }
+ for(let i=0;i<1410;i++){
+  const start=random()*w,top=Math.floor(random()*(h+55))-55;
+  const side=Math.abs(start/w-.5)*2;
+  const silver=random()<.047+.13*side*side,weight=silver?.52+.38*random():.19;
+  const color=silver?142+70*random():15+random()*52;
+  const len=30+random()*91,phase=random()*pi*2;
+  for(let j=0;j<len;j++){
+   const y=top+j;if(y<0||y>=h)continue;
+   const px=start+(w*.5-start)*j*.00068+1.4*sin(phase+.096*j)+.46*sin(phase+.26*j);
+   const f=weight*sin(pi*j/len)**.6;
+   for(let x=Math.floor(px);x<=Math.ceil(px);x++){
+    if(x<0||x>=w)continue;
+    const k=x+w*y,src=data[k],a=f*(1-Math.abs(px-x));
+    let c=0xff000000;
+    for(let b=0;b<24;b+=8)c|=Math.round((src>>>b&255)*(1-a)+(color-b*.43)*a)<<b;
+    data[k]=c
+   }
+  }
+ }
+ return {w,h,data}
+}
 function makeHead(g){
  const h=joint(g,'Head',0,.593,.019),rings=headProfile;
  const face=ink('ediseuSkin',0,0,383,191,.08);
@@ -192,16 +226,28 @@ function makeHead(g){
  }
 
  let beard=h.beard=joint(h,'Beard',0,.093,.001);
- // Taper from the jaw to a single forward tip. The mouth stays uncovered.
- form(beard,'Chin beard',blackHair,[
-  [.019,.074,.034,.039],[-.013,.081,.056,.052],[-.046,.087,.064,.069],
-  [-.081,.082,.060,.090],[-.11,.068,.047,.114],[-.14,.044,.031,.134],
-  [-.158,.021,.020,.151],[-.167,.012,.012,.155]
- ],32,(p,a,j)=>{
+ const saltPepper=ink('ediseuBeard',0,0,383,191,.06);
+ // Keep the top of the sideburn fixed beside the ear. The lower edge
+ // overlaps the jaw even when the chin moves during speech.
+ for(const side of [-1,1]){
+  form(h,'Sideburn',saltPepper,[
+   [.159,.004,.012,.017,.088*side],[.143,.006,.017,.020,.088*side],
+   [.121,.010,.026,.024,.084*side],[.098,.015,.040,.036,.079*side],
+   [.069,.022,.049,.051,.074*side],[.043,.019,.041,.061,.067*side]
+  ],18,(p,a,j)=>{
+   p[3]=.5+side*(.37-.108*cos(a));p[4]=.06+j*.10;
+   p[1]+=.0022*cos(a*5+j*.3)
+  })
+ }
+ form(beard,'Chin beard',saltPepper,[
+  [.015,.086,.046,.042],[-.012,.094,.061,.055],[-.046,.098,.067,.069],
+  [-.081,.092,.063,.090],[-.11,.077,.050,.114],[-.14,.050,.034,.134],
+  [-.158,.023,.021,.151],[-.167,.012,.012,.155]
+ ],44,(p,a,j)=>{
   const front=Math.max(0,cos(a));
-  if(j<2)p[1]-=(j?.016:.046)*front**3;
+  if(j<2)p[1]-=(j?.017:.042)*front**3;
   p[2]+=.0026*sin(13*a+j*.23)+.0015*sin(21*a-j*.19);
-  p[3]=.5+sin(a)*.46;p[4]=j/7
+  p[3]=.5+a*.156;p[4]=j/7
  });
  for(const side of [-1,1]){
   const lip=oval3(beard,'Moustache',blackHair,side*.029,.001,.113,.036,.010,.012,14);
@@ -438,7 +484,7 @@ const walkerBuild={
   width:.112,stride:1.39,sprint:2.88,sx:sabaScale,sy:sabaScale}
 };
 function onFoot(a){
- return !a.mounted&&a.mountBlend==null&&!a.traverse&&!a.flight&&!a.eagle&&!a.atSea&&!a.launch&&
+ return !a.mounted&&a.mountBlend==null&&!a.traverse&&!a.flight&&!a.eagle&&!a.atSea&&!a.launch&&!a.dive&&
   !a.attack&&!a.dodge&&!a.guard&&!a.row&&!a.fireTask&&!a.revel&&a.dance==null&&a.song==null&&
   !a.seat&&!a.petBear&&!a.petFox&&!a.petPenguin&&!a.fishing&&!a.reeling
 }
@@ -580,7 +626,7 @@ function ridingLegs(legs,body,spine,build,pelvis=null){
 // Keep steps and boot sounds on the simulation clock, even on skipped frames.
 function advanceWalk(a,metres,dt){
  const build=walkerBuild[a.name];
- if(!build||a.mounted||a.mountBlend!=null||a.traverse||a.launch||a.flight||a.eagle){
+ if(!build||a.mounted||a.mountBlend!=null||a.traverse||a.launch||a.dive||a.flight||a.eagle){
   a.bootContacts=a.walkPhase=a.walkSpeed=null;return false
  }
  a.walkSpeed=(a.walkSpeed||0)+(a.speed-(a.walkSpeed||0))*(1-Math.exp(-dt*15));
@@ -1310,7 +1356,7 @@ function animateFigure(a,dt){
  a.gait=(a.gait??0)+(a.speed-(a.gait??0))*(1-Math.exp(-dt*15));
  let pace=clamp((a.gait-2.35)/3,0,1);
  let stride=a.mounted?horseStride(a.gait):a.boss?3.38:scale*(1.50+1.61*pace)*clamp(a.gait/1.68,.62,1);
- a.footSlope=!a.mounted&&!r.giant?walkingGrade(a,pos.s):null;
+ a.footSlope=!a.mounted&&!a.dive&&!r.giant?walkingGrade(a,pos.s):null;
  let metres=a.odometer==null?dt*a.gait:Math.max(0,a.odometer-(a.lastDistance??0));a.lastDistance=a.odometer;
  if(a.name==='ediseu'&&onFoot(a)){
   a.gait=a.walkSpeed??a.gait;
@@ -1376,6 +1422,13 @@ function animateFigure(a,dt){
  if(a.mounted&&!a.launch&&a.name==='ediseu'){
   r.body.updateMatrix();r.mount.spine.updateMatrix();
   ridingLegs(r.legs,r.body.matrix,r.mount.spine.matrix,walkerBuild.ediseu)
+ }
+ if(a.dive){
+  pitch=a.dive.turn;
+  flipPose(r,a.dive);
+  // Rotate about the hips, not the soles.
+  const offset=1.06*sin(pitch);
+  root.position.x+=sin(a.angle)*offset;root.position.y+=1.06*(1-cos(pitch));root.position.z+=cos(a.angle)*offset
  }
  if(a.launch)vaultOffPose(r,a.launch);
  if(r.head.plait){
@@ -1483,6 +1536,20 @@ function stirrupPose(r,a){
   ankle.rotation.x=-(upper+lower)*(1-seat)-.31*seat-.3*free;
   arm.shoulder.rotation.set(-(near?1.42:.88)*reach-.51*seat,.17*side*reach,.214*s+.27*side*reach);
   arm.elbow.rotation.x=-.235-.68*reach-.38*seat
+ }
+}
+function flipPose(r,a){
+ const u=a.u,crouch=sin(pi*clamp(a.time/.28,0,1)),tuck=seaSmooth((u-.055)/.17)*(1-seaSmooth((u-.52)/.2));
+ const air=sin(pi*u),reach=seaSmooth(u/.06)*(1-seaSmooth((u-.11)/.11));
+ r.body.position.set(0,-.255*crouch,0);r.body.rotation.set(0,0,0);
+ r.torso.rotation.set(.55*crouch+.52*tuck,0,0);r.head.rotation.set(.34*tuck-.2*crouch,0,0);
+ for(let i=0;i<2;i++){
+  const s=i?1:-1,{hip,knee,ankle}=r.legs[i],arm=r.arms[i];
+  hip.rotation.set(-.78*crouch-1.65*tuck,0,s*.10);
+  knee.rotation.set(1.52*crouch+2.12*tuck,0,0);
+  ankle.rotation.x=-.67*crouch-.38*tuck+.3*air;
+  arm.shoulder.rotation.set(.68*crouch-2.24*reach-.9*tuck,0,s*(.13+1.35*air*(1-tuck)));
+  arm.elbow.rotation.x=-.14-.95*tuck
  }
 }
 function vaultOffPose(r,a){

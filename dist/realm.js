@@ -174,6 +174,7 @@ async function initRealm(){
  }
  finishHeroAtlas(textures.hero);
  textures.ediseuSkin=ediseuSkin(textures.hero);
+ textures.ediseuBeard=beardAtlas(textures.hero);
  // Remove the image border under each crown where it joins the 3D trunk.
  let canopy=textures.grove;
  for(let [x0,x1,y0] of [[66,343,341],[420,831,284],[841,1253,298]]){
@@ -756,14 +757,16 @@ function paintWorld(dt){
   height=clamp(height+.1,1.56,2.28)
  }
  const rideView=ridingCamera(p);
- const rush=p.mounted&&!p.rear&&!p.flight&&!p.launch&&!p.reinBrake?
-  seaSmooth((p.speed/gallopSpeed-.94)/.06):0;
- const blur=p.gallopBlur=(p.gallopBlur||0)+(rush-(p.gallopBlur||0))*(1-Math.exp(-dt*(rush?2.15:6.5)));
- ;[zoom,shoulder]=cameraBoom(p,cameraYaw,zoom,shoulder+rideView.sway,dt);
+ if(p.dive){
+  const side=seaSmooth(p.dive.time/.85)*(1-seaSmooth((p.dive.u-.66)/.34));
+  zoom+=(7.4-zoom)*side;shoulder*=1-side;
+  height+=.94*side+.58*seaSmooth((p.dive.u-.84)/.16)
+ }else [zoom,shoulder]=cameraBoom(p,cameraYaw,zoom,shoulder+rideView.sway,dt);
  let near=clamp((2.5-zoom)/1.5,0,1);
  let hz=.36-surge*.067+shake*(rand()-.5)-(fieldHeight+.22*near)*F/(zoom*H);
  height+=(1.6+.58*riding-height)*near+rideView.rise*(1-near);
  hz+=rideView.pitch*(1-near);
+ if(p.dive)hz-=.025*seaSmooth((p.dive.u-.84)/.16);
  if(igloo)hz=clamp(.41-fieldHeight*F/(Math.max(zoom,1)*H),.16,.68);
  if(cottage)hz=clamp(hz,.19,.61);
  if(p.eagle)return paintFlight(p,dt,zoom,shoulder,height,hz);
@@ -787,7 +790,6 @@ function paintWorld(dt){
   cast.length=n
  }
  characterPass(cast,dt);
- if(blur>.018&&p.mounted&&typeof gpu!=='undefined'&&gpu)gpu.speedBlur?.(blur);
  if(p.spirit)queenGlow(p.spirit);
  for(let o of burst){
  const pt=project(o,o.y,sparkProjection);if(pt.d<=0)continue;

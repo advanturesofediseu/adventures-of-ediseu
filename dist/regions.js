@@ -3099,7 +3099,10 @@ function drawHousehold(o){
  const r=o.rig||(o.rig=createElder(o)),t=now+o.a.i*4.1,look=sin(t*.63),pour=seaSmooth((sin(t*.89)+.54)*.74);
  r.body.position.set(o.x,o.watch?o.a.y+.04:floorLevel(o.x,o.s),-o.s);
  r.body.rotation.y=o.angle;
- const busy=o.work&&!o.talk;
+ const receiving=o.receiving>0&&!o.talk;
+ const busy=o.work&&!o.talk&&!receiving;
+ if(o.gifts&&!r.gift)r.gift=oval3(r.arms[1].hand,'Gift',paint(0xb52821),0,-.07,.075,.089,.093,.089);
+ if(r.gift)r.gift.visible=receiving&&o.accepted;
  if(r.jug)r.jug.visible=busy;
  for(const [i,leg] of r.legs.entries()){
   const swing=sin(o.stride+pi*i)*o.pace;
@@ -3112,7 +3115,7 @@ function drawHousehold(o){
   r.head.rotation.set(.07*sin(3*t),o.talk?0:look*.4,0);
   for(const [i,arm] of r.arms.entries()){
    arm.shoulder.rotation.set(.36*sin(o.stride+pi*i)*o.pace-.1,0,i?.13:-.13);
-   arm.elbow.rotation.x=o.talk&&i?-.99-.28*sin(t*3):-.19
+   arm.elbow.rotation.x=receiving&&i?-1.36:o.talk&&i?-.99-.28*sin(t*3):-.19
   }
   r.body.updateMatrixWorld(true);drawTree(r.body,true);return
  }
@@ -3279,12 +3282,15 @@ function villageTick(dt,p){
  if(p.s<244||p.s>530||p.x<39||p.x>237)return;
  for(let i=0;i<martviliResidents.length;i++){
   const o=martviliResidents[i].household,{a,watch,home}=o;
+  if(o.receiving)o.receiving=Math.max(0,o.receiving-dt);
   if(distance(p,a)>41)continue;
   const d=distance(o,p);
   o.talk=Math.max(0,o.talk-dt);
   let step=0,facing=a.dir*pi/2;
   if(o.talk>0&&d<4){
    facing=Math.atan2(p.x-o.x,o.s-p.s)
+  }else if(o.receiving>0){
+   facing=Math.atan2(o.visitorX-o.x,o.s-o.visitorS)
   }else if((o.wait-=dt)<=0){
    if(!o.goal){
     if(o.work){

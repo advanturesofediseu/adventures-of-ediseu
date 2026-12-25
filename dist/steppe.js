@@ -1,7 +1,7 @@
-// The illustrated sheet is only sampled inside the two northern map cells.
+// The illustrated sheet is sampled in the northern mountains, steppe, desert and sea.
 // Keep the game's zoom-independent typesetting, routes, player and markers.
 const easternPass=(()=>{
- let page,source;
+ let page,source,sea;
  function atlas(c){
   if(!source){
    source=new Image();
@@ -10,12 +10,20 @@ const easternPass=(()=>{
   }
   if(!source.naturalWidth)return;
   if(!page){
-   page=document.createElement('canvas');page.width=636;page.height=540;
+   page=document.createElement('canvas');page.width=1356;page.height=540;
    const pen=page.getContext('2d');
-   pen.drawImage(source,741,12,636,540,0,0,636,540);
+   pen.drawImage(source,21,12,1356,540,0,0,1356,540);
+   sea=document.createElement('canvas');sea.width=400;sea.height=542;
+   const water=sea.getContext('2d');
+   water.drawImage(source,21,554,400,542,0,0,400,542);
+   // Cover baked lettering with neighbouring water. Island names and
+   // waypoints are translated and drawn at screen resolution by wideMap.
+   for(const [x,y,w,h,from] of [[200,682,158,34,735],[40,849,170,34,897],[157,1070,205,26,918],[361,824,60,33,792]]){
+    water.drawImage(source,x,from,w,h,x-21,y-554,w,h)
+   }
    // Feather the printed numerals into the local paper, so only the
    // original game labels remain when the player zooms or pans.
-   for(const [x,y,dx,dy] of [[157,258,58,-2],[477,269,56,0]]){
+   for(const [x,y,dx,dy] of [[559,257,-57,0],[877,258,58,-2],[1197,269,56,0]]){
     const layer=document.createElement('canvas');layer.width=82;layer.height=96;
     const q=layer.getContext('2d'),fade=q.createRadialGradient(41,48,27,41,48,41);
     q.drawImage(page,x-41+dx,y-48+dy,82,96,0,0,82,96);
@@ -24,11 +32,10 @@ const easternPass=(()=>{
     q.fillStyle=fade;q.fillRect(0,0,82,96);pen.drawImage(layer,x-41,y-48)
    }
   }
-  c.save();c.translate(304,2128);c.scale(1,-1);
-  c.drawImage(page,0,0,1278,1088);
-  const rim=c.createLinearGradient(0,0,95,0);
-  rim.addColorStop(0,'#718b9a');rim.addColorStop(.46,'#859fac63');rim.addColorStop(1,'#b6c4cd00');
-  c.fillStyle=rim;c.fillRect(0,0,95,1088);c.restore()
+  c.save();c.translate(-1136,2128);c.scale(1,-1);
+  c.drawImage(page,0,0,2718,1088);
+  c.drawImage(sea,0,1088,801,1088);c.restore();
+  if(typeof polarBears!=='undefined')polarBearMarkers(c,true,null)
  }
  // Fade relief to zero on the original shared edge samples.
  function grade(x,s,y){

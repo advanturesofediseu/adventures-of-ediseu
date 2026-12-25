@@ -118,7 +118,7 @@ const riverTour=(()=>{
    Object.assign(p,start,{speed:0,freshWater:null,guard:false,mounted:false,angle:-pi});
    delete p.rally
   }
-  voyage={tour:true,boat,crew,look:0,phase:0,swim:0,depth:0,...start};
+  voyage={tour:true,bank:{hunt:Math.random()<.05,time:-1},boat,crew,look:0,phase:0,swim:0,depth:0,...start};
   keys={};boat.state='tour';idleSeconds=0;
   $('hud').classList.toggle('boating',true);$('leaveBoat').style.display='none';
   $('bark').hidden=true;$('toast').textContent='';$('damage').style.opacity=0;
@@ -141,6 +141,82 @@ const riverTour=(()=>{
   stopAmbient();checkpoint();
   announce(L('Martvili bridge · River landing','მარტვილის ხიდი · ნავმისადგომი'))
  }
+ // One encounter per crossing. Its clock advances even when a frame is skipped.
+ const bend=555,hold=new T.Vector3(),grip=new T.Vector3();
+ let stag,wolf,thicket;
+ const fox={kind:0,phase:2,s:bend+2.15,angle:-Math.PI/2};
+ function bankCamera(b,yaw,zoom,rise,horizon){
+  const a=b.s-bend,k=seaSmooth((39-a)/21)*seaSmooth((a+14)/9);
+  if(!k){frameWorld(b.x,b.s,yaw,zoom,0,b.level+rise-floorLevel(b.x,b.s),horizon,0);return}
+  const t=voyage.bank.time,reach=seaSmooth((a-15)/18)*8+seaSmooth((t-1.83)/2.82)*9;
+  const x=center(bend)-5.5-reach;
+  // Keep the eye over water while tracking the bank independently of the hull.
+  const angle=yaw-.24*k,arm=zoom-4*k;
+  const cx=b.x-arm*sin(angle),cs=b.s-arm*cos(angle);
+  const aim=Math.atan2(x-cx,bend-cs)+voyage.look;
+  const pan=k*Math.atan2(sin(aim-angle),cos(aim-angle));
+  const distance=Math.hypot(x-cx,bend-cs);
+  const height=mix(rise,2.23,k);
+  frameWorld(b.x,b.s,angle+pan,arm*cos(pan),arm*sin(pan),b.level+height-floorLevel(b.x,b.s),
+   mix(horizon,.48-(height-.84)*F/(H*distance),k),0)
+ }
+ function drawBank(){
+  const a=boat.s-bend;
+  if(a>39||a< -14||typeof riverAnimals==='undefined')return;
+  const t=voyage.bank.time;
+  const inwards=seaSmooth((a-15)/18),retreat=seaSmooth((-a-1)/12);
+  const x=center(bend)-5.02,drink=seaSmooth((18-a)/4)*(1-seaSmooth(-a/3));
+  const drag=seaSmooth((t-1.83)/2.82),fall=seaSmooth((t-1.26)/.57);
+  if(!thicket){
+   const stand=joint(null,'Riverside firs');
+   for(const [i,s] of [553.7,555.3,557.3,558.6].entries()){
+    const fir=conifer(true,1,i);
+    fir.scale.setScalar(5.4+.86*i);fir.position.set(x-8,floorLevel(x-8,s)-.42,-s);stand.add(fir)
+   }
+   thicket=bakeScenery(stand);thicket.updateMatrixWorld(true)
+  }
+  drawTree(thicket);
+  if(t<4.65&&retreat<1){
+   stag??=riverAnimals.make('deer');
+   const dx=x-10*inwards-10*retreat;
+   const walking=clamp((inwards+retreat)*7,0,1)*(1-inwards);
+   riverAnimals.pose(stag,now*2+dx*3,walking,drink*(1-fall),fall,0);
+   const tilt=.42*drink*(1-fall);
+   stag.root.rotation.set(tilt,pi/2+pi*seaSmooth(-a/2)*(t<0?1:0),0,'YXZ');
+   stag.root.position.set(dx,floorLevel(dx,bend),-bend);
+   stag.root.updateMatrixWorld(true);
+   if(drink>0&&fall===0){
+    const muzzle=hold.setFromMatrixPosition(stag.nose.matrixWorld);
+    stag.root.position.y+=(level(bend)+.025+.012*sin(now*7)-muzzle.y)*drink;
+    stag.root.updateMatrixWorld(true)
+   }
+   if(t>=0){
+    wolf??=riverAnimals.make('wolf');
+    const run=seaSmooth(t/1.38),bite=seaSmooth((t-1.07)/.33);
+    const wx=x-11*(1-run)-10*drag;
+    riverAnimals.pose(wolf,now*2+wx*4,clamp((1-run+drag)*9,0,1),0,0,bite);
+    wolf.root.rotation.y=pi/2+.53*sin(run*pi);
+    wolf.root.position.set(wx,floorLevel(wx,bend),-bend+.24+1.48*sin(run*pi));
+    wolf.root.updateMatrixWorld(true);
+    // Attach at the actual jaw and scruff so limb motion cannot break contact.
+    grip.setFromMatrixPosition(wolf.jaw.matrixWorld);
+    hold.setFromMatrixPosition(stag.neck.matrixWorld);
+    stag.root.position.addScaledVector(grip.sub(hold),bite);
+    stag.root.updateMatrixWorld(true);drawTree(wolf.root,true)
+   }
+   drawTree(stag.root,true)
+  }
+  const flee=t<0?seaSmooth((1-a)/13):seaSmooth((t-.55)/2);
+  if(flee<1){
+   fox.x=center(fox.s)-4.82-10*(inwards+flee);
+   fox.stride=fox.x*6;fox.speed=clamp((inwards+flee)*20,0,3);
+   fox.angle=-pi/2+pi*seaSmooth(flee*8);
+   const f=poseFox(fox),sip=drink*(1-seaSmooth(flee*12));
+   f.g.scale.setScalar(1.16);f.g.rotation.x=T.MathUtils.lerp(f.g.rotation.x,.53,sip);
+   f.head.rotation.x+=1.02*sip;f.g.position.y=T.MathUtils.lerp(f.g.position.y,level(fox.s)-.115+.013*sin(6*now),sip);
+   f.g.updateMatrixWorld(true);drawTree(f.g,true)
+  }
+ }
  function advance(dt){
   const b=boat,back=b.state==='return';
   if(!back&&b.state!=='tour')return;
@@ -149,6 +225,11 @@ const riverTour=(()=>{
   // Retrace the channel stern first so the long hull never swings into a pier.
   const slope=(center(b.s+1)-center(b.s-1))*.5;
   b.speed=Math.min(back?17:12,b.timer*4,Math.sqrt(6*distanceLeft));
+  if(!back){
+   const a=b.s-bend,bank=voyage.bank;
+   b.speed=Math.min(b.speed,3.1+8.9*seaSmooth(Math.max((a-13)/16,(-4-a)/13)));
+   if(bank.hunt&&a<=11)bank.time=bank.time<0?0:bank.time+dt
+  }
   b.s=clamp(b.s+(back?1:-1)*dt*b.speed/Math.hypot(1,slope),end,start.s);
   b.x=center(b.s);b.level=level(b.s);
   b.yaw=pi+Math.atan((center(b.s+2)-center(b.s-2))*.25);
@@ -167,6 +248,7 @@ const riverTour=(()=>{
  function draw(){
   const b=boat,v=voyage;
   if(!v?.tour&&Math.hypot(b.x-viewX,b.s-viewS)>118)return;
+  if(v?.tour)drawBank();
   seaHull(b,true);
   if(v?.tour){
    if(v.crew&&saba)seaArcher(b,b.pull,v);
@@ -193,7 +275,7 @@ const riverTour=(()=>{
   // Ease the camera into the straight underpass before the bow gets there.
   const yaw=mix(b.yaw+angle,pi,under*seaSmooth((14-Math.abs(b.s-603))/10));
   const rise=3.76-1.26*under+Math.max(0,-b.trim)*zoom;
-  frameWorld(b.x,b.s,yaw,zoom,0,b.level+rise-floorLevel(b.x,b.s),.245+.105*under,0);
+  bankCamera(b,yaw,zoom,rise,.245+.105*under);
   headwaters.draw();draw();
   if(gpu)gpu.flush();else ctx.putImageData(frame,0,0);
   weather();

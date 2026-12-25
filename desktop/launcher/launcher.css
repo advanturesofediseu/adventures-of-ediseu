@@ -41,3 +41,9 @@ dialog p{white-space:pre-line;color:#d3d6d4;line-height:1.55;font-size:15px}
 #optionsPane button{width:100%;margin:4px 0}
 input{width:17px;height:17px;accent-color:var(--gold);margin:0 9px 0 0}
 [hidden]{display:none!important}
+#install{display:none}
+body[data-phase=available] #install{display:block;height:56px;padding:0 20px;color:#241209;font-weight:700;background:linear-gradient(#ffdf9d,#c48d42);border:1px solid #ffdf9d;box-shadow:inset 0 0 0 3px #945522;white-space:nowrap}
+#install:hover{filter:brightness(1.15)}
+body[data-phase=available] .play{background:#281d189c;color:var(--gold);box-shadow:none;letter-spacing:.04em;white-space:nowrap}
+footer .info{min-width:0;overflow-wrap:anywhere}
+@media(max-width:900px){footer{padding:0 2vw;gap:10px}.actions{gap:8px}.play.play,body[data-phase=available] #install{padding:0 12px;font-size:15px}}

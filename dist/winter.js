@@ -236,7 +236,7 @@ function winterWeather(){
 
 // Rooftop traversal uses the same building footprints as street collisions.
 const onRoof=(b,x,s,pad=0)=>Math.abs(x-b.x)<=b.w/2-pad&&Math.abs(s-b.s)<=b.d/2-pad;
-function ediseuHeight(p){return p.launch?.y??p.eagle?.y??p.flight?.y??p.traverse?.y??p.roof?.top??floorLevel(p.x,p.s)}
+function ediseuHeight(p){return p.dive?.y??p.launch?.y??p.eagle?.y??p.flight?.y??p.traverse?.y??p.roof?.top??floorLevel(p.x,p.s)}
 function restoreRoof(p,id){
  let b=roofs.find(r=>r.id===id&&onRoof(r,p.x,p.s));
  if(b&&!p.mounted)p.roof=b

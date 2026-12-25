@@ -3,7 +3,7 @@
 let mapW,mapH,mapData,mapRepeat;
 let verts=new Float32Array(0),matRead,ambientR,ambientG,ambientB,gloss,alphaCut,litActor;
 
-const hiddenAtDistance=new Set(['Ear fold','Purse stud','Thumb','Gold pendant','Fingertip','Finger','Saddle rivet','Whiskers','Stud','Rein','Stirrup leather','Strap buckle','Braided beard']);
+const hiddenAtDistance=new Set(['Ear fold','Purse stud','Thumb','Gold pendant','Fingertip','Finger','Saddle rivet','Whiskers','Stud','Rein','Stirrup leather','Strap buckle','Woven strand','Beard clasp','Beard tassel']);
 function drawTree(root,actor=false,hurt=0){
  if(!root.visible)return;
  if(actor&&actorTier===2&&hiddenAtDistance.has(root.name)){

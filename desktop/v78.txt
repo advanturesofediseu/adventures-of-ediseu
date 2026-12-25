@@ -1,0 +1,1 @@
+Fixed the black screen at full gallop by removing the motion blur pass. Ediseu now has fuller sideburns, a broader beard and scattered grey strands. Press Jump on foot at the lip of Highland Falls to front-flip into the plunge pool and swim away. Corrected gaps in the waterfall and refined the splash.

@@ -634,50 +634,8 @@ function initGPU(){
  trimMaps();
  gl.bindVertexArray(null);
  }
- // Short radial exposure, applied only to the outer field at a full gallop.
- // Keep the rider, reticle and subsequent HUD overlay sharp.
- const motion=program(`#version 300 es
- out vec2 uv;
- void main(){
-  uv=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
-  gl_Position=vec4(uv*2.-1.,0.,1.);
- }`,`#version 300 es
- precision highp float;
- uniform sampler2D scene;
- uniform float strength;
- in vec2 uv;
- out vec4 color;
- void main(){
-  vec2 d=uv-vec2(.50,.56);
-  float edge=smoothstep(.21,.54,length(d*vec2(1.15,.83)));
-  vec2 offset=d*(.004*strength*edge);
-  color=texture(scene,uv)*.32;
-  color+=.17*(texture(scene,uv-offset)+texture(scene,uv+offset)
-             +texture(scene,uv-2.*offset)+texture(scene,uv+2.*offset));
- }`);
- const strength=gl.getUniformLocation(motion,'strength');
- const reduceMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
- let snapshot=null,sw=0,sh=0;
- function speedBlur(amount){
-  if(reduceMotion?.matches)return;
-  gl.activeTexture(gl.TEXTURE0);
-  if(!snapshot)snapshot=gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D,snapshot);
-  if(sw!==W||sh!==H){
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-   sw=W;sh=H
-  }
-  gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,W,H);
-  gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
-  gl.useProgram(motion);gl.uniform1f(strength,amount);
-  gl.drawArrays(gl.TRIANGLES,0,3);
-  gl.enable(gl.DEPTH_TEST);gl.bindTexture(gl.TEXTURE_2D,null)
- }
  screenCanvas.before(el);screenCanvas.style.background='transparent';
- gpu={begin,queue,plant,flush,speedBlur,fireSprite,flushFire,el,gl,get textureBytes(){return residentBytes}};
+ gpu={begin,queue,plant,flush,fireSprite,flushFire,el,gl,get textureBytes(){return residentBytes}};
  el.addEventListener('webglcontextlost',e=>{
   e.preventDefault();gpu=null;texs.clear();residentBytes=0;el.hidden=true;stillKey='';resizeGame()
  });

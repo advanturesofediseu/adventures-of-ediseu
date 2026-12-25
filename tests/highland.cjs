@@ -15,7 +15,7 @@ Object.assign(ctx.document,{createElement:element,getElementById(id){
  return elements.get(id)
 }})
 Object.assign(ctx,{clearTimeout(){},setTimeout(){}})
-const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure','steppe','river']
+const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure','steppe','river-animals','river']
 vm.runInNewContext(files.map(read).join('\n')+read('campaign').split("$('leaveBoat').onclick")[0]+`
 world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions()
 snowVillage.build()
@@ -235,8 +235,13 @@ for(const s of [603,310]){
 }
 start({...base,...tour.start,camp:5})
 assert(saba)
-action('KeyE')
-assert(voyage.tour&&voyage.crew)
+const oldRandom=Math.random
+Math.random=()=>.049999;action('KeyE');Math.random=oldRandom
+assert(voyage.tour&&voyage.crew&&voyage.bank.hunt)
+const submit=drawTree,visitors=new Map()
+drawTree=g=>{visitors.set(g.name,g);submit(g)}
+let biting=0
+
 tour.draw();assert(b.rig.g.matrixWorld.elements.every(Number.isFinite))
 assert(tour.deck(save.x,save.s)>12)
 action('KeyT');action('KeyH');action('KeyE')
@@ -254,9 +259,20 @@ while(b.state==='tour'&&frames++<5100){
   assert(Math.abs(b.x-riverX(603))<1)
   assert.equal(floorLevel(b.x,603),bridgeHeight(603))
  }
+ if(b.s<569&&b.s>550&&frames%15===0){
+  visitors.clear();tour.draw()
+  const t=voyage.bank.time,deer=visitors.get('Caucasian red deer'),wolf=visitors.get('Grey wolf')
+  if(t<0){assert(deer&&visitors.has('Red fox'));assert(!wolf)}
+  if(t>1.5&&t<4.65){
+   const at=o=>new T.Vector3().setFromMatrixPosition(o.matrixWorld)
+   assert(at(deer.getObjectByName('Nape')).distanceTo(at(wolf.getObjectByName('Grip')))<.001)
+   biting++
+  }
+  if(t>4.65)assert(!wolf&&!deer)
+ }
  if(frames===800){checkpoint();assert(tour.deck(save.x,save.s)>12)}
 }
-assert(under);assert.equal(b.state,'landed')
+assert(biting>9);drawTree=submit;assert(under);assert.equal(b.state,'landed')
 assert(b.s-3.21>312.75)
 action('KeyE')
 assert(!voyage)
@@ -280,11 +296,60 @@ assert.equal(b.state,'return')
 for(let i=0;i<3200;i++)tour.advance(dt)
 assert.equal(b.state,'ready');assert.equal(b.s,tour.start.s);assert.equal(b.x,tour.start.x)
 start({...base,x:112,s:tour.start.s})
-action('KeyE');assert(!voyage.crew)
-for(let i=0;i<4700&&voyage;i++)tour.tick(dt,false)
+Math.random=()=>.05;action('KeyE');Math.random=oldRandom;assert(!voyage.crew&&!voyage.bank.hunt)
+for(let i=0;i<4700&&voyage;i++){
+ tour.tick(dt,false)
+ if(Math.abs(b.s-557)<.03){
+  visitors.clear();const prev=drawTree;drawTree=g=>{visitors.set(g.name,g);prev(g)}
+  tour.draw();drawTree=prev
+  assert(visitors.has('Caucasian red deer')&&visitors.has('Red fox')&&!visitors.has('Grey wolf'))
+ }
+}
 assert(!voyage);assert.equal(b.state,'return')
 start(save);assert.equal(player.x,tour.exit.x);assert.equal(b.state,'ready')
+const trader=traders.find(w=>w.run)
+orchardRoute(trader);trader.mesh=merchantCart(trader.kind)
+for(let i=0;i<540*30&&trader.run.visits<2;i++){
+ orchardTick(trader,1/30)
+ if(i%12===0){
+  assert(pointOpen(trader.x,trader.s,.93,2))
+  orchardDriver(trader,mountGrade(trader))
+ }
+}
+assert.equal(trader.run.visits,2);assert.equal(trader.run.fruit,0)
+assert(distance(trader,{x:128.22,s:310.92})<.05)
+for(const id of [2,4]){
+ const e=martviliResidents.find(o=>o.household.a.i===id).household
+ assert(e.gifts===2||e.gifts===3)
+}
+console.info('Two merchant harvests, gardens, return, drinking scene and wolf jaw contact passed')
 console.info('Tour passed. Seating, clearance, landing, walk-off, empty return, solo, auto-exit and reload.',frames/60,'sec')
+}
+
+{
+ keys={};start({...base,x:114,s:1026,mounted:true});
+ assert(!headwaters.canDive(player));
+ start({...base,x:114,s:1032});assert(!headwaters.canDive(player));
+ for(const [x,s,rate] of [[109,1024.6,60],[114,1026,144],[119,1029,240]]){
+  keys={};start({...base,x,s,heading:pi});assert(headwaters.canDive(player));
+  action('Space');assert(player.dive);action('KeyH');action('KeyE');
+  assert(!player.eagle&&!rideTransition);
+  const takeoff=save;let prev=0,i=0;
+  while(player.dive&&i++<rate*5){
+   update(1/rate,false);
+   if(!player.dive)break;
+   const a=player.dive;
+   assert(a.turn>=prev);prev=a.turn;
+   if(i===rate){checkpoint();assert.equal(save,takeoff)}
+   assert(a.y>=floorLevel(player.x,player.s)-.01,'clipped terrain at '+player.s+' '+a.y+' '+floorLevel(player.x,player.s))
+  }
+  assert.equal(prev,2*pi);assert(i/rate>3&&i/rate<4);
+  assert(player.freshWater&&headwaters.wet(player));assert.equal(player.hp,base.hp);
+  assert.equal(save.s,player.s);start(save);update(1/rate,false);assert(player.freshWater);
+  const at=player.s;keys={KeyW:true};for(let i=0;i<rate;i++)update(1/rate,false);
+  assert(player.s<at-.2);assert(!player.dive)
+ }
+ console.info('Highland Falls flip, clearance, landing and swimming passed at 60/144/240 Hz')
 }
 
 `,ctx)

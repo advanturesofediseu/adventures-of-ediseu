@@ -898,7 +898,7 @@ function chooseEnding(){
  c.querySelector('button')?.focus()
 }
 function checkpoint(pendingScene=null){
- if(descent||encounter||film||combat||!player||player.hp<=0||player.eagle||player.launch||player.tavern||(player.mireTime&&pendingScene===null)||offshore?.motion||player.flight||player.traverse||(rideTransition&&pendingScene===null))return;
+ if(descent||encounter||film||combat||!player||player.hp<=0||player.eagle||player.launch||player.dive||player.tavern||(player.mireTime&&pendingScene===null)||offshore?.motion||player.flight||player.traverse||(rideTransition&&pendingScene===null))return;
  let {x,s,hp,mounted}=player;
  const waiting=saba?.wait&&!saba.flight&&saba.mountBlend==null?{x:saba.x,s:saba.s,angle:saba.angle,mounted:!!saba.mounted}:null;
  let data={region:2,sabaWait:!!saba?.wait,waiting,crown:player.crown||0,vow:player.vow||null,coat:player.coat||0,winter:player.winter||0,roof:player.roof?.id||null,runner:!!player.runner,hunt:player.hunt,herb:player.herb,endurance:player.endurance,camp,x,s,hp,mounted,found:found.slice(),potions,heading,rideAngle:mounted?player.angle:null,pendingScene,ending:player.ending||null};
@@ -1013,6 +1013,8 @@ function aim(){
 }
 function action(k){
  if(wakePlayer())return;
+ if(mode==='play'&&player?.dive)return;
+ if(mode==='play'&&k==='Space'&&typeof headwaters!=='undefined'&&headwaters.dive(player))return;
  if(mode==='play'&&typeof riverTour!=='undefined'){
   if(k==='KeyE'&&riverTour.interact())return;
   if(voyage?.tour)return
@@ -1466,7 +1468,7 @@ function update(dt,draw=true,elapsed=dt,frameDt=dt){
  // Suspend world simulation, quest timers and controls for both directions.
  const resting=!!concert;
  if(typeof household!=='undefined'&&player.s>1040&&player.x<=304)household.tick(elapsed);
- if(!resting&&(player.bathing||player.freshWater||(typeof household!=="undefined"&&household.observing(player))))idleSeconds=0;
+ if(!resting&&(player.dive||player.bathing||player.freshWater||(typeof household!=="undefined"&&household.observing(player))))idleSeconds=0;
  else if(!resting&&player.s>1200&&typeof polarBusy==='function'&&polarBusy())idleSeconds=0;
  else if(!resting)restTick(elapsed,player);
  if(concert){
@@ -1496,13 +1498,13 @@ function update(dt,draw=true,elapsed=dt,frameDt=dt){
  if(player.fishing)fishTick(player,dt);
  if(player.reeling&&((player.reeling.t+=dt)>.72||player.attack||player.guard||player.mounted||player.eagle||player.traverse||player.fishing))player.reeling=null;
  if(ambientDt&&player.s>986&&player.x<390&&typeof polarTick==='function')polarTick(ambientDt);
- satchel?.tick(elapsed);meteorTick(elapsed);if(offshore){seaTick(dt,draw,frameDt);return}if(voyage?.tour){riverTour.tick(dt,draw);return}if(voyage){riverTick(dt,draw);return}let p=player;let ridingLocked=p.launch||mountTick(dt);p.rear=Math.max(0,(p.rear||0)-dt);if(p.rear)ridingLocked=true;
+ satchel?.tick(elapsed);meteorTick(elapsed);if(offshore){seaTick(dt,draw,frameDt);return}if(voyage?.tour){riverTour.tick(dt,draw);return}if(voyage){riverTick(dt,draw);return}let p=player;let ridingLocked=p.dive||p.launch||mountTick(dt);p.rear=Math.max(0,(p.rear||0)-dt);if(p.rear)ridingLocked=true;
  const mountStep=rideTransition?.type==='walk'?p.speed*dt:0;
  if(toastTime>0&&(toastTime-=dt)<=0)$('toast').textContent='';
  if(barkTime>0&&(barkTime-=dt)<=0)$('bark').hidden=true;
- if(p.launch){
-  advanceVault(p,dt);
-  if(draw){paintWorld(clamp(now-lastDraw,.001,.05));lastDraw=now;if(p.launch)$('hint').textContent='';else hud(null)}
+ if(p.dive||p.launch){
+  if(p.dive)headwaters.advanceDive(p,dt);else advanceVault(p,dt);
+  if(draw){paintWorld(clamp(now-lastDraw,.001,.05));lastDraw=now;if(p.dive||p.launch)$('hint').textContent='';else hud(null)}
   return
  }
  if(p.eagle){
@@ -1718,6 +1720,8 @@ function hud(a){
   const ready=riverTour.boat.state==='ready';
   $('hint').textContent=ready?L('E · River tour to Martvili bridge','E · მდინარის ტური მარტვილის ხიდამდე'):L('Boat returning','ნავი ბრუნდება');
   if(touch)$('boatAction').textContent=L('Board','ჩაჯდომა')
+ }else if(typeof headwaters!=='undefined'&&headwaters.canDive(p)){
+  $('hint').textContent=L('Space · Front flip into the pool','Space · სალტო წყალში')
  }else if(typeof headwaters!=='undefined'&&headwaters.canRest(p)){
   const text=p.bathing?L('Leave hot spring','დატოვე წყარო'):L('Relax in hot spring','დაისვენე ცხელ წყაროში');
   $('hint').textContent='E · '+text;if(touch)$('boatAction').textContent=text

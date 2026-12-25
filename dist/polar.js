@@ -227,6 +227,10 @@ function polarMap(c,wide,p){
   for(let k=0;k<64;k++){const q=lakePoint(l,k*pi/32,1);c.lineTo(q.x,q.s)}
   c.closePath();c.fillStyle='#17647c';c.fill();c.lineWidth=wide?4:.94;c.strokeStyle='#beeaf3';c.stroke()
  }
+ c.restore();polarBearMarkers(c,wide,p)
+}
+function polarBearMarkers(c,wide,p){
+ c.save();
  for(const b of polarBears){
   if(!wide&&distance(b,p)>66)continue;
   c.beginPath();c.arc(b.x,b.s,wide?8:1.36,0,2*pi);

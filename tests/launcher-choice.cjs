@@ -64,3 +64,31 @@ async function simulate(choice){
  if(choice==='changed')assert.equal(status.at(-1).phase,'available')
 }
 (async()=>{await checkSource();for(const action of ['accept','decline','changed','offline','ahead'])await simulate(action);console.info('GitHub release, site fallback, approval, decline with old auto setting, changed offer passed')})().catch(e=>{console.error(e);process.exitCode=1})
+
+// Exercise the actual footer handlers as well as the Electron command receiver.
+{
+ const commands=[],elems=new Map();
+ const meter={set value(n){assert(Number.isFinite(n));this.progress=n}};
+ const document={body:{dataset:{}},querySelector:()=>meter,getElementById(id){
+  if(!elems.has(id))elems.set(id,{querySelector:()=>document.getElementById(id+'-text')});
+  return elems.get(id)
+ }};
+ const launcher={send:cmd=>commands.push(cmd),listen:f=>{launcher.display=f}};
+ vm.runInNewContext(fs.readFileSync(folder+'/launcher.js','utf8'),{document,window:{launcher}});
+ const html=fs.readFileSync(folder+'/launcher.html','utf8');
+ assert(html.includes('<button id="install">Install Update</button>'));
+ const css=fs.readFileSync(folder+'/launcher.css','utf8');
+ assert(css.includes('body[data-phase=available] #install{display:block'));
+ launcher.display({phase:'available',version:77,total:3000});
+ assert.equal(document.body.dataset.phase,'available');
+ assert.equal(meter.progress,0);assert(meter.hidden);
+ assert.match(elems.get('detail').textContent,/to download/);
+ assert.equal(elems.get('play-text').textContent,'Skip & Play');
+ elems.get('install').onclick();
+ launcher.display({phase:'download',done:100,total:3000});
+ assert.equal(meter.progress,1/30);assert(!meter.hidden);
+ elems.get('action').onclick();
+ launcher.display({phase:'paused'});elems.get('action').onclick();
+ launcher.display({phase:'available',version:77,total:3000});elems.get('play').onclick();
+ assert.deepEqual(commands,['apply','pause','apply','play']);
+}

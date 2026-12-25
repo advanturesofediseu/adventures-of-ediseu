@@ -16,7 +16,23 @@ for(let y=0;y<atlas.h;y++){
  if(y<22)for(let x=0;x<atlas.w;x++)assert((atlas.data[start+x]&255)>180)
 }
 const r=human('ediseu'),arm=r.arms[0],s=arm.sword,scabbard=r.weapon.sheath
-assert(r.head.getObjectByName('Braided beard'))
+assert.equal(r.head.plait.parent,r.head.beard)
+assert(r.head.plait.getObjectByName('Beard clasp'))
+assert.equal(r.head.plait.children.filter(c=>c.name==='Woven strand').length,2)
+const sides=r.head.children.filter(c=>c.name==='Sideburn')
+assert.equal(sides.length,2)
+for(const side of sides){
+ side.geometry.computeBoundingBox()
+ const b=side.geometry.boundingBox
+ assert(b.max.y>=.15&&b.min.y<.06&&b.min.z<.01)
+ assert.equal(side.userData.ink.source,'ediseuBeard')
+}
+const chin=r.head.beard.getObjectByName('Chin beard')
+chin.geometry.computeBoundingBox()
+assert(chin.geometry.boundingBox.max.x>.095)
+const pepper=beardAtlas({data,w:576,h:832})
+assert(pepper.data.some(c=>(c&255)>105))
+assert.deepEqual(pepper.data,beardAtlas({data,w:576,h:832}).data)
 assert.equal(r.head.getObjectByName('Face').userData.ink.source,'ediseuSkin')
 assert(!r.head.getObjectByName('Hair'))
 let count=0;r.body.traverse(o=>{if(o.name==='Sword · hand forged')count++})
