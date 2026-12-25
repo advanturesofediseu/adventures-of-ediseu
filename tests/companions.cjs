@@ -92,10 +92,9 @@ assert(maxDistance<15)
 load({x:stages[4].x,s:stages[4].s-5.25,heading:0,camp:4})
 Object.assign(saba,{x:player.x,s:player.s-8})
 keys={KeyW:true};begun=true;step(12)
-assert(player.rally);assert.equal($('bark').textContent,'Ediseu · სანამდე გელოდო ბლიად')
-assert(voice);keys={}
+assert(player.rally);assert($('bark').hidden);assert(!voice);keys={}
 for(let i=0;i<390&&mode==='play';i++)step(1)
 assert.equal(mode,'story');assert.equal(camp,5);assert(!player.rally)
-console.info('Late Saba triggers Ediseu line and resumes story')
+console.info('Saba catches up silently and resumes story')
 `,ctx)
-assert(fs.statSync('audio/ediseu-wait.mp3').size>3000)
+assert(!read('campaign').includes('ediseu-wait'))

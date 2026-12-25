@@ -4,6 +4,7 @@ const storage={
  get(k,f){try{return JSON.parse((globalThis.ediseuPC||localStorage).getItem('ediseuChains2'+k))??f}catch{return f}},
  set(k,v){try{(globalThis.ediseuPC||localStorage).setItem('ediseuChains2'+k,JSON.stringify(v));return true}catch{return false}}
 };
+if(typeof journeys!=='undefined')journeys.attach(storage);
 let mode='title',panel='',lastMode='',selection=0,opts=storage.get('options',{sound:true,music:true,quality:2,difficulty:1,ka:false,voices:true}),save=storage.get('game',null),keys={},ac,mix,beat=0;
 // v70 enabled the classic crop automatically. From here it is opt-in.
 if(!opts.frameChoice){opts.classic=0;opts.frameChoice=1}
@@ -13,9 +14,21 @@ function tone(f,t,v,w='sine',end=0,r=.012){if(!ac||!opts.sound)return;let o=ac.c
 function noise(t,v,f){if(!ac||!opts.sound)return;let b=ac.createBuffer(1,Math.ceil(ac.sampleRate*t),ac.sampleRate),p=b.getChannelData(0),src=ac.createBufferSource(),filter=ac.createBiquadFilter(),n=ac.currentTime;for(let i=0;i<p.length;i++)p[i]=(rand()*2-1)*(1-i/p.length)**2;filter.type='lowpass';filter.frequency.value=f;filter.Q.value=2;src.buffer=b;src.connect(filter);let gain=ac.createGain();gain.gain.value=v;filter.connect(gain);gain.connect(mix);src.start(n)}
 function bell(f=587){tone(f,.7,.12);tone(f*1.5,1,.07)}
 function fullscreen(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})}
-function select(i,mute=false){let a=$('menu').querySelectorAll('nav button');selection=(i+a.length)%a.length;a.forEach((b,j)=>b.classList.toggle('sel',j===selection));if(!mute)tone(380,.16,.09,'sine',230)}
+function select(i,mute=false){let a=$('menu').querySelectorAll('nav button');
+ if(mode==='title'&&typeof oathMenu!=='undefined'&&!mute&&oathMenu.reveal())return;
+ let next=(i+a.length)%a.length;
+ if(a[next]?.disabled)next=(next+(i<selection?-1:1)+a.length)%a.length;
+ selection=next;a.forEach((b,j)=>b.classList.toggle('sel',j===selection));
+ if(mode==='pause'&&a[next]){
+  if(!mute&&document.activeElement?.closest?.('footer'))document.activeElement.blur();
+  if(typeof oathMenu==='undefined')a[next].scrollIntoView?.({block:'nearest'})
+ }
+ if(!mute)tone(380,.16,.09,'sine',230)}
 const emb=$('embers'),ec=emb.getContext('2d'),sparks=Array.from({length:103},()=>[rand(),rand(),rand(),rand()*6]);
 function motes(t){
+ if(typeof oathMenu!=='undefined'&&(mode==='title'||mode==='pause'||mode==='panel'&&panel!=='ending')){
+  oathMenu.draw(t,mode==='panel'?panelIndex:selection);return
+ }
  if(mode==='play')return;
  let w=innerWidth,h=innerHeight;if(emb.width!==w||emb.height!==h){emb.width=w;emb.height=h}else ec.clearRect(0,0,w,h);ec.globalCompositeOperation='lighter';
  for(let [x,y,r,p] of sparks){let a=r*r*2+.32,u=(x*w+t*.009*r+sin(p+t*.001)*17)%w,v=h-((y*h+t*.022*(.25+r))%h);ec.fillStyle='rgba(255,152,49,'+(.39+sin(t*.002+p)*.29)+')';ec.shadowBlur=a*4;ec.shadowColor='#f73d05';ec.beginPath();ec.ellipse(u,v,a*.58,a*1.3,.6,0,7);ec.fill()}
@@ -46,6 +59,29 @@ function restTick(dt,p){
  if(idleSeconds>=15-1e-7)beginCampfire(p,Math.max(0,idleSeconds-15))
 }
 
+let lastSavedOptions='';
+// Match the second recording to the first (-15.7 vs -12.9 LUFS) at playback.
+const ambientTracks=[
+ {src:'audio/reed.mp3',gain:1},
+ {src:'audio/ossetian-tunes.mp3',gain:.60*10**(-2.8/20)}
+];
+let ambientIndex=0;
+function queueAmbient(player){
+ let errors=0;
+ function next(){
+  ambientIndex=(ambientIndex+1)%ambientTracks.length;
+  player.src=ambientTracks[ambientIndex].src;
+  soundMix();
+  if(!document.hidden)player.play().catch(()=>{})
+ }
+ player.onended=next;
+ player.onplaying=()=>{errors=0};
+ player.onerror=()=>{if(++errors<ambientTracks.length)next()}
+}
+function persistOptions(){
+ const key=JSON.stringify(opts);
+ if(key!==lastSavedOptions&&storage.set('options',opts))lastSavedOptions=key
+}
 function soundMix(){
  if(!opts.sound||mode!=='play')quietEffects();
  else if(begun&&ac){
@@ -54,19 +90,36 @@ function soundMix(){
  }
  if(mode!=='play')for(let list of Object.values(soundPool))for(let a of list)if(!a.paused)a.pause();
  if(!opts.sound){stopAmbient();for(let list of Object.values(soundPool))for(let a of list)a.pause()}
- for(let name in library){
- let hall=ambientKind==='royal'||mode==='story'&&[11,16].includes(sceneID);
- let v=name==='wind'?(hall?.03:ambientKind==='snow'?.38:.14):!opts.music?0:name==='drums'?(combat?.36:0):name==='royal'?(hall?.29:0):hall?0:combat?.07:.25;
- library[name].volume=opts.sound?v*(concert?.started&&name!=='wind'?.08:1)*(mode==='story'?.46:1):0
+ // The menus share the exploration loop. Never carry combat drums into Pause.
+ const menuMusic=mode==='title'||mode==='pause'||mode==='panel';
+ const hall=!menuMusic&&(ambientKind==='royal'||mode==='story'&&[11,16].includes(sceneID));
+ const battle=!menuMusic&&combat;
+ for(const name in library){
+  let level=0;
+  if(name==='wind')level=hall?.03:ambientKind==='snow'?.38:.14;
+  else if(opts.music){
+   if(name==='drums')level=battle?.36:0;
+   if(name==='royal')level=hall?.29:0;
+   if(name==='reed')level=(hall?0:battle?.07:.25)*ambientTracks[ambientIndex].gain;
+  }
+  if(concert?.started&&name!=='wind')level*=.08;
+  if(mode==='story')level*=.46;
+  library[name].volume=opts.sound?level:0
  }
  if(voice)voice.muted=!opts.sound||opts.dub===2;
  if(mix)mix.gain.value=opts.sound?.32:0;
- $('sound').classList.toggle('mute',!opts.sound);storage.set('options',opts)
+ $('sound').classList.toggle('mute',!opts.sound);
+ persistOptions()
 }
 function listen(){
  if(!begun){begun=true;
  if(window.AudioContext){ac=new AudioContext();mix=ac.createGain();mix.connect(ac.destination)}
- for(let k of ['reed','wind','drums','royal']){let a=library[k]=new Audio('audio/'+k+'.mp3');a.loop=true;a.volume=0;a.play().catch(()=>{})}
+ for(const k of ['reed','wind','drums','royal']){
+  const a=library[k]=new Audio(k==='reed'?ambientTracks[ambientIndex].src:'audio/'+k+'.mp3');
+  a.loop=k!=='reed';
+  if(k==='reed')queueAmbient(a);
+  a.volume=0;a.play().catch(()=>{})
+ }
  soundMix()}
  if(ac?.state==='suspended')ac.resume()
 }
@@ -86,6 +139,8 @@ function labels(){
  document.documentElement.lang=L('en','ka');$('language').textContent=L('ქართული','English');
  document.querySelector('h1 span').textContent=L('Adventures of','ედისეუს');document.querySelector('h1 strong').textContent=L('Ediseu','თავგადასავალი');
  $('subtitle').textContent=L('The Chains of Amirani','ამირანის ჯაჭვები');
+ $('oathConfirm').querySelector('span').textContent=L('Select','არჩევა');
+ $('oathBack').querySelector('span').textContent=L('Back','უკან');
  $('guide').innerHTML='<span class="key">↑</span><span class="key">↓</span>'+L('Select','არჩევა')+'<span class="key">Enter</span>'+L('Confirm','დადასტურება');
  ;['sound','fullscreen','close','pause','chart','exitMap'].forEach((k,i)=>{let title=L(['Sound','Fullscreen','Back','Pause','Map','Close'][i],['ხმა','სრული ეკრანი','უკან','პაუზა','რუკა','დახურვა'][i]);$(k).title=title;$(k).setAttribute('aria-label',title)})
  document.querySelectorAll('#actions button').forEach((b,i)=>b.textContent=L(['Heal','↶','↷','Ride','Run','Guard','Roll','Talk','Strike'][i],['წამალი','↶','↷','ცხენი','სირბილი','დაცვა','არიდება','საუბარი','დარტყმა'][i]))
@@ -108,6 +163,7 @@ function screen(m){
  const closeup=m==='story'&&(sceneID===1||!!film);
  if(portraitDetail!==closeup){portraitDetail=closeup;if(opts.adaptive)resizeGame()}
  mode=m;document.body.className=m;
+ document.body.classList?.toggle('bronze',m==='pause'||m==='panel'&&panel!=='ending');
  document.body.classList?.toggle('prologue',!!descent||!!encounter||!!film);
  document.body.classList?.toggle('choosing',film?.id===29);
  const classic=!!opts.classic&&m!=='title'&&m!=='inspect'&&(m!=='panel'||lastMode==='pause');
@@ -121,47 +177,56 @@ function screen(m){
  $('viewer').hidden=m!=='inspect';$('menu').hidden=!['title','pause','dead'].includes(m);$('hud').hidden=m!=='play';$('panel').hidden=m!=='panel';$('scene').hidden=m!=='story';$('mapScreen').hidden=m!=='map';$('damage').style.opacity=0;keys={};stickX=stickY=0;drag=null;soundMix()
 }
 function menu(m='title'){
- if(m==='pause')checkpoint();
+ if(m==='pause'&&mode==='play')checkpoint();
  if(m==='title'){crownSlot=false;winterSlot=false;save=storage.get('game',save)}
  silence();screen(m);$('backdrop').style.cssText=m==='title'?'':'display:none';$('menu').querySelector('header').hidden=m!=='title';
- let nav=document.querySelector('nav'),items=m==='title'?[...(save?[[L('Continue','გაგრძელება'),()=>start(save)]]:[]),[L('New Game','ახალი თამაში'),()=>save?openPanel('reset'):story(0)]]:m==='dead'?[[L('Retry','თავიდან ცდა'),()=>start(crownSlot?crownSave:winterSlot?winterSave:save)]]:[[L('Resume','გაგრძელება'),resume],[L('Map','რუკა'),showMap]];
+ const bronze=m==='title'&&typeof oathMenu!=='undefined';
+ const slots=typeof journeys!=='undefined'?journeys:null;
+ const resumable=slots?slots.available:!!save;
+ let nav=document.querySelector('nav'),items=m==='title'?[...(save||bronze?[[L('Continue','გაგრძელება'),()=>slots?slots.resumeSlot():start(save)]]:[]),[L('New Game','ახალი თამაში'),()=>slots?slots.ask():save?openPanel('reset'):story(0)]]:m==='dead'?[[L('Retry','თავიდან ცდა'),()=>start(crownSlot?crownSave:winterSlot?winterSave:save)]]:[[L('Resume','გაგრძელება'),resume],[L('Map','რუკა'),showMap]];
+ if(slots&&resumable&&(m==='title'||m==='pause'))items.push([L('Load Game','ჩატვირთვა'),slots.load]);
  if(m==='title')items.push([winterSave?L('Resume Winter','ზამთრის გაგრძელება'):L('Winter Chapter','ზამთრის თავი'),winterStart],[crownSave?L('Resume Frozen Kingdom','გაყინული სამეფო · გაგრძელება'):L('The Frozen Kingdom','გაყინული სამეფო'),crownStart]);
  if(m==='pause')items.push([L('Ediseu in 3D','ედისეუ 3D-ში'),inspectHero]);
  if(m!=='dead')items.push([L('Controls','მართვა'),()=>openPanel('Controls')],[L('Graphics','გრაფიკა'),()=>openPanel('Graphics')],[L('Settings','პარამეტრები'),()=>openPanel('Settings')]);
  if(m!=='title')items.push([L('Main Menu','მთავარი მენიუ'),()=>menu()]);
  if(typeof saveMenu!=='undefined')saveMenu.add(items,m);
  nav.innerHTML=m==='title'?'':'<h2>'+(m==='dead'?L('Ediseu has fallen','ედისეუ დაეცა'):L('Paused','პაუზა'))+'</h2>';
- items.forEach(([t,fn],i)=>{let b=document.createElement('button');b.innerHTML='<i></i>'+t;b.onpointerenter=()=>select(i);b.onfocus=()=>select(i,true);b.onclick=()=>{bell(294);fn()};nav.append(b)});select(0,true)
+ items.forEach(([t,fn],i)=>{let b=document.createElement('button');b.innerHTML='<i></i>'+t;
+  if(bronze&&i===0&&!resumable)b.disabled=true;
+  if(!bronze)b.onpointerenter=()=>select(i);
+  b.onfocus=()=>{if(bronze)oathMenu.reveal();select(i,true)};
+  b.onclick=()=>{if(bronze&&oathMenu.reveal())return;bell(294);fn()};nav.append(b)
+ });
+ select(bronze&&!resumable?1:0,true);
+ if(bronze)oathMenu.bind(nav,selection);
+ else if(m==='pause'&&typeof oathMenu!=='undefined')oathMenu.bind(nav,selection,m,L('Paused','პაუზა'))
 }
 function graphicsPanel(c){
  const levels=L(['Low','Medium','High'],['დაბალი','საშუალო','მაღალი']);
  const details=L(['Simpler distant foliage and terrain','Balanced terrain and foliage detail','Full foliage and fine terrain detail'],
  ['გამარტივებული მცენარეულობა და რელიეფი','დაბალანსებული დეტალიზაცია','დეტალური მცენარეულობა და რელიეფი']);
- const mode=opts.resolution||0,detail=sceneDetail(),framing=opts.classic??0;
- function choice(key,id,label,sub,selected){
-  return '<button class="videoChoice" data-option="'+key+'" data-id="'+id+'" aria-pressed="'+(selected===id)+'">'+
-   label+(sub?'<small>'+sub+'</small>':'')+'</button>'
- }
- c.innerHTML='<div class="graphicsOptions"><h3>'+L('Resolution','გარჩევადობა')+'</h3><div class="resolutions">'+
- [[480,'480p','854 × 480'],[720,'720p','1280 × 720'],[1080,'1080p','1920 × 1080'],[2160,'4K','3840 × 2160']]
- .map(([id,name,sub])=>choice('resolution',id,name,sub,mode)).join('')+'</div>'+
- choice('resolution',0,L('Auto · Match display','ავტომატური'),'',mode)+
- '<h3>'+L('Graphics quality','გრაფიკის ხარისხი')+'</h3><div class="presets">'+
- levels.map((label,i)=>choice('detail',i,label,'',detail)).join('')+'</div><p>'+details[detail]+'</p>'+
- '<h3>'+L('Gameplay framing','ეკრანის ფორმატი')+'</h3><div class="resolutions">'+
- choice('classic',1,L('Classic','კლასიკური'),'4:3',framing)+
- choice('classic',0,L('Full display','სრული ეკრანი'),'',framing)+'</div>'+
- '<output id="renderStatus" aria-live="polite"></output></div>';
- updateRenderStatus();
- c.querySelectorAll('button').forEach((button,i)=>{
-  button.onfocus=()=>panelIndex=i;
-  button.onclick=()=>{
+ const resolutions=[0,480,720,1080,2160];
+ const formats=[L('Auto · Match display','ავტომატური'),'480p  (854 × 480)','720p  (1280 × 720)','1080p  (1920 × 1080)','4K  (3840 × 2160)'];
+ function choice(key,label,values,id,ids){
+  const b=document.createElement('button');
+  b.className='row';b.innerHTML=label+'<b>'+values[id]+'</b>';
+  const i=c.querySelectorAll('button').length;
+  b.onfocus=()=>panelIndex=i;
+  b.adjust=direction=>{
    panelIndex=i;
-   opts[button.dataset.option]=Number(button.dataset.id);
-   stillKey='';resizeGame();storage.set('options',opts);
+   const next=(id+direction+values.length)%values.length;
+   opts[key]=ids?ids[next]:next;
+   stillKey='';resizeGame();persistOptions();
    bell();openPanel('Graphics')
-  }
- })
+  };
+  b.onclick=()=>b.adjust(1);c.append(b)
+ }
+ choice('resolution',L('Resolution','გარჩევადობა'),formats,Math.max(0,resolutions.indexOf(opts.resolution||0)),resolutions);
+ choice('detail',L('Graphics quality','გრაფიკის ხარისხი'),levels,sceneDetail());
+ choice('classic',L('Gameplay framing','ეკრანის ფორმატი'),[L('Full display','სრული ეკრანი'),L('Classic 4:3','კლასიკური 4:3')],Number(!!opts.classic));
+ const help=document.createElement('p'),out=document.createElement('output');
+ help.textContent=details[sceneDetail()];out.id='renderStatus';out.setAttribute('aria-live','polite');
+ c.append(help,out);updateRenderStatus()
 }
 function updateRenderStatus(){
  if(panel!=='Graphics'||mode!=='panel')return;
@@ -170,30 +235,53 @@ function updateRenderStatus(){
   '  ·  '+L('Display scale ','ეკრანის მასშტაბი ')+Math.round(renderDpr*100)+'%'+
   (!gpu&&opts.resolution>=1080?L('  ·  High CPU load','  ·  CPU-ს მაღალი დატვირთვა'):'')):L('Preparing renderer…','იტვირთება…')
 }
+// One carousel for keyboard, touch and pad. Left/right change the selected value.
+function movePanel(horizontal,vertical){
+ const a=$('content').querySelectorAll('button');
+ if(!a.length)return;
+ if(horizontal&&a[panelIndex]?.adjust){a[panelIndex].adjust(horizontal);return}
+ a[(panelIndex+(vertical||horizontal)+a.length)%a.length]?.focus({preventScroll:true})
+}
 function openPanel(name){
- if(mode!=='panel'){lastMode=mode;panelIndex=0}panel=name;screen('panel');
+ const entering=mode!=='panel'||panel!==name;
+ if(mode!=='panel')lastMode=mode;
+ panel=name;
+ if(entering){panelIndex=0;screen('panel')}
  $('panel').querySelector('h2').textContent=({Controls:L('Controls','მართვა'),Graphics:L('Graphics','გრაფიკა'),Settings:L('Settings','პარამეტრები'),reset:L('New game','ახალი თამაში'),legacy:L('The Siege','ალყა')})[name];
  let c=$('content');c.innerHTML='';
+ function bindPanel(){
+  if(typeof oathMenu!=='undefined')oathMenu.bind(c,panelIndex,name,$('panel').querySelector('h2').textContent);
+  c.querySelectorAll('button')[panelIndex]?.focus({preventScroll:true})
+ }
  if(name==='Controls'){
  let rows=[[L('Pet a penguin or polar bear','პინგვინის ან თეთრი დათვის მოფერება'),touch?L('Pet','მოფერება'):'E'],[L('Inventory · double-click to brew or drink','ინვენტარი · ორჯერ დააწკაპუნე'),touch?L('Bag','ჩანთა'):'I'],[L('Gather fruit and tulips','მოკრიფე ხილი და ტიტები'),touch?L('Gather','მოკრეფა'):'F'],...(!touch?[[L('Call a sea turtle while swimming / dismount','ცურვისას კუს მოხმობა / ჩამოსვლა'),'E'],[L('Board / leave a fishing boat','ნავში ასვლა / ჩამოსვლა'),'E'],[L('Row and steer','ნიჩბები და მართვა'),'WASD'],[L('Jump overboard','წყალში გადახტომა'),'Space'],[L('Choose horse at a stable','ცხენის არჩევა საჯინიბოში'),'Y'],[L('Eagle · summon on foot / land','არწივი · მოხმობა / დაშვება'),'H'],[L('Fly / accelerate','ფრენა / აჩქარება'),'WASD / Shift'],[L('Saba · wait or follow','საბა · დარჩენა ან გაყოლა'),'L'],[L('Rear at a standstill','ცხენის ყალყზე დაყენება'),'B'],[L('Hang · move sideways · pull up','ჩამოკიდება · გადაადგილება · ასვლა'),'Hold G · A/D · Space']]:[]),[L('Vault off at a gallop','ჭენებისას გადმოხტომა'),'Shift + E'],[L('Jump on foot or horseback','ფეხით ან ცხენით გადახტომა'),touch?L('Jump','ნახტომი'):'Space'],[L('Winter · vault, climb or jump','ზამთარი · აცოცება ან ნახტომი'),touch?L('Dodge','არიდება'):'Space'],[L('Free-run over roofs','სახურავებზე სირბილი'),touch?L('Move + Run','მოძრაობა + სირბილი'):'W + Shift'],[L('3D model','3D მოდელი'),touch?L('Pause menu','პაუზის მენიუ'):'V'],[L('Move','მოძრაობა'),touch?L('Left stick','ჯოისტიკი'):'W A S D'],[L('Turn camera','კამერის მობრუნება'),touch?'↶ ↷':L('Move mouse or Q / C','მაუსი ან Q / C')],[L('Face objective','მიზნისკენ გახედვა'),'Tab'],[L('Mount or dismount','ცხენზე შეჯდომა ან ჩამოსვლა'),touch?L('Ride','ცხენი'):'E'],[L('Talk to villagers','ესაუბრე მოსახლეს'),touch?L('Talk','საუბარი'):'T'],[L('Slow horse walk','ცხენით ნელი სიარული'),'Hold X'],[L('Sprint or gallop','სირბილი ან ჭენება'),touch?L('Run','სირბილი'):'Shift'],[L('Sword strike','ხმლით დარტყმა'),touch?L('Strike','დარტყმა'):'J'],[L('Forward thrust','წინ ჩხვლეტა'),touch?L('Forward + Strike','წინ + დარტყმა'):'W + J'],[L('Rising cut / returning cut','აღმავალი და უკუდარტყმა'),touch?L('Left or right + Strike','მარცხნივ ან მარჯვნივ + დარტყმა'):'A / D + J'],[L('Riposte after a perfect parry','ზუსტი მოგერიების შემდეგ კონტრშეტევა'),touch?L('Strike','დარტყმა'):'J'],[L('Guard and parry','დარტყმის მოგერიება'),touch?L('Guard','დაცვა'):L('Right click / K','მარჯვენა კლიკი / K')],[L('Dodge in combat','ბრძოლაში თავის არიდება'),touch?L('Roll','არიდება'):'Space'],[L('Heal','განკურნება'),touch?L('Heal','წამალი'):'R'],[L('Map / Pause','რუკა / პაუზა'),touch?'M / Ⅱ':'M / Esc']];
  if(typeof padGuide==="function")rows.unshift(...padGuide());
- c.innerHTML=rows.map(([a,b])=>'<div class="row">'+a+'<b>'+b+'</b></div>').join('')+'<small>'+L('Approach a gold marker to advance. Guard when a red diamond appears, then counter. Visit stone crosses for stronger strikes.','მიუახლოვდი ოქროს ნიშნულს. წითელ რომბზე დაიცავი თავი და შემდეგ შეუტიე. ქვის ჯვრები ხმალს აძლიერებს.')+'</small>';$('close').focus();return
+ rows.forEach(([a,b])=>row(a,b,back));
+ const tip=L('Approach a gold marker to advance. Guard when a red diamond appears, then counter. Visit stone crosses for stronger strikes.','მიუახლოვდი ოქროს ნიშნულს. წითელ რომბზე დაიცავი თავი და შემდეგ შეუტიე. ქვის ჯვრები ხმალს აძლიერებს.');
+ for(const line of tip.split('. '))row(line,'',back);bindPanel();return
  }
- function row(a,b,fn){let o=document.createElement('button');o.innerHTML=a+'<b>'+b+'</b>';o.className='row';o.onclick=fn;let i=c.querySelectorAll('button').length;o.onfocus=()=>panelIndex=i;c.append(o)}
+ function row(a,b,fn){let o=document.createElement('button');o.innerHTML=a+'<b>'+b+'</b>';o.className='row';let i=c.querySelectorAll('button').length;o.onclick=()=>{panelIndex=i;fn(1)};o.onfocus=()=>panelIndex=i;c.append(o);return o}
  if(name==='Graphics'){
-  graphicsPanel(c)
+  graphicsPanel(c);
+
  }else if(name==='legacy'||name==='reset'){
  let old=name==='legacy';c.innerHTML='<p>'+(old?L('Play the original English-language adventure with its own save.','ითამაშე თავდაპირველი ინგლისურენოვანი თავგადასავალი ცალკე შენახული პროგრესით.'):L('Replace your saved journey when you enter Svaneti?','სვანეთში შესვლისას წაიშალოს წინა თამაშის პროგრესი?'))+'</p>';
  row(L('Back','უკან'),'Esc',back);row(old?L('Play','თამაში'):L('Start over','თავიდან დაწყება'),'',()=>{if(old)location.href='siege.html';else story(0)})
  }else{
  for(let [a,k,values] of [[L('Language','ენა'),'ka',['English','ქართული']],[L('Sound','ხმა'),'sound'],[L('Music','მუსიკა'),'music'],[L('Dialogue','გახმოვანება'),'dub',['English','ქართული',L('Off','გამორთული')]],[L('Brightness','სიკაშკაშე'),'brightness',['84%','100%','117%','132%']],[L('Cinematic lighting','კინემატოგრაფიული განათება'),'cinema'],[L('CPU fallback limits','CPU რეჟიმის ლიმიტები'),'adaptive'],[L('FPS counter','FPS მაჩვენებელი'),'fps'],[L('Difficulty','სირთულე'),'difficulty',L(['Story','Warrior','Legend'],['ამბავი','მეომარი','ლეგენდა'])]]){
- let v=values||L(['Off','On'],['გამორთული','ჩართული']);row(a,v[+opts[k]],()=>{opts[k]=v.length===2?!opts[k]:(opts[k]+1)%v.length;labels();soundMix();bell();if(k==='adaptive')resizeGame();openPanel(name)})
+ let v=values||L(['Off','On'],['გამორთული','ჩართული']);const adjust=direction=>{
+  opts[k]=v.length===2?!opts[k]:(opts[k]+direction+v.length)%v.length;
+  if(k==='ka')labels();
+  soundMix();bell();if(k==='adaptive')resizeGame();openPanel(name)
+ };
+ row(a,v[+opts[k]],adjust).adjust=adjust
  }}
+ if(name==='Settings')row(L('Fullscreen','სრული ეკრანი'),'F',fullscreen);
  if(name==='Settings'&&lastMode==='title')row(L('Original game','ძველი თამაში'),L('The Siege','ალყა'),()=>{panelIndex=0;openPanel('legacy')});
- c.querySelectorAll('button')[panelIndex]?.focus()
+ bindPanel()
 }
 function resume(){screen('play');$('backdrop').style.cssText='';last=performance.now()}
-function back(){if(mode==='panel'&&panel==='ending'){story(19);return}if(mode==='inspect'){if(inspectLast==='play')resume();else menu(inspectLast)}else if(mode==='panel')menu(lastMode);else if(mode==='pause'||mode==='map')resume();else if(mode==='play')menu('pause');else if(mode==='story')nextScene();else if(mode==='dead')menu()}
+function back(){if(mode==='title'&&typeof oathMenu!=='undefined'){oathMenu.back();return}if(mode==='panel'&&panel==='ending'){story(19);return}if(mode==='inspect'){if(inspectLast==='play')resume();else menu(inspectLast)}else if(mode==='panel')menu(lastMode);else if(mode==='pause'||mode==='map')resume();else if(mode==='play')menu('pause');else if(mode==='story')nextScene();else if(mode==='dead')menu()}
 const scenes=()=>[
  ['cover',L('Level 1   ·   The Last Guardian','დონე 1   ·   უკანასკნელი მცველი'),L('Svaneti','სვანეთი')],
  ['home',L('Level 2   ·   The wounded stranger','დონე 2   ·   დაჭრილი უცნობი'),L('The Medallion','მედალიონი')],
@@ -642,6 +730,8 @@ function directActors(q,dt){
  talk.nod=.081*emph-.084*answer+.058*talk.speech;
  talk.lift=.58*emph+.22*answer+.095*talk.speech;
  talk.lean=.081*emph+.03*answer;
+ // A listener may have gestured on the previous frame. Never accumulate rotations.
+ listen.lift=listen.reach=0;
  listen.nod=.17*gesture(u,.4,.53,.56,.7)+.12*gesture(u,.82,.92,.94,1);
  listen.lean=.054*gesture(u,.15,.35,.64,.96);
  const h=a.beat,r=b.beat;
@@ -669,7 +759,8 @@ function directActors(q,dt){
    b.drawing=t<1.5;b.shot=.08+.6*seaSmooth(t/1.5);
    a.stow=.64*seaSmooth((t-1.14)/.79);
    const step=clamp((t-.41)/1.26,0,1);a.x=q.x-1.32+.51*seaSmooth(step);a.speed=.51*6*step*(1-step)/1.26;
-   h.lift+=.5*answer
+   if(i===7){h.lift=.13*answer;h.nod+=.085*answer}
+   else h.lift+=.5*answer
   }
  }else if(i===2||i===8||i===15||i===27){
   const study=1-seaSmooth((u-.59)/.32);
@@ -801,7 +892,7 @@ function nextScene(choice){
  else{resume();if(sceneID===6){checkpoint();engage(foe?[foe]:null)}else{aim();if(sceneID===8)announce(L('Find the king at Ksani','იპოვე მეფე ქსანში'),4);checkpoint()}}
 }
 function chooseEnding(){
- screen('panel');panel='ending';lastMode='story';$('panel').querySelector('h2').textContent=L('The Fate of Georgia','საქართველოს ბედი');let c=$('content');c.innerHTML='';
+ panel='ending';screen('panel');lastMode='story';$('panel').querySelector('h2').textContent=L('The Fate of Georgia','საქართველოს ბედი');let c=$('content');c.innerHTML='';
  for(let [id,en,ka] of [['guardian','Restore the chains','ჯაჭვების აღდგენა'],['liberator','Release Amirani','ამირანის გათავისუფლება'],['sacrifice','Surrender your power','საკუთარ ძალაზე უარის თქმა']]){
  let b=document.createElement('button');b.className='row';b.textContent=L(en,ka);b.onclick=()=>{player.ending=id;camp=14;player.winter=0;resume();aim();checkpoint();announce(L('Your choice has been recorded. The kingdom remembers.','შენი არჩევანი სამეფოს ემახსოვრება.'),6)};c.append(b)}
  c.querySelector('button')?.focus()
@@ -1225,7 +1316,6 @@ function companionGoal(a,p,gap,dt){
  if(freeLine(p,q,r)&&(p.mireTime||mireDepth(q.x,q.s)<=0))return q;
  return {x:p.x+2*b,s:p.s-2*c}
 }
-const waitLine='სანამდე გელოდო ბლიად';
 function waitForSaba(goal){
  const a=saba,p=player;
  if(!goal||!a||a.wait||combat||p.mireTime||p.traverse||p.roof)return false;
@@ -1235,12 +1325,7 @@ function waitForSaba(goal){
   // resolves those separately without interrupting the destination scene.
   if(!(p.odometer>.1)||gap<3.65||gap>38||a.arrivedAt===goal)return false;
   p.rally={goal,since:now};a.routeTime=0;a.path=null;
-  silence();a.answerAt=0;
-  $('bark').textContent=L('Ediseu','ედისეუ')+' · '+waitLine;
-  $('bark').hidden=false;barkTime=3.6;
-  if(opts.sound&&opts.dub!==2&&begun){
-   voice=new Audio('audio/ediseu-wait.mp3');voice.volume=.81;voice.play().catch(()=>{})
-  }
+  a.answerAt=0;
  }
  if(now-p.rally.since<1.85||gap>3.6&&now-p.rally.since<6)return true;
  a.arrivedAt=goal;delete p.rally;return false
@@ -1934,6 +2019,18 @@ const satchel=typeof installSatchel==='function'?installSatchel():null;
 $('leaveBoat').onclick=()=>landBoat(false);
 $('clearPin').onclick=()=>setWaypoint(null);$('landmarkSelect').onchange=e=>{let a=landmarks.find(a=>a.id===e.target.value);if(a)setWaypoint(a)};$('storyPin').onclick=()=>{setWaypoint(null);aim()};$('mapNext').onclick=resume;
 $('exitMap').onclick=$('chart').onclick=$('radar').onclick=showMap;
+// Only actual mouse movement changes the cursor. Keyboard navigation
+// must keep its highlight when the pointer is parked over a different row.
+$('content').onpointermove=e=>{
+ if(e.pointerType!=='mouse'||!document.body.classList.contains('bronze'))return;
+ const button=e.target.closest('button');
+ if(button&&button!==document.activeElement)button.focus({preventScroll:true})
+};
+$('oathConfirm').onclick=()=>{
+ if(mode==='pause')$('menu').querySelector('.sel')?.click();
+ else if(mode==='panel')$('content').querySelectorAll('button')[panelIndex]?.click()
+};
+$('oathBack').onclick=()=>{$('oathBack').blur();back()};
 $('close').onclick=back;$('pause').onclick=()=>menu('pause');
 $('language').onclick=()=>{opts.ka=!opts.ka;labels();soundMix();if(mode==='panel')openPanel(panel);else if(mode==='story')story(sceneID);else if(mode==='map')mapCaption();else if(['title','pause','dead'].includes(mode))menu(mode);$('language').blur()};
 $('sound').onclick=()=>{opts.sound=!opts.sound;soundMix();bell();$('sound').blur();if(mode==='panel')openPanel(panel)};$('fullscreen').onclick=fullscreen;$('scene').onclick=e=>{if((sceneID!==29&&sceneID!==0&&!encounter&&!film)||e.target.closest('button'))nextScene(e.target.id==='vow'?'watch':'river')};
@@ -1961,6 +2058,7 @@ document.addEventListener('mousedown',e=>{
 });
 
 addEventListener('keydown',e=>{
+ if(typeof journeys!=='undefined'&&journeys.open)return;
  if(e.ctrlKey||e.altKey||e.metaKey||(e.target.tagName==='SELECT'&&e.code!=='Escape'&&e.code!=='KeyM'))return;listen();let k=e.code;if(k==='Tab'){if(mode!=='play')return;e.preventDefault()}
  if(mode==='inventory'){
    if(['KeyI','Escape','KeyP'].includes(k)){e.preventDefault();if(!e.repeat)satchel.close()}
@@ -1970,7 +2068,7 @@ addEventListener('keydown',e=>{
  if(mode==='play'&&(k==='KeyF'||k==='KeyI')){e.preventDefault();if(!e.repeat)action(k);return}
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(k))e.preventDefault();
  if(e.repeat)return;
- if((k==='Enter'||k==='Space')&&document.activeElement.matches('#utilities button:focus-visible,#mapScreen button:focus-visible')){document.activeElement.click();return}
+ if((k==='Enter'||k==='Space')&&document.activeElement.matches('#utilities button:focus-visible,#oathGuide button:focus-visible,#mapScreen button:focus-visible')){document.activeElement.click();return}
  if(k==='KeyM'&&['map','play'].includes(mode))showMap();else if(k==='KeyF')fullscreen();else if(k==='Escape'||k==='KeyP')back();
  else if(mode==='inspect'){
  if(k==='KeyV')back();
@@ -1979,7 +2077,11 @@ addEventListener('keydown',e=>{
  else{keys[k]=true;studioSpin=false;viewerLabels()}
  }else if(mode==='play'){captureLook();keys[k]=true;action(k)}
  else if(mode==='map'){if(k==='Enter')resume()}else if(mode==='story'){if(sceneID===29&&(k==='Digit1'||k==='Digit2'||k==='Enter'||k==='Space'))nextScene(k==='Digit2'||k!=='Digit1'&&document.activeElement===$('vow')?'watch':'river');else if(sceneID!==29&&['Enter','Space','KeyJ'].includes(k))nextScene()}
- else if(mode==='panel'){let a=$('content').querySelectorAll('button');if(k==='Enter'||k==='Space'){if(document.activeElement.matches('#panel button'))document.activeElement.click();else back()}else if(a.length)a[(panelIndex+(['ArrowDown','KeyS','ArrowRight','KeyD'].includes(k)?1:-1)+a.length)%a.length].focus()}
+ else if(mode==='panel'){let a=$('content').querySelectorAll('button');if(k==='Enter'||k==='Space'){if(document.activeElement.matches('#panel button'))document.activeElement.click();else back()}else if(a.length){
+  const x=['ArrowRight','KeyD'].includes(k)?1:['ArrowLeft','KeyA'].includes(k)?-1:0;
+  const y=['ArrowDown','KeyS'].includes(k)?1:['ArrowUp','KeyW'].includes(k)?-1:0;
+  if(x||y)movePanel(x,y)
+ }}
  else if(['ArrowDown','KeyS'].includes(k))select(selection+1);else if(['ArrowUp','KeyW'].includes(k))select(selection-1);else if(['Enter','Space','KeyJ'].includes(k))$('menu').querySelector('.sel').click()
 })
 addEventListener('keyup',e=>delete keys[e.code]);addEventListener('blur',()=>{drag=null;keys={};if(mode==='play')menu('pause')})

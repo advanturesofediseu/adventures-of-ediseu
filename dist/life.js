@@ -1169,6 +1169,18 @@ function bindSteed(key,g,get,source){
  function ramp(x,l,r){let t=clamp((x-l)/(r-l),0,1);return t*t*(3-2*t)}
  for(let n=0,i=0;n<pos.length;n+=3,i+=4){
   let x=pos[n],y=pos[n+1],z=pos[n+2],front=z>0;
+  // Onyx was scanned with the right forefoot tipped up 6.8 cm.
+  // Unroll the sole in bind space before assigning the common gait weights.
+  if(black&&front&&region[n/3]===-1&&y<.94){
+   const toe=1-ramp(y,.17,.32),leg=1-ramp(y,.62,.94);
+   const dy=y-.06846,dz=z-.62;
+   pos[n+1]=y=Math.max(.001,y-.06846*leg+toe*(-.28*dy-.69*dz));
+   pos[n+2]=z=z-.115*leg+toe*(.174-.28*dz+.69*(dy-.05));
+   pos[n]=x=x+.044*leg;
+   const normalY=nor[n+1],normalZ=nor[n+2];
+   nor[n+1]+=toe*(-.28*normalY-.69*normalZ);
+   nor[n+2]+=toe*(-.28*normalZ+.69*normalY)
+  }
   let hair=black?region[n/3]===3:z<-.98;
   // Shape the shoulder and haunch under the hide without widening the saddle.
   const shoulder=Math.exp(-((z-.56)**2/.038+(y-1.25)**2/.092));

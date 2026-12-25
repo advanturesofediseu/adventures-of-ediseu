@@ -4,11 +4,13 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'">
 <meta name="theme-color" content="#0e0b07">
-<title>Adventures of Ediseu · The Chains of Amirani · Update 12</title>
+<title>Adventures of Ediseu · The Chains of Amirani</title>
 
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="chains.css"><link rel="stylesheet" href="inventory.css"></head>
-<body>
+<link rel="stylesheet" href="chains.css"><link rel="stylesheet" href="inventory.css"><link rel="stylesheet" href="oath.css"></head>
+<body class="title">
+<img hidden id="oathLogo" src="oath-title.png" alt="">
+<img hidden id="oathType" src="oath-type.png" alt="">
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
 <defs>
 <linearGradient id="metal" x2=".12" y2="1"><stop stop-color="#835324"/><stop offset=".26" stop-color="#fff4bb"/><stop offset=".51" stop-color="#ba823b"/><stop offset=".79" stop-color="#fae499"/><stop offset="1" stop-color="#906331"/></linearGradient>
@@ -121,6 +123,7 @@
 </svg>
 <div id="stage"></div>
 <div id="campLine" hidden></div>
+<div id="oathScene" aria-hidden="true"><img id="oathBg" src="oath-bronze.webp" alt="" fetchpriority="high"><canvas id="oath" width="1280" height="720" aria-hidden="true"></canvas></div>
 <div id="backdrop"></div><div id="shade"></div><canvas id="embers"></canvas>
 <div id="grain"></div>
 <dialog id="inventory" aria-labelledby="bagHeading">
@@ -163,9 +166,7 @@
 </aside>
 <main id="menu">
 <header>
-<div class="device"><svg><use href="#trim"/></svg><svg><use href="#crest"/></svg><svg><use href="#trim"/></svg></div>
 <h1><span>Adventures Of</span> <strong>Ediseu</strong></h1>
-<div class="rule"><i></i></div>
 <div id="subtitle"></div></header>
 <nav></nav>
 <output id="saveStatus" role="status" aria-live="polite"></output>
@@ -173,8 +174,12 @@
 <section id="scene" hidden><div id="story"><img id="royalPortrait" src="king.webp" alt="Georgian king" hidden><span id="chapter"></span><h2></h2><p></p><button id="next">Continue <span class="key">Enter</span></button><button id="vow" hidden></button></div></section>
 <section id="panel" hidden><div class="box"><button class="icon" id="close" aria-label="Back"><svg><use href="#cross"/></svg></button><h2></h2><div class="rule"><i></i></div><div id="content"></div></div></section>
 <footer>
+<div id="oathGuide">
+ <button id="oathConfirm" aria-keyshortcuts="Enter Space"><i aria-hidden="true"></i><span>Select</span></button>
+ <button id="oathBack" aria-keyshortcuts="Escape"><i aria-hidden="true"></i><span>Back</span></button>
+</div>
 <div id="guide"><span class="key">↑</span><span class="key">↓</span> Select <span class="key">Enter</span> Confirm</div>
 <div id="utilities"><button id="language"></button><button class="icon" id="sound" aria-label="Toggle sound" title="Toggle sound (M)"><svg><use href="#audio"/></svg></button><button class="icon" id="fullscreen" aria-label="Fullscreen" title="Fullscreen (F)"><svg><use href="#full"/></svg></button></div>
 </footer>
-<script src="three.js"></script><script src="world.js"></script><script src="lines.js"></script><script src="figures.js"></script><script src="gpu.js"></script><script src="raster.js"></script><script src="village.js"></script><script src="regions.js"></script><script src="realm.js"></script><script src="life.js"></script><script src="navigation.js"></script><script src="cast.js"></script><script src="hunt.js"></script><script src="winter.js"></script><script src="polar.js"></script><script src="birds.js"></script><script src="tavern.js"></script><script src="tkashmafa.js"></script><script src="inventory.js"></script><script src="foraging.js"></script><script src="fox.js"></script><script src="koxi.js"></script><script src="satchel.js"></script><script src="campfire.js"></script><script src="eagle.js"></script><script src="pad.js"></script><script src="save-menu.js"></script><script src="igloos.js"></script><script src="household.js"></script><script src="headwaters.js"></script><script src="treasure.js"></script><script src="steppe.js"></script><script src="river.js"></script><script src="campaign.js"></script>
+<script src="three.js"></script><script src="world.js"></script><script src="lines.js"></script><script src="figures.js"></script><script src="gpu.js"></script><script src="raster.js"></script><script src="village.js"></script><script src="regions.js"></script><script src="realm.js"></script><script src="life.js"></script><script src="navigation.js"></script><script src="cast.js"></script><script src="hunt.js"></script><script src="winter.js"></script><script src="polar.js"></script><script src="birds.js"></script><script src="tavern.js"></script><script src="tkashmafa.js"></script><script src="inventory.js"></script><script src="foraging.js"></script><script src="fox.js"></script><script src="koxi.js"></script><script src="satchel.js"></script><script src="campfire.js"></script><script src="eagle.js"></script><script src="pad.js"></script><script src="journeys.js"></script><script src="save-menu.js"></script><script src="igloos.js"></script><script src="household.js"></script><script src="headwaters.js"></script><script src="treasure.js"></script><script src="steppe.js"></script><script src="river.js"></script><script src="oath.js"></script><script src="campaign.js"></script>
 </body></html>

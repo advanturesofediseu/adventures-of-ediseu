@@ -699,7 +699,7 @@ function ridingCamera(p){
  const speed=p.saddleSpeed??p.speed;
  const t=(p.ridePhase||0)+2*pi*p.speed*ambientDebt/horseStride(speed);
  const weight=seaSmooth((p.speed-.45)/5.85),fast=gallopBlend(speed);
- const trot=weight*(1-fast),run=weight*fast,g=t-2*pi*leadStart;
+ const trot=.72*weight*(1-fast),run=.72*weight*fast,g=t-2*pi*leadStart;
  v.rise=-.036*trot*cos(2*t-.32)+run*(.091*sin(g-.32)-.026*cos(3*g));
  v.sway=.022*trot*sin(t)+run*(.059*sin(g+.48)+.012*sin(2*g));
  v.pitch=.002*trot*sin(2*t)+run*(.004*cos(g)-.002*sin(3*g));
@@ -756,6 +756,9 @@ function paintWorld(dt){
   height=clamp(height+.1,1.56,2.28)
  }
  const rideView=ridingCamera(p);
+ const rush=p.mounted&&!p.rear&&!p.flight&&!p.launch&&!p.reinBrake?
+  seaSmooth((p.speed/gallopSpeed-.94)/.06):0;
+ const blur=p.gallopBlur=(p.gallopBlur||0)+(rush-(p.gallopBlur||0))*(1-Math.exp(-dt*(rush?2.15:6.5)));
  ;[zoom,shoulder]=cameraBoom(p,cameraYaw,zoom,shoulder+rideView.sway,dt);
  let near=clamp((2.5-zoom)/1.5,0,1);
  let hz=.36-surge*.067+shake*(rand()-.5)-(fieldHeight+.22*near)*F/(zoom*H);
@@ -784,6 +787,7 @@ function paintWorld(dt){
   cast.length=n
  }
  characterPass(cast,dt);
+ if(blur>.018&&p.mounted&&typeof gpu!=='undefined'&&gpu)gpu.speedBlur?.(blur);
  if(p.spirit)queenGlow(p.spirit);
  for(let o of burst){
  const pt=project(o,o.y,sparkProjection);if(pt.d<=0)continue;

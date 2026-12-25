@@ -1,0 +1,1 @@
+Four named save slots with checkpoint and quest autosaves. Your previous journey carries over into slot 1. Improved Ediseu’s beard and his gesture after the Devi fight. Corrected Onyx’s front hoof, reduced riding shake, and added subtle motion blur at full gallop. Ossetian Tunes now plays at 60% of its previous volume.

@@ -92,19 +92,26 @@ class Updates{
    if(m.version===this.active.m.version&&signed.payload!==this.active.signed.payload)bad();
    return {m,signed,source}
   };
-  if(this.github){
-   let release;
-   try{release=await githubManifest(this.get,signal,limited)}catch{signal.throwIfAborted()}
-   if(release&&release.version>=Math.max(this.state.high,this.active.m.version)){
-    const target=validate(release.signed,'GitHub');
-    if(target.m.version!==release.version)bad();
-    return target
-   }
-  }
   signal.throwIfAborted();
-  const r=await this.get(feed,{redirect:'error',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])});
-  if(!r.ok)throw Error('Update service unavailable.');
-  return validate(JSON.parse(await limited(r,1500000)),'Game site')
+  const fromSite=async()=>{
+   const r=await this.get(feed,{redirect:'error',credentials:'omit',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])});
+   if(!r.ok)throw Error('Update server returned HTTP '+r.status+'. You can still play offline.');
+   return validate(JSON.parse(await limited(r,1500000)),'Game site')
+  };
+  if(!this.github)return fromSite();
+  // A stale Release tag must not mask a newer signed patch on the game site.
+  const fromGithub=async()=>{
+   const release=await githubManifest(this.get,signal,limited);
+   if(!release)return null;
+   const target=validate(release.signed,'GitHub');
+   if(target.m.version!==release.version)bad();
+   return target
+  };
+  const [gh,site]=await Promise.allSettled([fromGithub(),fromSite()]);
+  signal.throwIfAborted();
+  if(gh.value&&(!site.value||gh.value.m.version>=site.value.m.version))return gh.value;
+  if(site.value)return site.value;
+  throw site.reason
  }
  async plan(target,signal){
   const local=new Map(),need=[];let total=0;
@@ -125,7 +132,7 @@ class Updates{
   let start=0;
   try{start=(await fs.stat(file)).size}catch(e){if(e.code!=='ENOENT')throw e}
   if(start>=f.bytes)start=0;
-  const res=await this.get(urlFor(f),{redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(120000)]),
+  const res=await this.get(urlFor(f),{redirect:'error',credentials:'omit',signal:AbortSignal.any([signal,AbortSignal.timeout(120000)]),
     headers:start?{Range:'bytes='+start+'-','Accept-Encoding':'identity'}:{}});
   if(res.status===200)start=0;
   else if(res.status!==206||!res.headers.get('content-range')?.startsWith('bytes '+start+'-'))throw Error('Download interrupted. Retry to resume.');

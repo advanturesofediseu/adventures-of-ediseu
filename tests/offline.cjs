@@ -41,7 +41,7 @@ for(const file of files){
 }
 // Both languages and all gait surfaces are selected dynamically.
 for(let n=0;n<=30;n++)for(const dir of ['audio/','audio/en/'])local(dir+n+'.mp3');
-for(const n of ['wind','royal','drums','reed','ediseu-wait'])local('audio/'+n+'.mp3');
+for(const n of ['wind','royal','drums','reed','ossetian-tunes'])local('audio/'+n+'.mp3');
 for(const surface of ['grass','stone','snow','forest','wood','water','gravel'])
  for(let i=0;i<5;i++)local('audio/fx/hp-'+surface+i+'.mp3');
 for(const name of 'axle bear-chuff bear-growl bear-grumble bear-pleased bray breath bridle caw0 caw1 chirrup fish-splash forest gallop giggle hearth hoof huff0 huff1 mountain-air neigh oar0 oar1 oar2 paddle0 paddle1 peep pub saddle snort stream surf tack treasure urge whistle wings'.split(' '))local('audio/fx/'+name+'.mp3');

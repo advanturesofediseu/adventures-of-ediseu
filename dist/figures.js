@@ -192,22 +192,40 @@ function makeHead(g){
  }
 
  let beard=h.beard=joint(h,'Beard',0,.093,.001);
- form(beard,'Forked beard',ink('hero',240,91,328,168),[[.002,.079,.037,.056],[-.018,.096,.066,.055],[-.049,.109,.085,.059],[-.099,.112,.086,.07],[-.134,.093,.065,.085],[-.169,.056,.041,.095],[-.193,.007,.01,.098]],34,(p,a,j)=>{
- let q=cos(a);if(j===0){p[1]+=.021*(1-q*q)-.033*q*q;p[2]+=.023*q}
- p[2]+=.003*sin(a*12+j*.6)+.0025*sin(a*23-j*.26);p[3]=.5+p[0]*4.14;p[4]=clamp((.011-p[1])/.21,.016,.97)
+ // Taper from the jaw to a single forward tip. The mouth stays uncovered.
+ form(beard,'Chin beard',blackHair,[
+  [.019,.074,.034,.039],[-.013,.081,.056,.052],[-.046,.087,.064,.069],
+  [-.081,.082,.060,.090],[-.11,.068,.047,.114],[-.14,.044,.031,.134],
+  [-.158,.021,.020,.151],[-.167,.012,.012,.155]
+ ],32,(p,a,j)=>{
+  const front=Math.max(0,cos(a));
+  if(j<2)p[1]-=(j?.016:.046)*front**3;
+  p[2]+=.0026*sin(13*a+j*.23)+.0015*sin(21*a-j*.19);
+  p[3]=.5+sin(a)*.46;p[4]=j/7
  });
- for(let s of [-1,1]){
- let mo=oval3(beard,'Moustache',blackHair,s*.036,-.002,.123,.047,.014,.019,14);mo.rotation.z=-s*.33;
- for(let j=0;j<7;j++){let x=s*(.018+j*.011);rod(beard,'Whiskers',blackHair,[x,-.052,.116-j*.005],[x*.76,-.196+j*.009,.127-j*.005],.016,.001,8)}
+ for(const side of [-1,1]){
+  const lip=oval3(beard,'Moustache',blackHair,side*.029,.001,.113,.036,.010,.012,14);
+  lip.rotation.z=-side*.32
  }
- for(let j=0;j<10;j++){let z=.135+j*.002,y=-.191-j*.015;
- let braid=oval3(beard,'Braided beard',j===6?gold:blackHair,0,y,z,.023-j*.001,.015,.014,10,5);
- braid.rotation.z=(j%2?1:-1)*.55}
+ // The plait pivots at the chin, independently of the armour and collar.
+ const braid=h.plait=joint(beard,'Plait',0,-.156,.151);
+ for(const side of [-1,1]){
+  form(braid,'Woven strand',blackHair,Array.from({length:19},(_,i)=>{
+   const t=i/18,a=t*pi*4.5,r=.011-.003*t;
+   return [-.10*t,r,r,.007*side*cos(a),.009*side*sin(a)]
+  }),8)
+ }
+ form(braid,'Beard clasp',gold,[[-.092,.015,.015],[-.096,.016,.016],[-.108,.014,.014],[-.111,.015,.015]],14);
+ form(braid,'Beard tassel',blackHair,[[-.108,.011,.011],[-.125,.016,.016],[-.15,.012,.011],[-.16,.002,.003]],14);
  return h
 }
 function tailor(r){
  let g=r.torso,saba=r.saba,foe=r.foe,armor=foe?ink('guards',1332,205,1521,320,.51):saba?ink('saba9',212,236,251,318,.22):ink('hero',211,170,355,362,.54);
- form(g,'Lamellar cuirass',armor,[[.54,.09,.091],[.519,.18,.127],[.464,.267,.152],[.39,.261,.167],[.331,.241,.161],[.286,.219,.146],[.248,.209,.144],[.185,.19,.143],[.122,.202,.15],[.055,.207,.161],[-.01,.22,.155],[-.036,.12,.13]],32);
+ form(g,'Lamellar cuirass',armor,[[.54,.09,.091],[.519,.18,.127],[.464,.267,.152],[.39,.261,.167],[.331,.241,.161],[.286,.219,.146],[.248,.209,.144],[.185,.19,.143],[.122,.202,.15],[.055,.207,.161],[-.01,.22,.155],[-.036,.12,.13]],32,foe||saba?null:(p,a,j,u)=>{
+  // Sample clean plate columns to either side of the portrait's painted braid.
+  // Mirror the unadorned metal across the sternum above the lower belt.
+  if(j<=5)p[3]=(.5-Math.abs(sin(a))*.50)*.30+.655
+ });
  for(let y of [.406,.331,.22,.151]){
  let d=y>.3?.164:.146,w=y>.37?.26:y>.3?.24:y>.2?.207:.199;
  form(g,'Bound plates',foe?steel:strap,[[y+.006,w,d],[y,w+.005,d+.006],[y-.006,w,d]],28)
@@ -1155,7 +1173,7 @@ function horsePose(h,phase,speed,t,rider=null){
    // Compare each hoof against the fitted support plane, including the stride offset.
    let u=front*.61+stride,v=s*.226,c=cos(rider.angle),b=sin(rider.angle);
    let Y=floorLevel(rider.x-b*u-c*v,rider.s+c*u-b*v);
-   lift+=clamp(Y-plane.y+u*sin(plane.pitch)-v*sin(plane.roll),-.095,.105)*(1-.75*arc)
+   lift+=clamp(Y-plane.y+u*sin(plane.pitch)-v*sin(plane.roll),-.095,.105)*(1-.75*arc*run)
   }
   let L=Math.hypot(.566,.082),M=Math.hypot(.44,.067);
   let y=Math.min(1.007-lift,Math.sqrt((L+M-.002)**2-z*z));
@@ -1165,11 +1183,11 @@ function horsePose(h,phase,speed,t,rider=null){
   knee.rotation.x=front*(k-Math.atan2(.082,.566)-Math.atan2(.067,.44));
   foot.rotation.x=-thigh.rotation.x-knee.rotation.x+.37*arc*run;
   foot.rotation.z=0;
-  if(plane&&!rear&&f<contact){
+  if(plane&&!rear&&(f<contact||run<1)){
    const u=front*.61+stride,v=s*.226,c=cos(rider.angle),b=sin(rider.angle);
    const x=rider.x-b*u-c*v,z=rider.s+c*u-b*v;
    const tilt=Math.atan2(floorLevel(x+.13*b,z-.13*c)-floorLevel(x-.13*b,z+.13*c),.26);
-   const settle=clamp(12*Math.min(f,contact-f),0,1);
+   const settle=1-run+run*clamp(12*Math.min(f,contact-f),0,1);
    foot.rotation.x+=clamp(tilt-plane.pitch,-.19,.19)*settle
   }
   if(rear&&front>0){
@@ -1360,6 +1378,12 @@ function animateFigure(a,dt){
   ridingLegs(r.legs,r.body.matrix,r.mount.spine.matrix,walkerBuild.ediseu)
  }
  if(a.launch)vaultOffPose(r,a.launch);
+ if(r.head.plait){
+  // Counter a nod so the knot hangs clear of the raised chest plates.
+  const tilt=r.head.rotation.x+r.head.beard.rotation.x;
+  r.head.beard.rotation.x-=.72*tilt;
+  r.head.plait.rotation.set(-.38-.55*tilt+.036*sin(now*3.5),0,.049*sin(a.phase)*clamp(a.speed/3,0,1))
+ }
  settleRidingCloak(r,a,pitch);
  root.rotation.set(pitch,pi+a.angle,a.fall*1.48+roll,'YXZ');
  root.scale.setScalar(scale);root.updateMatrixWorld();

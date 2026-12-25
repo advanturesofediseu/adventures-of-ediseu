@@ -17,13 +17,13 @@ async function checkSource(){
  const u=new Updates({root:'unused',get:fake,github:true});
  u.active=await u.open('base');u.state={high:59};
  assert.equal((await u.latest(signal)).source,'GitHub');
- assert(requests[1].endsWith('?ref='+tag));
+ assert(requests.some(url=>url.endsWith('?ref='+tag)));
  releaseTag='pc-v59.1.0';
  assert.equal((await u.latest(signal)).source,'Game site');
- assert.equal(requests.at(-1),feed);
+ assert(requests.includes(feed));requests.length=0;
  status=404;
  assert.equal((await u.latest(signal)).source,'Game site');
- assert.equal(requests.at(-1),feed);
+ assert(requests.includes(feed));requests.length=0;
  u.state.high=u.active.m.version+1;
  await assert.rejects(u.latest(signal),{code:'STALE_FEED'})
 }

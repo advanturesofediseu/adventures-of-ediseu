@@ -1,0 +1,68 @@
+/* One letterboxed 1280 × 720 composition for every Oath screen.
+   Keep the decoded plate separate from the animated foreground. */
+#oathScene, #oathGuide { display:none }
+html.oath-ready body:is(.title,.bronze) {background:#060707}
+.oath-ready :is(body.title,body.bronze) #oathScene {
+ display:block; position:fixed; inset:0; margin:auto;
+ width:min(100vw,177.777778vh); width:min(100vw,177.777778dvh);
+ height:auto; aspect-ratio:16/9; overflow:hidden; contain:strict
+}
+#oathScene > * {position:absolute; inset:0; width:100%; height:100%}
+/* Isolate the drifting firelight so a stationary menu never repaints the canvas. */
+#oathScene:after {
+ content:""; position:absolute; left:0; right:0; top:55%; height:32%; pointer-events:none;
+ background:radial-gradient(ellipse 28% 42% at 30% 37%,#dc72281e,transparent),
+            radial-gradient(ellipse 24% 39% at 74% 66%,#cf612012,transparent);
+ animation:oathDrift 7s ease-in-out infinite alternate
+}
+@keyframes oathDrift {
+ from {transform:translateX(-8%);opacity:.42}
+ to {transform:translateX(8%);opacity:1}
+}
+@media(prefers-reduced-motion:reduce){#oathScene:after{animation:none}}
+#oath {cursor:pointer; touch-action:none;z-index:1}
+.oath-ready :is(body.title,body.bronze) :is(#stage,#grain,#backdrop,#shade,#embers,#utilities,#guide) {
+ display:none!important
+}
+/* The actual buttons still own focus, localization, keyboard and pad actions.
+   Until artwork decodes (or on failure) the regular HTML controls stay visible. */
+.oath-ready :is(body.title,body.bronze) :is(#menu, #panel, footer) {
+ position:fixed; inset:0; width:100%; height:100%; margin:0; transform:none;
+ background:none; backdrop-filter:none; pointer-events:none
+}
+.oath-ready :is(body.title,body.bronze) :is(#menu header,#menu nav,#panel .box,#oathGuide) {
+ display:block; position:absolute; top:0; left:0; width:1px; height:1px;
+ padding:0; margin:0; overflow:hidden; clip-path:inset(50%); pointer-events:none;
+ border:0; box-shadow:none; visibility:visible
+}
+.oath-ready :is(body.title,body.bronze) :is(#menu,#panel,footer) button {pointer-events:none}
+.oath-ready body.title footer,.oath-ready body.bronze #close {display:none}
+.oath-ready :is(body.title,body.bronze) #menu #saveStatus {
+ top:auto; bottom:2%; pointer-events:none; font: bold clamp(15px,2.6vh,28px) Georgia,Kartuli,serif
+}
+
+/* Keep the bronze plate visible behind the native, keyboard-safe save editor. */
+.choosingSave #oath,.choosingSave #oathGuide {visibility:hidden}
+#journeys {
+ position:fixed;inset:0;margin:auto auto max(5dvh,16px);padding:0;
+ border:none;background:none;color:#fff0ca;text-align:center;
+ width:min(96vw,44em);max-height:91dvh;overflow:auto;overscroll-behavior:contain;
+ font:bold clamp(16px,2.3vh,26px) Georgia,Kartuli,serif;text-shadow:0 2px 4px #100400
+}
+#journeys::backdrop {background:linear-gradient(transparent 16%,#14080580 46%,#090403ee)}
+#journeys section {position:static;display:block;height:auto;padding:.55em .3em 1em}
+#journeys h2 {font:inherit;color:#ffda95;font-size:1.52em;text-transform:uppercase;margin:0}
+#journeys p {font-size:.92em;margin:.7em auto 1em;overflow-wrap:anywhere}
+#journeys button,#journeys input {
+ display:block;margin:.12em auto;min-height:2.25em;line-height:1.25;
+ padding:.38em .6em;width:min(100%,33em);outline:none;color:#e0ceb4;letter-spacing:.035em;
+ font:inherit;text-align:center;touch-action:manipulation;overflow-wrap:anywhere
+}
+#journeys small {display:block;font:normal .76em Georgia,Kartuli,serif;letter-spacing:.045em;padding-top:.15em}
+#journeys button:disabled {opacity:.45;cursor:default}
+#journeys button:enabled:focus,#journeys input:focus {
+ color:#ffdf91;text-shadow:0 1px 3px black,0 0 10px #ef993e;
+ background:linear-gradient(90deg,transparent,#a05b243d 24%,#a4602b73,#a05b243d 76%,transparent)
+}
+#journeys input {width:min(90%,20em);border:none;border-bottom:1px solid #c09863;background:#1408037d;user-select:text;margin-bottom:1em}
+@media(max-height:580px){#journeys {font-size:15px;margin-bottom:2dvh;max-height:96dvh}#journeys button {min-height:2em;padding:.25em}}

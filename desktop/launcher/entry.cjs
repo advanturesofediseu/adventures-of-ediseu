@@ -12,7 +12,7 @@ protocol.registerSchemesAsPrivileged([{scheme:'ediseu',privileges:{
 }}]);
 const executable='Adventures of Ediseu';
 async function runLauncher(){
- const updates=new Updates({root:path.join(app.getPath('userData'),'GameUpdates'),documents:app.getPath('documents')});
+ const updates=new Updates({...(net?.fetch?{get:net.fetch.bind(net),github:true}:{}),root:path.join(app.getPath('userData'),'GameUpdates'),documents:app.getPath('documents')});
  await updates.init();
  // A disconnected PC can bypass even the optional release metadata lookup.
  if(process.argv.includes('--offline')){
@@ -35,7 +35,9 @@ async function runLauncher(){
  function failed(err){
   if(cancel?.signal.aborted)return show('paused','Paused. Your download will resume when you retry.');
   const reason=err.code==='ENOSPC'?'Not enough disk space.':err.code==='EACCES'||err.code==='EPERM'?'Check folder access.':
-   /^(Release verification|Download interrupted|Previous files)/.test(err.message)?err.message:'Update service unavailable. You can still play offline.';
+   err.name==='TimeoutError'?'Update check timed out. Retry or play offline.':
+   err.name==='SyntaxError'?'The update server did not return a release manifest. Retry or play offline.':
+   /^(Release verification|Download interrupted|Previous files|Update server returned HTTP)/.test(err.message)?err.message:'Update service unavailable. You can still play offline.';
   show('failed',reason)
  }
  async function sync(action){

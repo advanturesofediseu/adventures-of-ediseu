@@ -9,6 +9,12 @@ vm.runInNewContext(['world','lines','figures','village','regions','realm','life'
  globalThis.drawGeometry=()=>{}
  for(const key of ['Onyx','Tusheti']){
   const c=horseSkins[key]=await readCast(key,bytes(key),async()=>({w:2,h:2,data:new Uint32Array(4).fill(0xff323130)}))
+  const soles=[1,1,1,1];
+  for(let n=0;n<c.pos.length;n+=3){
+   const leg=(c.pos[n]>0?2:0)+(c.pos[n+2]>0?1:0);
+   soles[leg]=Math.min(soles[leg],c.pos[n+1])
+  }
+  assert(soles.every(y=>Math.abs(y)<.006),'All four hooves must rest on the bind plane')
   // A split in the texture must not split the light across a horse's body.
   const seams=new Map()
   for(let i=0;i<c.pos.length;i+=3){

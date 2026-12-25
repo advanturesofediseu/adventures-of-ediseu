@@ -51,6 +51,7 @@ function padMenu(dt,x,y,hit,first){
  const dir=raw&&(raw!==p.dir||p.repeat<=0)?raw:0;
  if(dir)p.repeat=raw===p.dir ? .14 : .38;
  p.dir=raw;
+ if(typeof journeys!=='undefined'&&journeys.open){journeys.pad(dir,hit);return}
  if(mode==='inventory'){
   if(hit(1)||hit(9))satchel.close();
   else satchel.pad(dir,hit(0),hit(2),first);
@@ -66,10 +67,11 @@ function padMenu(dt,x,y,hit,first){
   }else if(hit(0)||hit(9))nextScene();
   return
  }
+ if(mode==='title'&&hit(9)&&typeof oathMenu!=='undefined'){if(!oathMenu.reveal())$('menu').querySelector('.sel')?.click();return}
  if(hit(1)||hit(9)){back();return}
  if(mode==='panel'){
   const a=$('content').querySelectorAll('button');
-  if(dir&&a.length)a[(panelIndex+Math.sign(dir)+a.length)%a.length].focus();
+  if(dir&&a.length)movePanel(Math.abs(dir)===1?dir:0,Math.abs(dir)===2?Math.sign(dir):0);
   if(!a.length&&y)$('panel').querySelector('.box').scrollTop+=dt*y*460;
   if(hit(0)){if(a.length)a[panelIndex]?.click();else back()}
  }else if(mode==='inspect'){
@@ -173,6 +175,11 @@ function pollPad(dt){
 // and flight. Do not repeatedly translate already converted button names.
 let previousHint='',originalHint='',hintStyle='';
 function padPrompts(){
+ if(mode==='panel'||mode==='pause'){
+  const guide=$('oathGuide');
+  if(guide?.dataset&&guide.dataset.pad!==padState.style)guide.dataset.pad=padState.style;
+  return
+ }
  if(mode==='story'&&sceneID===29){
   const river=padHint('✕','A','1'),watch=padHint('△','Y','2');
   if(!$('next').textContent.endsWith('· '+river)){

@@ -1,11 +1,13 @@
-Adventures of Ediseu  |  v66  |  Windows x64
+Adventures of Ediseu  |  v77  |  Windows x64
 Windows executables are unsigned. Game content has a signed manifest.
 
 Launch Adventures of Ediseu.exe after installation or extraction.
 Keep the resources folder and supporting files beside the executable.
 The game runs locally and needs no internet connection.
 
-Press Esc and choose Save Game. Choose Continue on your next visit.
+Press Esc and choose Save Game to name one of four slots.
+Use Load Game to switch journeys. Continue resumes your active slot.
+Mission checkpoints and quest completions save to your active slot.
 Exit Game, Alt+F4 and closing the window also request a save.
 If the game cannot make a safe checkpoint, wait until you are safe
 or accept the prompt to resume from your last checkpoint.

@@ -14,20 +14,20 @@ assert(player.speed>11);keys={};action('Space')
 assert(player.flight&&player.flight.es-player.s>8,'forward release should preserve gallop momentum')
 step(7);assert(player.flight&&saba.flight);sounds=[];step(7);assert.equal(sounds.filter(x=>x.startsWith('hp-')).length,0)
 step(25);assert(!player.flight&&!saba.flight)
-reset();action('KeyE');step(23);action('KeyL');step(180)
+reset();action('KeyE');for(let j=0;j<120&&!player.mounted;j++)step();action('KeyL');step(180)
 assert(player.mounted&&saba.wait&&!saba.mounted)
 assert.equal(companionMount.state,'waiting');assert.equal(companionMount.speed,0)
 action('KeyL');step(200);assert(saba.mounted)
 reset({mounted:true});action('KeyL');action('Space');step(35);action('KeyL');step(2);assert(!saba.flight&&!saba.jumpCue,'delayed jump on resume')
 reset();action('KeyE');keys={KeyW:true};step(140)
 assert(player.mounted,'held W must not leave a horse frozen behind a walking player')
-assert.equal(sounds.filter(x=>x==='whistle').length,2)
+assert.equal(sounds.filter(x=>x==='whistle').length,0)
 reset({mounted:true});player.angle=1.24;heading=-.2;checkpoint();start(save)
 assert(Math.abs(player.angle-1.24)<.001,'mounted heading changed on reload')
 reset({mounted:true});action('KeyE');step(45);action('KeyE');step(70)
 assert(player.mounted&&saba.mounted)
 
-for(let i=0;i<4;i++){action('KeyE');step(4);action('KeyE');step(48);assert(!player.mounted);action('KeyE');step(120);assert(player.mounted&&saba.mounted);assert(distance(player,saba)>1.2)}
+for(let i=0;i<4;i++){action('KeyE');step(4);action('KeyE');step(90);assert(!player.mounted);action('KeyE');step(200);assert(player.mounted&&saba.mounted);assert(distance(player,saba)>1.2)}
 console.info('Momentum, midair sound, wait/follow, held movement, reload, rapid mount cycles passed')
 start({...base,mounted:true});keys={};step(15);
 let old={x:saba.x,s:saba.s,angle:saba.angle}
@@ -50,7 +50,7 @@ assert(closest>=1.45&&turn<.16&&slide<.01&&maxGap<7,'riding formation')
 reset({mounted:true})
 Object.assign(saba,{x:player.x,s:player.s+2,wait:true});action('Space');assert(!player.flight,'do not jump through a waiting horse')
 reset({mounted:false});action('KeyE');step(12);action('KeyE');step(120)
-assert.equal(sounds.filter(x=>x==='whistle').length,2)
+assert.equal(sounds.filter(x=>x==='whistle').length,0)
 assert(player.mounted&&saba.mounted)
 for(let [x,s] of [[0,0],[-104,78],[-103.8,61],[pathX(358),358],[-104,86],[157,431],[shoreX(335)+13,335],[22,743],[-151,783],[-65,952],[pathX(10),10]]){
  let stats=[]

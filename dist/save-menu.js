@@ -37,7 +37,7 @@ const saveMenu=(()=>{
  }
  function add(items,m){
   message('');
-  if(m==='pause')items.splice(1,0,[text('Save Game','თამაშის შენახვა'),()=>commit(false)]);
+  if(m==='pause')items.splice(1,0,[text('Save Game','თამაშის შენახვა'),()=>typeof journeys!=='undefined'?journeys.saveAs():commit(false)]);
   if(pc)items.push([text('Exit Game','თამაშიდან გასვლა'),()=>commit(true)])
  }
  if(pc){

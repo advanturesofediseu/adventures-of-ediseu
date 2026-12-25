@@ -148,6 +148,7 @@ for(const dub of [0,1]){
   let reacted=false
   for(let k=0;k<200&&film;k++){
    filmFrame(.2);assert.equal(F,before)
+   if(i===7&&film)assert(Math.abs(film.hero.beat.lift)<=.131,'left arm accumulates rotation')
    if(film?.speaker.beat.speech>.1)reacted=true
   }
   if(i===29){assert.equal(mode,'story');assert(film);nextScene(dub?'watch':'river');assert.equal(player.vow,dub?'watch':'river')}
