@@ -8,7 +8,7 @@ function element(){
  const parts=new Map()
  return {style:{setProperty(k,v){this[k]=v}},dataset:{},classList:{toggle(){}},children:[],replaceChildren(){this.children=[]},append(el){this.children.push(el)},
    querySelector(key){if(!parts.has(key))parts.set(key,element());return parts.get(key)},
-   setAttribute(){},showModal(){this.open=true},close(){this.open=false},getContext(){}}
+   focus(){},setAttribute(){},showModal(){this.open=true},close(){this.open=false},getContext(){}}
 }
 Object.assign(ctx.document,{createElement:element,getElementById(id){
  if(!elements.has(id))elements.set(id,element())
@@ -115,4 +115,46 @@ enemyHit(attacker,1);assert.equal(sounds.at(-1),'sword-parry')
 player.guard=false;keys={};strike();assert.equal(player.combo,6)
 player.angle=0;hit(attacker,1);assert.equal(sounds.at(-1),'sword-mail')
 console.info('Level 2 arrivals, skips, both language timelines, directional attacks and riposte passed')
+frameWorld=(...args)=>assert(args.every(Number.isFinite))
+characterPass=(cast,dt)=>{
+ for(const a of cast)if(a.root.visible){
+  assert([a.x,a.s,a.angle,a.speed].every(Number.isFinite))
+  for(const value of Object.values(a.beat))if(typeof value==='number')assert(Number.isFinite(value))
+ }
+}
+const trail={...towerData,camp:3,x:pathX(511),s:511,heading:roadBearing(511)}
+for(const mounted of [true,false]){
+ let ref
+ for(const skip of [0,1.2,Infinity]){
+  start({...trail,mounted});player.speed=mounted?12:0;story(6)
+  const guardian=film.boss
+  while(film&&film.time<skip)filmFrame(1/60)
+  if(film)nextScene()
+  assert.equal(enemies[0],guardian);assert(!film&&combat&&!player.mounted&&!saba.mounted&&!rideTransition)
+  assert(!player.beat&&!guardian.beat);assert.equal(save.pendingScene,null);assert.equal(player.hp,100)
+  const positions=[player.x,player.s,guardian.x,guardian.s,saba.x,saba.s]
+  if(ref)positions.forEach((v,i)=>assert(Math.abs(v-ref[i])<.015))
+  ref=positions
+ }
+}
+for(const dub of [0,1]){
+ opts.dub=dub;opts.ka=!!dub
+ for(let i=2;i<=32;i++){
+  if([4,5,6,9,10].includes(i))continue
+  start({...trail,mounted:false});story(i)
+  const pending=save.pendingScene
+  assert.equal(pending,i);const before=F
+  filmFrame(.21);checkpoint();assert.equal(save.pendingScene,pending)
+  let reacted=false
+  for(let k=0;k<200&&film;k++){
+   filmFrame(.2);assert.equal(F,before)
+   if(film?.speaker.beat.speech>.1)reacted=true
+  }
+  if(i===29){assert.equal(mode,'story');assert(film);nextScene(dub?'watch':'river');assert.equal(player.vow,dub?'watch':'river')}
+  if(i===3)assert.equal(sceneID,5)
+  if([2,3,7,8,11,12,14,17,21,29].includes(i))assert(reacted)
+  assert(!film);assert.equal(mode,i===19?'panel':'play');assert.equal(player.hp,100)
+ }
+}
+console.info('Campaign shots, Devi mounted/foot entry, skip parity, both dubs, and both choice screens passed')
 `,ctx)

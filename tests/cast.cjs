@@ -7,7 +7,15 @@ const pi=Math.PI,cos=Math.cos,sin=Math.sin,clamp=(x,l,h)=>Math.min(h,Math.max(l,
 (async()=>{
  for(let key in castFiles){
  let m=await readCast(key,read(castFiles[key]),async blob=>{assert.ok(blob.size>512);return {}})
- assert.equal(m.bones.length,key==='stranger'?5:20)
+ assert.equal(m.bones.length,key==='stranger'?5:21)
+ if(key!=='stranger'){
+  const jaw=m.bones.find(b=>b.node.name==='Jaw').node
+  assert(m.chunks[0].j.includes(20))
+  const beat={turn:0,lean:0,nod:0,lift:0,reach:0,speech:1}
+  castPose(m,{beat,royal:key==='King'},0)
+  assert(jaw.rotation.x>.09)
+  castPose(m,{},0);assert(Math.abs(jaw.rotation.x)<.00001)
+ }
  if(key==='King'){
   const jointPos=name=>new T.Vector3().setFromMatrixPosition(m.bones.find(b=>b.node.name===name).node.matrixWorld)
   for(let t of [0,1.2,2.7]){

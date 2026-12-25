@@ -105,10 +105,11 @@ function screen(m){
  if(m!=='play')stopAmbient();
  // The scenery is cached during this close-up. Use the selected resolution
  // for the captain without changing the adaptive scale for gameplay.
- const closeup=m==='story'&&(sceneID===1||sceneID>=20&&sceneID!==watchScene);
+ const closeup=m==='story'&&(sceneID===1||!!film);
  if(portraitDetail!==closeup){portraitDetail=closeup;if(opts.adaptive)resizeGame()}
  mode=m;document.body.className=m;
- document.body.classList?.toggle('prologue',!!descent||!!encounter);
+ document.body.classList?.toggle('prologue',!!descent||!!encounter||!!film);
+ document.body.classList?.toggle('choosing',film?.id===29);
  const classic=!!opts.classic&&m!=='title'&&m!=='inspect'&&(m!=='panel'||lastMode==='pause');
  document.body.classList?.toggle('classic',classic);
  if(classicFrame!==classic){
@@ -215,7 +216,7 @@ function roadBearing(s){
 function newJourney(){
  saba=shot=null;fieldZoom=1;fieldHeight=0;sceneID=0;
  descent={time:0,loading:true,skip:false,spoke:false};
- $('scene').style.setProperty('--black',1);
+ $('scene').style.setProperty?.('--black',1);
  screen('story');
  $('vow').hidden=true;$('royalPortrait').hidden=true;
  $('chapter').textContent=scenes()[0][1];
@@ -287,9 +288,9 @@ function descentFrame(elapsed){
  const line=seaSmooth((t-3.45)/.42)*(1-seaSmooth((t-10.3)/.7));
  const release=seaSmooth((t-17.5)/2.6);
  const style=$('scene').style;
- style.setProperty('--location',title);style.setProperty('--voice',line);
- style.setProperty('--black',1-seaSmooth(t/1.25));
- style.setProperty('--matte',1-release);
+ style.setProperty?.('--location',title);style.setProperty?.('--voice',line);
+ style.setProperty?.('--black',1-seaSmooth(t/1.25));
+ style.setProperty?.('--matte',1-release);
  // Start behind the traveller, arc past the near stirrup and settle
  // into the playable camera on the road tangent. Keep the horizon stable.
  const reveal=seaSmooth(t/6.6),follow=seaSmooth((t-5.4)/11.4);
@@ -352,8 +353,8 @@ function beginEncounter(id){
 }
 function cinematicBars(matte,black,title,line){
  const style=$('scene').style;
- style.setProperty('--matte',matte);style.setProperty('--black',black);
- style.setProperty('--location',title);style.setProperty('--voice',line)
+ style.setProperty?.('--matte',matte);style.setProperty?.('--black',black);
+ style.setProperty?.('--location',title);style.setProperty?.('--voice',line)
 }
 function medallionShot(q,dt){
  const t=q.time,u=t-1.4,clock=voice?.currentTime>0?voice.currentTime:u;
@@ -378,7 +379,7 @@ function medallionShot(q,dt){
  }
  characterPass(cinemaCast,dt)
 }
-function towerStep(q,dt,skip){
+function approachStep(q,dt,skip){
  const t=q.time,p=player,h=horseState;
  if(q.mounted&&!q.off){
   const speed=q.pace*(1-seaSmooth(t/q.brake));
@@ -403,10 +404,14 @@ function towerStep(q,dt,skip){
  if(h.transition)mountTick(dt,p,h);
  if(!p.mounted&&!h.transition){
   p.speed=0;
-  face(p,stages[1].x-p.x,stages[1].s-p.s,dt);
+  const target=q.boss||stages[1];face(p,target.x-p.x,target.s-p.s,dt);
   p.stow=.64*(1-seaSmooth((t-q.stepStart-1.04)/.52));p.bladeRest=0;
   if(!skip&&!q.drawn&&p.stow<.49){q.drawn=true;effect('sword-point',.47,.74)}
  }
+}
+function towerStep(q,dt,skip){
+ approachStep(q,dt,skip);
+ const t=q.time;
  for(const a of q.raiders){
   const f=clamp((t-q.stepStart)/1.98,0,1),d=1.8*seaSmooth(f);
   a.x=a.markX-sin(a.angle)*d;a.s=a.markS+cos(a.angle)*d;
@@ -461,21 +466,325 @@ function encounterFrame(elapsed){
  try{if(q.tower)towerShot(q,elapsed);else medallionShot(q,elapsed)}
  finally{F=original}
 }
+// Speech energy at 20 Hz, quantized to four bits per sample, EN then KA.
+// These are animation cues only. The soundtrack stays in the existing MP3s.
+const storyCues={
+ "2": [
+  "000000fdfc19ebb9eeb44debccbba940000012feaefd511ffffb766421000000005f61ffdbb410bfeaabdeafedb7106dccc9104f703afd7188421110000000000000",
+  "4efc8fa44af97c63212afa74227e64af8dda6211000002543af759c56bfc538f745aa631100000017fa443dd5aa326fc95229f436b5321114ff85599adc9321000000000"
+ ],
+ "3": [
+  "000000b7eff14ffe81b910efeb37532898655100002fa8ffff52b9711aa8862000785dd438921139b72010000000000000000000",
+  "efa5a537e8aa722100000134ff8631127fc84249fb5325d5349842110000016ff648aff754ab44965cfc532111000000008fc544339d53212df78adfa57fd548621100000000000"
+ ],
+ "4": [
+  "000005effeb82d89aba879fffddc8864211000000000000",
+  "1cf84228ff848ee9421000000000"
+ ],
+ "5": [
+  "000000ff4f9ffc6bef91172119a87a985300000000000000000",
+  "3ef7aa43ff96428fa53957942dfc5310cf43cd43fb44b8e83228c46f946dc932100000000"
+ ],
+ "6": [
+  "00000006fcda8fa7fffdaacfb8b87e8578ef7435c64225a97432110000000000000000",
+  "41134337ffa55aa6333355334dea647cffab64110005ffff8332347ffd6545edd732356ddf9531100000000000000000"
+ ],
+ "7": [
+  "0000004ab75459ffbfdfc944eeffddabba987632216fffa6dceffb56a88a7423ffb44cfac4678cbac975452111000000dfcaab98436e9cf9424ffcaa7333111000000000000000000",
+  "0122133ffd775112234431133225fd957de7559fd843348cefda74311100000000000005fffd6429ffc646cb7438ff7422235ad9532236fffa865322111223347898622111100000000000002cfd632bc8436dffefff7544333ff95332228fc7458a42211699863110000000000000000"
+ ],
+ "8": [
+  "0000004ff1215efffa5ffc55788aa950010000193efc9132bfd876555411775541000000000000000000",
+  "248fd53bd45cdb32113af737f65bdff747e5aa4248ff68fe6ea433544dca321000002ffaa8322ed756ea5329835de732100014ef84db48f944fe732100000000"
+ ],
+ "11": [
+  "fa73dfeb5ad21afc411111d75ffc723ea4aaffb5b52014ceeb7676331000000000018ffc988315c4cffd511114ff7a9520007d65123d51cfa2101df8a8137ffb7755c6430000000000",
+  "ffc327e937e9ff49a35fc4b82119fa1227e826c8112fd21012cb41dc511112be55cf821110000000006fc13f824ce63ff726fa326f75ca38eb3117d926bd838e928fea92115fd33b9219fd4ad424dd930000000000"
+ ],
+ "12": [
+  "2fd2cf314d58ffe98511000000013d23df79bb65affb3c93139b618fcba65d21ff637b73118fe96874100000000",
+  "ff715ae735bb4a8dfb2000000001ff7a9fe5b711104ef72256c56fcab35e83bf519e83c9fa4d78f726eea400000000"
+ ],
+ "13": [
+  "6affb676699a9410002b81cf921029f615fe87bf3110000000028717fda848b8ffe8844cfa988714b3a47aa9843a83100000000",
+  "57fd4224cdbd42afc61002ff8c311af93bc228f87a21116dda610000002bf729f74d85512ff5df6113ab5218f8c9621bf713b7112477210000000000"
+ ],
+ "14": [
+  "2b729fc47e3103cec411eb213ff8af211115d8b6cffaa9111bf95522cb510000007f838fe85d814fb411129a4efcba5c74139eda5211000000000",
+  "23333dff66433dd5a916ff3335c614df641112223bc36e938c53ff74f738824cdb30000000ffb33eb48dcf62333ea2113fc214b7111be8237fc31110000000000"
+ ],
+ "15": [
+  "6b814ffa78513b51cfb8a921cf9b8f63b31dfb6ab9228efd888631000000017c66fe6115e619ec9831a64a23ffa6757a43000000000",
+  "ff42324e61124ff5f72135ac49f96fd39f826d92aa229e51ca22ab411000000001cfaae32ef546cafa859d73efc21127a544b9210000000000"
+ ],
+ "16": [
+  "4e935d8211dfed832113d733ffe9964c953000000000c92bffa8b314e76ffa77516fa63000000005e968fff96e6211cfd9318ffb521118f85cf925edb9677723100000000000",
+  "256fd67319fc4ea328f938ff63ccaf83124a536cb8100000000bfe324de64301ff938e9ff825b97100000000ffa6c53ef77d4117fd53c8245ec6736fbce52bfa4cb216b43c926a846a951000000000"
+ ],
+ "17": [
+  "2a723fea994ce73bfc634f8727fa5fc734b4bfc66418f6510000003fac539f337efeb830004eb31afea87751000000000",
+  "417fa217ffb445da3af9123da38d9fb43229d427fca1000000035ce851bf86236ffc73200049fb44f84de529fb6100000000"
+ ],
+ "18": [
+  "eb63ffd48bf920c928fb518c21000000036ffb78d76ee82114d51ffb93d959dfd5a4211add9611000000000",
+  "ff933dc46d62df77d62011129b26a6899dc710000008fd226fbff4c73ef4b8115ec35cbf974bd52ff83bb2111115b31ba411000000000"
+ ],
+ "19": [
+  "4bb523fff9317e854c31cc96a634a14ff721e6128ff9733bb100000000",
+  "25af95befc3137f63ff5b711ff523be52113da4ec212afa31115fe7513c922222238d71111000000000"
+ ]
+};
+let film=null;
+function filmActor(a,x,s,angle){
+ a.x=x;a.s=s;a.angle=angle;
+ a.beat={nod:0,turn:0,lean:0,lift:0,reach:0,speech:0,bend:0,club:0};
+ return a
+}
+function beginFilm(i,text){
+ const dub=opts.dub===1||opts.dub===2&&opts.ka?1:0;
+ const env=storyCues[i]?.[dub];
+ const mounted=i===6&&player.mounted;
+ const lead=mounted?3.55:i===6?1.96:i===3?1.78:i===4||i===5?.38:1.48;
+ const duration=env?env.length/20:clamp(text.length/14,4.6,11);
+ const q=film={id:i,time:0,lead,duration,env,length:lead+duration+(i===6?1.7:i===4?.46:.89),mounted};
+ const anchor=i>=25?frostGoals[i-25]:i>=20?winterGoals[i-20]:i>=11?stages[i-6]:site(sceneStops[i]);
+ const king=i===11||i===16;
+ const npc=i===13||i===14?visitors.find(a=>a.model===(i===13?'Dali':'Fisherman')):i>=25?crownPeople[castIndex[i]]:null;
+ const friend=[3,5,8,12,17,20,22,24,26,30,32].includes(i);
+ const x=q.x=king?royalSeat.x:anchor.x,s=q.s=king?royalSeat.s:anchor.s;
+ const hero=q.hero=filmActor(i===6?player:actor('ediseu'),i===6?player.x:x-(i===2?0:.91),i===6?player.s:king?s-1.95:s,i===6?player.angle:king?-.46:-1.88);
+ hero.stow=.64;
+ const partner=q.partner=filmActor(npc?{...npc,root:{visible:true},speed:0,arrival:now-6}:king?{...storyRoyal}:actor('saba'),king?x:x+.91,king?s:s+.12,king?2.94:1.87);
+ q.king=king;q.speaker=friend||npc||king?partner:hero;
+ q.cast=i===2?[hero]:[hero,partner];
+ if(npc&&npc.portrait==null){q.load=partner;streamVisitor(partner)}
+ if(i===2||i===8){hero.beat.prop='map';hero.angle=i===2?2.95:-2.37}
+ if(i===27||i===15||i===31)hero.beat.prop='seal';
+ if(i===6||i===7||i===31){
+  const boss=q.boss=i===6?makeOpponents()[0]:actor('devi');
+  boss.frost=i===31;
+  filmActor(boss,i===6?x:x+.87,i===6?s:s+1.52,2.45);
+  q.cast.push(boss);
+  if(i!==31)q.speaker=boss;
+  if(i===6){
+   haltCall(horseState);
+   q.yaw=heading;q.pace=mounted?clamp(player.speed,0,15):0;
+   q.brake=clamp(7.2/Math.max(q.pace,1),.47,.96);
+   q.stepStart=lead+duration-1.87;
+   player.attack=player.dodge=player.queueCut=0;player.guard=false;
+   boss.angle=Math.atan2(x-player.x,player.s-s)
+  }else{
+   hero.angle=-.93;partner.x=x-2.17;partner.s=s+.66;partner.angle=-1.29
+  }
+ }
+ silence();screen('story');cinematicBars(1,1,0,0);last=performance.now()
+}
+function guardianStep(q,dt,skip){
+ const a=q.boss,p=q.hero,b=q.partner;
+ approachStep(q,dt,skip);
+ const t=q.time,dx=p.x-q.x,ds=p.s-q.s,d=Math.hypot(dx,ds)||1;
+ const u=clamp((t-q.lead+.62)/1.76,0,1),stride=clamp(d-4,0,1.95);
+ a.x=q.x+dx/d*stride*seaSmooth(u);a.s=q.s+ds/d*stride*seaSmooth(u);
+ a.speed=stride*6*u*(1-u)/1.76;a.angle=Math.atan2(-dx,ds);
+ // The archer flanks the swordsman, keeping a clear line to the guardian.
+ // During the cutaway, walk the loose horse out of the line of fire.
+ if(q.mounted&&t>=q.lead){
+  const h=horseState;
+  if(!q.hitch){
+   const sign=((h.x-p.x)*ds-(h.s-p.s)*dx)>=0?1:-1;
+   for(const step of [3.85,2.9,2.1]){
+    const target={x:p.x+(sign*step*ds+1.6*dx)/d,s:p.s+(-sign*step*dx+1.6*ds)/d};
+    if(freeLine(h,target,.65)){q.hitch=target;break}
+   }
+   q.hitch??={x:h.x,s:h.s}
+  }
+  const dxh=q.hitch.x-h.x,dsh=q.hitch.s-h.s,left=Math.hypot(dxh,dsh);
+  const turn=left>.06?steerYaw(h,Math.atan2(-dxh,dsh),3.78*dt):0;
+  h.speed=h.saddleSpeed=left>.06&&Math.abs(turn)<.6?Math.min(2.55,4*left):0;
+  h.x-=sin(h.angle)*dt*h.speed;h.s+=cos(h.angle)*dt*h.speed;
+  h.phase+=dt*h.speed*2*pi/horseStride(h.speed);
+  if(!skip&&h.speed>.3)gaitSound(h,h.speed,dt,.19)
+ }
+ if(!q.flank&&t>=q.lead-.04){
+  q.flank=safeSpot({x:p.x+1.8*ds/d+.35*dx/d,s:p.s-1.8*dx/d+.35*ds/d},.43,2);
+ }
+ b.root.visible=!!q.flank;
+ if(q.flank){
+  b.x=q.flank.x;b.s=q.flank.s;b.angle=Math.atan2(b.x-a.x,a.s-b.s);
+  b.drawing=true;b.shot=.69-.63*seaSmooth((t-q.lead+.62)/1.33)
+ }
+ if(!skip&&!q.foot&&u>.68){q.foot=true;tone(91,.38,.22,'triangle',37)}
+}
+function releaseFilm(){
+ const q=film;
+ if(q.id===6){
+  while(q.time<q.length){const dt=Math.min(1/60,q.length-q.time);q.time+=dt;guardianStep(q,dt,true)}
+  stopPartnerRide();
+  if(saba&&q.flank)Object.assign(saba,{x:q.partner.x,s:q.partner.s,angle:q.partner.angle,speed:0,path:null});
+  delete player.beat;player.reinBrake=false;
+  delete q.boss.beat;q.boss.speed=0;
+  heading=Math.atan2(q.boss.x-player.x,q.boss.s-player.s)
+ }
+ film=null
+}
+function gesture(u,a,b,c,d){
+ return seaSmooth((u-a)/(b-a))*seaSmooth((d-u)/(d-c))
+}
+function directActors(q,dt){
+ const {id:i,hero:a,partner:b,boss:g,speaker,time:t,lead,duration}=q;
+ const u=clamp((t-lead)/duration,0,1),clock=voice?.currentTime>0?voice.currentTime:t-lead;
+ const j=Math.floor(20*clock),k=clock*20-j;
+ const syllable=q.env?((1-k)*parseInt(q.env[j]||'0',16)+k*parseInt(q.env[j+1]||'0',16))/15:
+  (.55+.31*sin(11*t)+.14*sin(17*t))*gesture(u,0,.08,.91,1);
+ const talk=speaker.beat,listen=(speaker===a?b:a).beat;
+ talk.speech+=((i===19?0:syllable)-talk.speech)*(1-Math.exp(-24*dt));
+ const emph=gesture(u,.03,.19,.32,.49),answer=gesture(u,.57,.76,.8,.96);
+ talk.nod=.081*emph-.084*answer+.058*talk.speech;
+ talk.lift=.58*emph+.22*answer+.095*talk.speech;
+ talk.lean=.081*emph+.03*answer;
+ listen.nod=.17*gesture(u,.4,.53,.56,.7)+.12*gesture(u,.82,.92,.94,1);
+ listen.lean=.054*gesture(u,.15,.35,.64,.96);
+ const h=a.beat,r=b.beat;
+ if(i===3||i===4||i===5){
+  const f=i===3?clamp(t/2.28,0,1):1,go=1-seaSmooth(f);
+  b.x=q.x+.91+1.64*go;b.s=q.s+.12+2.45*go;b.speed=2.95*6*f*(1-f)/2.28;
+  b.angle=1.87+.68*go;a.angle=-1.88*(i===3?seaSmooth((t-.41)/1.12):1);
+  const trail=i===3?seaSmooth((u-.53)/.32):i===4?1-seaSmooth((u-.12)/.64):0;
+  r.lift+=i===3?1.15*gesture(t,.23,.83,1.29,1.97):0;
+  r.lean+=.36*trail;r.nod+=.17*trail;r.reach=.81*trail;
+  h.nod+=.41*trail;h.lean+=.14*trail;
+  if(i===4){h.lift+=.71*gesture(u,.08,.38,.61,.96);h.turn=-.12*emph}
+  if(i===5){
+   const alert=seaSmooth((u-.32)/.53),follow=seaSmooth((u-.61)/.39);
+   r.turn=-.58*alert;b.angle-=.7*alert;
+   h.turn=.46*follow;a.angle+=.59*follow
+  }
+ }else if(g){
+  const down=i===6?0:i===31?1:seaSmooth(t/1.63);
+  g.beat.bend=down;g.beat.lean=.18+.29*down+.09*emph;
+  g.beat.club=i===6?gesture(t,lead-.71,lead+.51,lead+duration*.67,lead+duration+.64):0;
+  g.beat.nod=.12+.11*answer+.072*g.beat.speech;
+  h.nod-=.28-.13*down;r.nod=-.24+.09*down;
+  if(i!==6){
+   b.drawing=t<1.5;b.shot=.08+.6*seaSmooth(t/1.5);
+   a.stow=.64*seaSmooth((t-1.14)/.79);
+   const step=clamp((t-.41)/1.26,0,1);a.x=q.x-1.32+.51*seaSmooth(step);a.speed=.51*6*step*(1-step)/1.26;
+   h.lift+=.5*answer
+  }
+ }else if(i===2||i===8||i===15||i===27){
+  const study=1-seaSmooth((u-.59)/.32);
+  h.nod+=.42*study;h.lean+=.1*study;r.nod+=.31*study;r.lean+=.17*study;
+  h.lift=.87+.1*study;h.turn=i===8?.37*(1-study):-.25*(1-study);
+  r.reach=i===8?.69*emph:0
+ }else if(q.king){
+  h.lean+=.32*gesture(t,.08,.69,.92,1.72);h.nod+=.21*gesture(t,.1,.63,1.08,1.81);
+  r.turn=-.16*answer;r.lift+=.42*answer
+ }else if(i===19){
+  const heed=seaSmooth(t/1.61);a.angle=-1.91-.86*heed;b.angle=1.93+.89*heed;
+  h.nod=-.41*heed;r.nod=-.38*seaSmooth((t-.39)/1.62);h.lift=.24*heed
+ }else if([12,14,20,21,22,23,24,26,30,32].includes(i)){
+  const low=i===21||i===26||i===20;
+  const point=gesture(u,.18,.41,.69,.89),follow=seaSmooth((u-.32)/.31);
+  talk.reach=point;talk.turn=(speaker===a?1:-1)*.48*point;
+  talk.lean+=low?.43*point:0;talk.nod+=(low?.32:-.13)*point;
+  listen.nod+=(low?.37:-.15)*follow;listen.turn=(speaker===a?-1:1)*.53*follow;
+  if(i===24&&!q.rang&&u>.72){q.rang=true;bell(784)}
+ }else{
+  const offer=gesture(u,.28,.51,.7,.93);
+  talk.reach=.54*offer;listen.lift=.48*answer;
+  listen.turn=.14*offer;talk.turn=-.12*offer;
+  if(i===17){
+   const step=clamp((t-.33)/1.24,0,1);
+   b.x=q.x+.91-.67*seaSmooth(step);b.speed=.67*6*step*(1-step)/1.24
+  }
+ }
+}
+// Keep the cameras on the same side of the conversation axis. A reaction
+// follows the main phrase, even if the player has disabled the voice track.
+function filmShot(q,dt){
+ const {id:i,time:t,lead,duration,length,hero:a,partner:b,boss:g,speaker}=q;
+ const u=seaSmooth((t-lead)/duration),cut=lead+duration*(i===6?.82:.69);
+ const end=i===29?0:1-seaSmooth((length-t)/(i===3||i===4?.12:.39));
+ const fade=Math.max(1-seaSmooth(t/.33),end,
+  lead>1?1-seaSmooth(Math.abs(t-lead)/.23):0,
+  duration>=3?1-seaSmooth(Math.abs(t-cut)/.19):0);
+ cinematicBars(1,fade,lead>1?gesture(t,.08,.42,lead-.47,lead-.09):0,seaSmooth((t-lead)/.2)*(1-end));
+ const wide=t<lead&&lead>1,reverse=duration>=3&&t>=cut;
+ const push=seaSmooth(t/lead);
+ if(i===6){
+  const yaw=Math.atan2(g.x-a.x,g.s-a.s);
+  if(wide){
+   const ride=a.mounted?1:a.mountBlend||0;
+   const angle=yaw-.55*sin(pi*push);
+   const arm=cameraBoom(a,angle,4.7+1.51*ride,.5,dt);
+   frameWorld(a.x,a.s,angle,arm[0],arm[1],1.93+.71*ride,.39,.18)
+  }else if(!reverse){
+   frameWorld(g.x,g.s,yaw+.34-.32*u,4.24-1.16*u,-.29,2.86+.23*u,.55,.22)
+  }else{
+   const settle=seaSmooth((t-cut)/(length-cut)),boom=cameraBoom(a,yaw,4.28+1.28*(1-settle),.404-.67*(1-settle),dt);
+   frameWorld(a.x,a.s,yaw,boom[0],boom[1],1.97+.07*settle,.54-.18*settle,.16)
+  }
+ }else if(g){
+  if(wide)frameWorld(q.x,q.s,.04-.24*push,6.5-push,.04,1.61,.51,.2);
+  else if(!reverse&&i===7)frameWorld(g.x,g.s,.43+.18*u,3.68-.57*u,-.37,2.07,.51,.21);
+  else frameWorld(a.x,a.s,-1.54-.11*u,2.11-.29*u,.31,1.69,.46,.18)
+ }else if(q.king){
+  if(wide)frameWorld(q.x,q.s,.04,5.83-.79*push,-.14,1.36,.5,.14);
+  else if(!reverse)frameWorld(b.x,b.s,.02+.22*u,2.47-.62*u,-.18,1.39,.46,.12);
+  else frameWorld(a.x,a.s,-2.02,2.18,.24,1.77,.47,.12)
+ }else if(i===2){
+  frameWorld(a.x,a.s,wide?.41-.33*push:reverse?-.58:.03-.28*u,wide?3.44-.47*push:reverse?1.49:2.1-.32*u,0,reverse?1.74:1.63,.49,.17)
+ }else if(i===19){
+  frameWorld(q.x,q.s,wide?.4-.38*push:reverse?-.36:.07-.18*u,wide?5.1-push:reverse?5.51:3.44-.43*u,0,reverse?2.9:1.28,.57,.3)
+ }else if(wide||reverse&&[3,8,12,17,20,21,22,23,24,26,27,30,32].includes(i)){
+  const opening=i===3&&wide?1-push:0;
+  frameWorld(q.x+.46*opening,q.s,.1-.16*push+(reverse?-.17:0),4.08+1.19*opening+.58*(1-push)-.35*u,.01,1.36,.45,.17)
+ }else{
+  const target=reverse&&!q.alone?(speaker===b?a:b):speaker;
+  const side=target===a?-1:1;
+  const tall=target.model==='Dali',eye=target===a?1.72:target===b&&b.name==='saba'?1.55:tall?1.68:1.52;
+  frameWorld(target.x,target.s,side*(.77+.22*u),tall?2.65-.31*u:1.79-.36*u,-side*.24,eye-.06,.47,.16)
+ }
+ characterPass(q.cast,dt)
+}
+function filmFrame(elapsed){
+ const q=film;if(!q||elapsed<=0)return;
+ // Hold the opening matte briefly for a streamed cast member. Never hold
+ // a branch or a skip hostage to an unavailable file.
+ if(q.load&&!citizenReady(q.load)){
+  streamVisitor(q.load);q.wait=(q.wait||0)+elapsed;
+  if(q.wait<2)return;
+  q.speaker=q.hero;q.cast.length=1;q.load=null;q.alone=true
+ }
+ const n=Math.ceil(elapsed*60),dt=elapsed/n;
+ for(let k=0;k<n;k++){
+  q.time+=dt;now+=dt;
+  if(q.id===6)guardianStep(q,dt,false);
+  if(!q.said&&q.time>=q.lead){
+   q.said=true;if(q.env)say(q.id);else bell(q.id===24?784:392)
+  }
+ }
+ if(q.time>=q.length&&q.id!==29){nextScene();if(mode==='play')paintWorld(dt);return}
+ directActors(q,elapsed);
+ const original=F;F=Math.min(F,W*.7725);
+ try{filmShot(q,elapsed)}finally{F=original}
+}
 function story(i){
  if(i===0)return newJourney()
  // Keep an interrupted scene in the checkpoint until its dialogue ends.
  if(i>0)checkpoint(i);
  if(i===1||i===watchScene)return beginEncounter(i);
- sceneID=i;screen('story');
- let winter=i>=20,dialogue=i>=25?crownText(i-25):winter?winterText(i-20):null;
- let [img,sub,name]=winter?['mist',L('Level 15 · The Fires of Enguri','დონე 15 · ენგურის კოცონები'),dialogue[0]]:scenes()[i];
+ sceneID=i;
+ const winter=i>=20,dialogue=i>=25?crownText(i-25):winter?winterText(i-20):null;
+ let [,sub,name]=winter?['mist',L('Level 15 · The Fires of Enguri','დონე 15 · ენგურის კოცონები'),dialogue[0]]:scenes()[i];
  if(i>=25)sub=L('Level ','დონე ')+(i-9)+' · '+L(frostChapters[i-25][0],frostChapters[i-25][1]);
  $('vow').hidden=i!==29;
  let portrait=$('royalPortrait');if(portrait)portrait.hidden=true;
- let size=['cover','companions'].includes(img)?'cover':'max(154vw,194vh) auto';
- $('backdrop').style.cssText='background-image:url('+img+'.webp);background-position:center '+(img==='devi'?'0%':img==='cover'||img==='companions'?'30%':'50%')+';background-size:'+size+';filter:brightness(.84) saturate(.81)';
- $('chapter').textContent=sub;$('story').querySelector('h2').textContent=name;$('story').querySelector('p').textContent='“'+(winter?dialogue[1]:lines[i][opts.ka?1:2])+'”';
- $('next').innerHTML=(i===0?L('Enter Svaneti','სვანეთში შესვლა'):i===6?L('Face the Devi','შეებრძოლე დევს'):i===8?L('Travel to Ksani','ქსნისკენ გამგზავრება'):L('Continue','გაგრძელება'))+' <span class="key">Enter</span>';if(winter){silence();bell(i===24?784:392)}else say(i);
+ $('backdrop').style.cssText='background:#030405';
+ const text=winter?dialogue[1]:lines[i][opts.ka?1:2];
+ $('chapter').textContent=sub;$('story').querySelector('h2').textContent=name;$('story').querySelector('p').textContent=text;
+ $('next').innerHTML=L('Skip','გამოტოვება')+(touch?'':' <span class="key">Enter</span>');
+ beginFilm(i,text);
  if(i===29){
   $('next').textContent=L('Open the spring · 1','გახსენი წყარო · 1');
   $('vow').textContent=L('Keep the watch · 2','დარჩი დარაჯად · 2')
@@ -485,9 +794,11 @@ function nextScene(choice){
  if(mode!=='story')return;silence();if(sceneID===29)player.vow=choice==='watch'?'watch':'river';
  if(sceneID===0)return finishDescent();
  if(encounter)return finishEncounter();
- else if([3,4].includes(sceneID))story(sceneID+1);
+ const foe=film?.id===6?film.boss:null;
+ if(film)releaseFilm();
+ if([3,4].includes(sceneID))story(sceneID+1);
  else if(sceneID===19){chooseEnding();return}
- else{resume();if(sceneID===6)engage();else{aim();if(sceneID===8)announce(L('Find the king at Ksani','იპოვე მეფე ქსანში'),4);checkpoint()}}
+ else{resume();if(sceneID===6){checkpoint();engage(foe?[foe]:null)}else{aim();if(sceneID===8)announce(L('Find the king at Ksani','იპოვე მეფე ქსანში'),4);checkpoint()}}
 }
 function chooseEnding(){
  screen('panel');panel='ending';lastMode='story';$('panel').querySelector('h2').textContent=L('The Fate of Georgia','საქართველოს ბედი');let c=$('content');c.innerHTML='';
@@ -496,7 +807,7 @@ function chooseEnding(){
  c.querySelector('button')?.focus()
 }
 function checkpoint(pendingScene=null){
- if(descent||encounter||combat||!player||player.hp<=0||player.eagle||player.launch||player.tavern||(player.mireTime&&pendingScene===null)||offshore?.motion||player.flight||player.traverse||(rideTransition&&pendingScene===null))return;
+ if(descent||encounter||film||combat||!player||player.hp<=0||player.eagle||player.launch||player.tavern||(player.mireTime&&pendingScene===null)||offshore?.motion||player.flight||player.traverse||(rideTransition&&pendingScene===null))return;
  let {x,s,hp,mounted}=player;
  const waiting=saba?.wait&&!saba.flight&&saba.mountBlend==null?{x:saba.x,s:saba.s,angle:saba.angle,mounted:!!saba.mounted}:null;
  let data={region:2,sabaWait:!!saba?.wait,waiting,crown:player.crown||0,vow:player.vow||null,coat:player.coat||0,winter:player.winter||0,roof:player.roof?.id||null,runner:!!player.runner,hunt:player.hunt,herb:player.herb,endurance:player.endurance,camp,x,s,hp,mounted,found:found.slice(),potions,heading,rideAngle:mounted?player.angle:null,pendingScene,ending:player.ending||null};
@@ -526,7 +837,7 @@ function syncCompanion(){
  }
 }
 function start(data,opening=false){
- encounter=null;
+ encounter=null;film=null;
  if(concert)finishCampfire();
  silence();if(!ready){let request=++launchRequest;$('next').textContent=L('Loading…','იტვირთება…');worldReady.then(()=>{if(ready&&request===launchRequest)start(data)}).catch(e=>{console.error(e);$('next').textContent=L('Reload to retry','განაახლე გვერდი')});return}
  if(!data.region&&data.s){
@@ -1625,7 +1936,7 @@ $('clearPin').onclick=()=>setWaypoint(null);$('landmarkSelect').onchange=e=>{let
 $('exitMap').onclick=$('chart').onclick=$('radar').onclick=showMap;
 $('close').onclick=back;$('pause').onclick=()=>menu('pause');
 $('language').onclick=()=>{opts.ka=!opts.ka;labels();soundMix();if(mode==='panel')openPanel(panel);else if(mode==='story')story(sceneID);else if(mode==='map')mapCaption();else if(['title','pause','dead'].includes(mode))menu(mode);$('language').blur()};
-$('sound').onclick=()=>{opts.sound=!opts.sound;soundMix();bell();$('sound').blur();if(mode==='panel')openPanel(panel)};$('fullscreen').onclick=fullscreen;$('scene').onclick=e=>{if((sceneID!==29&&sceneID!==0&&!encounter)||e.target.closest('button'))nextScene(e.target.id==='vow'?'watch':'river')};
+$('sound').onclick=()=>{opts.sound=!opts.sound;soundMix();bell();$('sound').blur();if(mode==='panel')openPanel(panel)};$('fullscreen').onclick=fullscreen;$('scene').onclick=e=>{if((sceneID!==29&&sceneID!==0&&!encounter&&!film)||e.target.closest('button'))nextScene(e.target.id==='vow'?'watch':'river')};
 for(const event of ['keydown','keyup','pointermove','mousemove','pointerdown','pointerup','pointercancel','mousedown','mouseup','click','contextmenu','touchstart','touchmove','wheel','blur'])
  addEventListener(event,e=>{
   if(typeof padState!=='undefined'&&['keydown','pointerdown','touchstart'].includes(event))padState.style='';
@@ -1667,7 +1978,7 @@ addEventListener('keydown',e=>{
  else if(k==='Enter')$('action3').click();
  else{keys[k]=true;studioSpin=false;viewerLabels()}
  }else if(mode==='play'){captureLook();keys[k]=true;action(k)}
- else if(mode==='map'){if(k==='Enter')resume()}else if(mode==='story'){if(sceneID===29&&(k==='Digit1'||k==='Digit2'||k==='Enter'||k==='Space'))nextScene(k==='Digit2'||k!=='Digit1'&&document.activeElement===$('vow')?'watch':'river');else if(['Enter','Space','KeyJ'].includes(k))nextScene()}
+ else if(mode==='map'){if(k==='Enter')resume()}else if(mode==='story'){if(sceneID===29&&(k==='Digit1'||k==='Digit2'||k==='Enter'||k==='Space'))nextScene(k==='Digit2'||k!=='Digit1'&&document.activeElement===$('vow')?'watch':'river');else if(sceneID!==29&&['Enter','Space','KeyJ'].includes(k))nextScene()}
  else if(mode==='panel'){let a=$('content').querySelectorAll('button');if(k==='Enter'||k==='Space'){if(document.activeElement.matches('#panel button'))document.activeElement.click();else back()}else if(a.length)a[(panelIndex+(['ArrowDown','KeyS','ArrowRight','KeyD'].includes(k)?1:-1)+a.length)%a.length].focus()}
  else if(['ArrowDown','KeyS'].includes(k))select(selection+1);else if(['ArrowUp','KeyW'].includes(k))select(selection-1);else if(['Enter','Space','KeyJ'].includes(k))$('menu').querySelector('.sel').click()
 })
@@ -1767,8 +2078,9 @@ function animate(t){
  simulationDebt=0;
  if(ready&&descent)descentFrame(gap>0?Math.min(gap,.5):dt);
  else if(ready&&encounter)encounterFrame(gap>0?Math.min(gap,.5):dt);
+ else if(ready&&film)filmFrame(gap>0?Math.min(gap,.5):dt);
  else if(ready&&(mode==='story'||mode==='inspect')){now+=dt;cinema(dt)}
- if(!descent&&!encounter&&mode!=='inspect'&&mode!=='inventory')motes(t)
+ if(!descent&&!encounter&&!film&&mode!=='inspect'&&mode!=='inventory')motes(t)
  }
  releasePad?.();
  if(typeof padPrompts==="function")padPrompts();

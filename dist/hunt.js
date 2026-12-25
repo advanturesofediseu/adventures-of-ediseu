@@ -151,9 +151,9 @@ function residentPose(a,m,t){
   set(1+i,h*.53,.36*motion*cos(p)-.21*swing,0,0,.037*swing);
   set(3+i,h*.27,.43*swing,0,0,0,1+i);
   set(6+i,h*.92,.043*sin(t*1.8+i),0,.08*sin(t*1.47+i));
-  set(9+i,h*.804,-.135*motion*cos(p)+(a.talking?.067*sin(t*3):0),0,0)
+  set(9+i,h*.804,-.135*motion*cos(p)+(a.talking?.067*sin(t*3):0)-(i&&a.beat?.lift||0)*.63,0,(i&&a.beat?.reach||0)*.45)
  }
- set(5,h*.866,(a.talking?.065:.024)*sin(t*2.5),.095*sin(t*1.2),0);
+ set(5,h*.866,(a.talking?.065:.024)*sin(t*2.5)+(a.beat?.nod||0),.095*sin(t*1.2)+(a.beat?.turn||0),0);
  set(8,h*.49,.04*motion*sin(phase*2),0,.054*motion*cos(phase))
 }
 function drawResident(a,dt,d){

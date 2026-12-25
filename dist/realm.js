@@ -674,7 +674,7 @@ function characterPass(cast,dt,show=null){
  }
  if(mode==='story'&&!player.mounted&&(
   typeof descent!=='undefined'&&descent||
-  typeof encounter!=='undefined'&&encounter?.tower&&distance(horseState,player)<25&&locationOf(horseState,viewRealm2).s>.4
+  (typeof encounter!=='undefined'&&encounter?.tower||typeof film!=='undefined'&&film?.id===6)&&distance(horseState,player)<25&&locationOf(horseState,viewRealm2).s>.4
  ))drawParkedHorse(horseState);
  if(mode==='play'){drawFleet();if(typeof satchel!=='undefined')satchel?.draw();drawLife(dt);if(player?.spirit)drawThorns(player.spirit)}if(typeof gpu!=='undefined'&&gpu)gpu.flush();else ctx.putImageData(frame,0,0);
  if(mode==='play'&&typeof treasure!=='undefined'&&!concert&&!player.tavern&&!offshore&&!player.eagle)treasure.glow();

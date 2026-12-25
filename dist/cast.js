@@ -37,23 +37,24 @@ async function readCast(key,bytes,decode=async blob=>{
   const info={source:t?source(g.textures[t.index].source):'solid',tint,shine:(1-base.roughnessFactor)*.52};
   chunks.push({name:n.name,info,pos:get(a.POSITION),nor:get(a.NORMAL),uv:get(a.TEXCOORD_0),idx:get(p.indices),j:get(a.JOINTS_0),w:get(a.WEIGHTS_0)})
  }
- if(key==='stranger')bindCaptain(root,bones,chunks);
+ if(key==='stranger')bindJaw(root,bones,chunks,'01 Face',1.742,1.65);
+ if(key==='saba'||key==='King')bindJaw(root,bones,chunks,'01 | Portrait',key==='saba'?1.617:1.613,1.55);
  const palette=new Float32Array(16*bones.length);
  return {key,root,bones,tracks,palette,chunks,tiers:[],duration:Math.max(...tracks.map(t=>t.time.at(-1)))}
 }
-// Add a small jaw hinge to the captain's rigid head. Feather its weights
+// Add a small jaw hinge to a rigid portrait. Feather its weights
 // over the lower lip and beard, retaining the original mesh and textures.
-function bindCaptain(root,bones,chunks){
+function bindJaw(root,bones,chunks,mesh,lip,chin){
  const head=bones.find(b=>b.node.name==='Head').node;
  const jaw=joint(head,'Jaw',0,.079,.026);
  root.updateMatrixWorld(true);
  const id=bones.length;
  bones.push({node:jaw,base:jaw.quaternion.clone(),bind:jaw.matrixWorld.clone().invert()});
- const {pos,j,w}=chunks.find(c=>c.name==='01 Face');
+ const {pos,j,w}=chunks.find(c=>c.name===mesh);
  for(let i=0,k=0;i<pos.length;i+=3,k+=4){
   const y=pos[i+1],z=pos[i+2];
-  if(y<1.65||y>=1.742||z<.045||Math.abs(pos[i])>.085)continue;
-  const weight=clamp((1.742-y)/.027,0,1)*clamp((z-.045)/.054,0,1);
+  if(y<chin||y>=lip||z<.045||Math.abs(pos[i])>.085)continue;
+  const weight=clamp((lip-y)/.027,0,1)*clamp((z-.045)/.054,0,1);
   j[k+1]=id;w[k]=1-weight;w[k+1]=weight;w[k+2]=w[k+3]=0
  }
 }
@@ -195,6 +196,15 @@ function castPose(m,a,t,seat=a.mounted?saddleMotion(a,m.ride??={}):null){
  for(let {node:b} of m.bones){
   let side=b.name.endsWith('.L')?1:-1,swing=side*sin(phase)*walking;
   if(a.name==='stranger'&&a.lineTime!=null){captainPose(b,a);continue}
+  if(a.beat){
+   const v=a.beat;
+   if(b.name==='Jaw')b.rotateX(.104*v.speech);
+   if(b.name==='Chest'){b.rotateX(v.lean);b.rotateY(v.turn*.34)}
+   if(b.name==='Head'){b.rotateX(v.nod-.25*v.lean+.033*v.speech);b.rotateY(.71*v.turn);b.rotateZ(-.065*v.lift)}
+   if(b.name==='Arm.R'){b.rotateX(-.78*v.lift-1.12*v.reach);b.rotateZ(-.28*v.lift)}
+   if(b.name==='Forearm.R')b.rotateX(-.76*v.lift-.18*v.reach);
+   if(b.name==='Arm.L')b.rotateX(-.27*v.lean)
+  }
   if(a.royal){
    // Keep hips aligned to the cushion and rotate only the upper body to listen.
    const speak=a.talking>0||mode==='story',look=a.gaze||0;

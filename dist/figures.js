@@ -741,7 +741,7 @@ function pose(r,a,t){
   let dialogue=a.talking>0||(typeof mode!=='undefined'&&mode==='story'&&typeof lines!=='undefined'&&lines[sceneID]?.[0]===(r.saba?'Saba':a.name));
   let speech=dialogue&&(typeof voice==='undefined'||!voice||!voice.ended);
   let clock=typeof voice!=='undefined'&&voice&&!voice.paused?voice.currentTime:t;
-  let intensity=speech?.34+.66*Math.abs(sin(clock*13.4)*cos(clock*6.6)):0;
+  let intensity=a.beat?a.beat.speech:speech?.34+.66*Math.abs(sin(clock*13.4)*cos(clock*6.6)):0;
   let mouth=r.portrait==null?(r.mouth??=r.head.getObjectByName('Lips')):null;
   if(mouth)mouth.scale.y=1+intensity*1.84;
   r.head.rotation.x+=intensity*.068;r.head.rotation.y+=.065*sin(t*1.29+(a.variant||0));
@@ -1234,6 +1234,53 @@ function settleRidingCloak(r,a,pitch){
  r.cloak.rotation.x=tilt;
  r.cloak.position.set(0,.52*(1-c)-.15*s,-.15*(1-c)-.52*s)
 }
+// Dialogue is additive to the normal walk, weight transfer and breathing.
+// Only cinematic actors own these props, so nothing leaks back into combat.
+function filmPose(r,a){
+ const b=a.beat,head=r.head.rotation,spine=r.torso.rotation;
+ spine.x+=b.lean;spine.y+=.32*b.turn;
+ head.x+=b.nod-.3*b.lean;head.y+=.72*b.turn;
+ if(r.giant){
+  r.body.position.y-=.34*b.bend;
+  r.body.position.z-=.15*b.bend;
+  for(let n=0;n<2;n++){
+   const dir=n?1:-1,leg=r.legs[n];
+   leg.hip.rotation.x-=.85*b.bend;leg.knee.rotation.x+=1.71*b.bend;leg.ankle.rotation.x-=.86*b.bend;
+   const skull=r.torso.getObjectByName(n?'Head 1':'Head -1');
+   skull.rotation.set(.17-.12*b.bend+.076*sin(now*1.74+n*3),dir*(.31-.29*b.club)+.15*sin(now*1.51+n),-dir*.21)
+  }
+  head.x+=.072*b.speech;
+  r.arms[0].shoulder.rotation.x-=.94*b.club-.37*b.bend;
+  r.arms[0].elbow.rotation.x-=.44*b.club;
+  r.arms[1].shoulder.rotation.x-=b.lift+.42*b.bend;
+  r.arms[1].elbow.rotation.x-=.58*b.lift;
+  return
+ }
+ const arm=r.arms[1];
+ arm.shoulder.rotation.x-=.65*b.lift+.96*b.reach;arm.shoulder.rotation.z+=.19*b.lift;
+ arm.elbow.rotation.x-=.97*b.lift+.21*b.reach;
+ if(r.head.beard)r.head.beard.rotation.x+=.072*b.speech;
+ if(!b.prop)return;
+ if(!r.relic){
+  const paper=b.prop==='map',g=r.relic=joint(r.torso,'Evidence',0,.19,.39);
+  if(paper){
+   const vellum=paint(0xd5b479),edge=paint(0x987044);
+   oval3(g,'Vellum',vellum,0,0,0,.219,.009,.143,20,5);
+   for(let d of [-1,1])rod(g,'Rolled edge',edge,[.165*d,0,-.14],[.165*d,0,.14],.023);
+   for(let n=-3;n<=3;n++)oval3(g,'Seal',paint(0x8b3326),.037*n,.009,.03*sin(n*1.9),.011,.004,.011,8,4)
+  }else{
+   rod(g,'Seal',bronze,[0,0,-.012],[0,0,.012],.067,.067,16);
+   button3(g,'Sun',gold,0,0,.015,.031)
+  }
+ }
+ r.relic.position.y=.174+.115*b.lift;
+ r.relic.rotation.x=(b.prop==='map'?-.56:.46)+.083*sin(now*1.6);
+ for(let n=0;n<2;n++){
+  const d=n?1:-1,hand=r.arms[n];
+  hand.shoulder.rotation.set(-.46*b.lift,-d*.15,-d*.105);
+  hand.elbow.rotation.set(-1.61*b.lift,0,-d*.16)
+ }
+}
 function animateFigure(a,dt){
  let view=locationOf(a,viewFigures0);if(view.s<.18||Math.abs(view.x)>view.s*W/(2*F)+(a.boss?3:1.93))return;
  if(a.queen)return drawQueen(a);
@@ -1252,7 +1299,7 @@ function animateFigure(a,dt){
   a.phase=a.walkPhase??(a.phase+2*pi*metres/walkStride(walkerBuild.ediseu,a.gait))%(2*pi)
  }else if(!a.mounted||a!==player||typeof a.ridePhase!=='number')a.phase=(a.phase+2*pi*metres/stride)%(2*pi);else a.phase=a.ridePhase%(2*pi);
  if(a.revel){a.phase=a.revel.phase;a.gait=a.speed}
- pose(r,a,a.revel?.clock??now);if(a===player)vaultPose(r,a);
+ pose(r,a,a.revel?.clock??now);if(a.beat)filmPose(r,a);if(a===player)vaultPose(r,a);
  if(a.petBear){
   const w=strokeMix(a.petBear.stroke);
   r.torso.rotation.x+=w*.175;r.head.rotation.x+=w*.26

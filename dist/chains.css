@@ -261,3 +261,10 @@ body.prologue #scene{
 }
 .prologue #next:hover,.prologue #next:focus-visible{color:#fff}
 @media(max-height:450px){.prologue #story p{font-size:clamp(11px,3.45vh,14px);width:96%}}
+
+.prologue.choosing #vow{
+ position:absolute;z-index:2;left:2%;top:calc(var(--pad)*.5);transform:translateY(-50%);
+ color:#ddc595;padding:.4em .65em;font:600 clamp(12px,1.9vh,18px) Cinzel,Kartuli,serif
+}
+.prologue.choosing :is(#next,#vow){max-width:46%;letter-spacing:normal}
+.prologue.choosing #vow:hover,.prologue.choosing #vow:focus-visible{color:white}
