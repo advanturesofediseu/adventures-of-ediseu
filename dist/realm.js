@@ -153,7 +153,7 @@ function shadeForest(s){return clamp((s-170)/163,0,1)*clamp((667-s)/108,.23,1)}
 
 const textures={},scenery=[],blocks=[],lamps=[],particles=[],art={},terrain=new Uint32Array(2048*4096);
 let ready=false,viewX,viewS,U,V,darkness,heading=0;
-const assets=Promise.all(['liza.webp','dachi.webp','court-art.webp','colchis-stone.webp','mosini.webp','ksani-cast.webp','tkashmafa.webp','king-turnaround.webp','colchis.webp','soils.webp','hero.png','mantle.png','profile.png','land.webp','grove.png','guards.webp','riders.webp','monster.webp'].map(name=>new Promise((ok,err)=>{
+const assets=Promise.all(['feline-0.webp','feline-1.webp','feline-2.webp','feline-3.webp','feline-4.webp','feline-5.webp','feline-6.webp','feline-7.webp','liza.webp','dachi.webp','court-art.webp','colchis-stone.webp','mosini.webp','ksani-cast.webp','tkashmafa.webp','king-turnaround.webp','colchis.webp','soils.webp','hero.png','mantle.png','profile.png','land.webp','grove.png','guards.webp','riders.webp','monster.webp'].map(name=>new Promise((ok,err)=>{
  let img=new Image();art[name.split('.')[0]]=img;img.onload=()=>ok();img.onerror=err;img.src=name
 })));
 function sample(img,x,y,w,h,size=256,ht=size){let c=canvas(size,ht);c.drawImage(img,x,y,w,h,0,0,size,ht);
@@ -204,7 +204,15 @@ async function initRealm(){
  await yieldStage(15);makeLand();for(let key of Object.keys(art))delete art[key];await yieldStage(35);
  // Retain the previous release’s placement seed independently of texture resolution.
  seed=2141995312;createScenery();pubBoard();addRegions();snowVillage.build();
- if(typeof villageCats!=='undefined')villageCats.build();
+ if(typeof villageCats!=='undefined'){
+  villageCats.build();
+  // Prepare one reusable rig of each type during loading. Further cats
+  // of that type can reuse the same vertex, index and weight buffers.
+  for(let id=0;id<villageCats.designs.length;id++){
+   villageCats.model(id,false);villageCats.model(id,true);
+   if(id%2===1)await yieldStage(41+id)
+  }
+ }
  await yieldStage(50);landscape3();
  // Reuse these same trees for the first walk through the woods.
  for(const j of [0,1,2,10]){

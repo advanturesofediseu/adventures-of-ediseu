@@ -15,7 +15,7 @@ Object.assign(ctx.document,{createElement:element,getElementById(id){
  return elements.get(id)
 }})
 Object.assign(ctx,{clearTimeout(){},setTimeout(){}})
-const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','phoenix','igloos','household','headwaters','treasure','steppe','valleys','cats','river-animals','river','campfire']
+const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','phoenix','igloos','household','headwaters','treasure','steppe','valleys','feline','cats','river-animals','river','campfire']
 module.exports=body=>vm.runInNewContext(files.map(read).join('\n')+read('campaign').split("$('leaveBoat').onclick")[0]+`
 world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions()
 snowVillage.build()

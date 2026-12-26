@@ -154,7 +154,7 @@ function initGPU(){
    +texelFetch(heightMap,i+ivec2(1,0),0).r*max(0.,f.x-f.y)
    +texelFetch(heightMap,i+ivec2(0,1),0).r*max(0.,f.y-f.x);
  }
- uniform mat4 joints[21];
+ uniform mat4 joints[26];
  flat out float treeFade,lodBlend;
  uniform vec3 eye; uniform vec2 basis,proj; uniform float horizon,shininess,actor,cut,kind;
  out vec2 texUV; out float dist,light; out vec3 worldPos;

@@ -1,5 +1,6 @@
 // Distances use world metres. The rig uses centimetres before breed scaling.
 const catTuning = {
+ roamRadius: 46,       // metres from the home anchor during free roaming
  strideSpeed: 1,       // cadence multiplier
  tailStiffness: 136,   // angular spring (s^-2)
  tailDamping: 20,      // angular damping (s^-1)
@@ -14,8 +15,8 @@ const catMotion = (()=>{
  function attach(a,scale){
   const state=a.motion={
    unit:.011*scale,phase:0,stride:.47,moving:0,trot:0,run:0,sit:0,prowl:0,alert:0,
-   neck:a.yaw,shoulders:a.yaw,hips:a.yaw,turn:0,breath:0,purr:0,
-   lastX:a.x,lastS:a.s,lastYaw:a.yaw,
+   focus:0,grip:0,rest:0,compression:0,flight:0,neck:a.yaw,shoulders:a.yaw,hips:a.yaw,turn:0,breath:0,purr:0,
+   lastX:a.x,lastS:a.s,lastY:a.y,lastYaw:a.yaw,
    paws:Array.from({length:4},(_,i)=>({front:!!(i%2),side:i<2?-1:1,
      x:a.x,s:a.s,startX:a.x,startS:a.s,planted:false,valid:false,forward:0,up:0,sideways:0})),
    tail:Array.from({length:segmentCount},()=>({pitch:0,yaw:0,vp:0,vy:0}))
@@ -72,6 +73,14 @@ const catMotion = (()=>{
    let yaw=idle*(1.93*f+.17*sin(1.1*t-f)+twitch*f**5*.4)
      +high*(.29*sin(tau*m.phase-f*2-.93)+.18*sin(2*t)+.67*f**4)
      +m.prowl*.2*sin(t*1.76-3*f) +lean*(.55+.86*f)+.1*m.run*sin(tau*m.phase-2*f);
+   if(m.rest){
+    // Let the sleeping cat's tail slip down the side of the bough.
+    pitch=lerp(pitch,-.22-1.14*seaSmooth((f-.14)*2.8)+.14*sin(t*1.2)*f,m.rest);
+    yaw=lerp(yaw,1.06+.49*f+.17*sin(2*t)*f,m.rest)
+   }
+   pitch=lerp(pitch,.09+.1*sin(4*t-f*3),m.grip);
+   pitch=lerp(pitch,-.29+.1*sin(7*t-3*f),m.flight);
+   yaw=lerp(yaw,.21*sin(6*t-2*f),m.grip);
    if(parent){
     pitch=lerp(pitch,parent.pitch,.19);
     yaw=lerp(yaw,parent.yaw,.22)
@@ -83,10 +92,14 @@ const catMotion = (()=>{
   }
  }
  function tick(a,p,v,dt,d){
-  const m=a.motion,t=a.time,dist=Math.hypot(a.x-m.lastX,a.s-m.lastS);
-  const speed=dist/Math.max(dt,1e-5),going=speed>.01;
+  const m=a.motion,t=a.time,dist=Math.hypot(a.x-m.lastX,a.s-m.lastS,a.treeState==='climb'?a.y-m.lastY:0);
+  m.lastY=a.y;m.rest=a.rest||0;m.grip=a.grip||0;m.compression=a.spring||0;
+  const jump=a.treeState==='leap'?clamp(a.treeTime/.87,0,1):0;
+  m.flight=seaSmooth(jump/.18)*seaSmooth((1-jump)/.27);
+  m.focus+=((a.watch?1:0)-m.focus)*ease(7,dt);
+  const speed=(1-.8*m.grip)*dist/Math.max(dt,1e-5),going=speed>.01;
   const follow=v?.phase==='trail',pet=v?.phase==='stroke'||v?.phase==='rub';
-  const rest=!going&&!v&&!a.left&&!a.path?.length;
+  const rest=!a.treeState&&!going&&!v&&!a.left&&!a.path?.length;
   const watching=a.watch||pet||follow;
   m.moving+=((going?1:0)-m.moving)*ease(15,dt);
   m.trot+=(seaSmooth((speed-.93)/.83)-m.trot)*ease(10,dt);
@@ -103,9 +116,24 @@ const catMotion = (()=>{
   const stride=m.unit*(42.66+24*m.trot+64*m.run)/tune.strideSpeed;
   a.step+=dist/stride;m.stride=stride;m.phase=(m.phase+Math.min(.45,dist/stride))%1;
   const duty=.62-.17*m.trot-.18*m.run;
-  for(let i=0;i<4;i++)stepPaw(a,m,i,stride,duty);
+  for(let i=0;i<4;i++){
+   stepPaw(a,m,i,stride,duty);
+   const paw=m.paws[i];
+   if(a.treeState){
+    // Opposing paws reach and pull against the bark on each push.
+    const reach=sin(tau*m.phase+.5*pi*(i%2)+pi*(i>1));
+    paw.forward=lerp(paw.forward,reach*8+(paw.front?3:0),m.grip);
+    paw.up=lerp(paw.up,3+2*cos(tau*m.phase+pi*(i>1)),m.grip);
+    paw.forward+=m.rest*(paw.front?7:4.5);
+    // In the air, stretch off the hind paws and reach down with
+    // the forepaws. Tuck the rear legs for the last part of the drop.
+    paw.forward=lerp(paw.forward,paw.front?12-6*jump:16*jump-13,m.flight);
+    paw.up=lerp(paw.up,paw.front?5*(1-jump):2+6*jump,m.flight);
+    paw.sideways*=(1-m.grip)*(1-m.flight)
+   }
+  }
   m.breath=sin(t*2.43);
-  const calm=rest&&d<tune.purrDistance||pet||m.sit>.5;
+  const calm=(rest||m.rest>.66)&&d<tune.purrDistance||pet||m.sit>.5;
   const intensity=calm?1:follow?.66*(1-.72*m.run):0;
   m.purr+=(intensity-m.purr)*ease(intensity?6:9,dt);
   tail(m,t,dt,pet||follow?1:0)
@@ -114,7 +142,7 @@ const catMotion = (()=>{
  function legs(m,r,bob,flex,shift){
   for(let i=0;i<4;i++){
    const p=m.paws[i],l=r.legs[i],fore=p.front;
-   const rise=(fore?bob+shift*p.side:bob*.56-8.2*m.sit)+flex*(fore?-.44:.52)-3.5*m.prowl;
+   const rise=-m.rest*12-m.compression*6.4+(fore?bob+shift*p.side:bob*.56-8.2*m.sit)+flex*(fore?-.44:.52)-3.5*m.prowl;
    const hipZ=(fore?14:-14)*(1-.085*flex);
    const offset=fore?0:-4,forward=(fore?14:-14)+offset+p.forward-hipZ+(fore?0:6*m.sit);
    const down=22+rise-p.up,reach=Math.hypot(down,forward);
@@ -135,23 +163,30 @@ const catMotion = (()=>{
  function pose(a,r){
   const m=a.motion,t=a.time,ph=tau*m.phase,g=m.moving;
   const shift=(1-g)*.39*sin(1.9*t)+g*.65*sin(ph),breath=m.breath;
-  const flex=m.run*cos(ph-.36),bob=g*(.52+.51*m.trot)*sin(ph*2-.3)+1.82*m.run*sin(ph);
+  const flex=m.run*cos(ph-.36)*(1-m.flight)-.62*m.flight;
+  const bob=(g*(.52+.51*m.trot)*sin(ph*2-.3)+1.82*m.run*sin(ph))*(1-m.flight);
   const vib=m.purr*.082*sin(tau*27*t),lean=clamp(m.turn*.026,-.175,.175);
   const front=clamp(wrap(m.shoulders-a.yaw),-.43,.43),hind=clamp(wrap(m.hips-a.yaw),-.69,.69);
-  r.root.position.set(a.x,a.y,-a.s);r.root.rotation.y=a.yaw;
+  r.root.position.set(a.x,a.y,-a.s);r.root.rotation.set(a.pitch||0,a.yaw,0,'YXZ');
   r.back.position.set(shift+front*10,bob+.26*breath+vib-3.5*m.prowl,0);
+  const low=m.rest*12+m.compression*6.4;
+  r.back.position.y-=low;
   r.back.rotation.set(-.17*m.sit+.039*flex,front*.45,lean*.44);
   r.rump.position.set(-shift-hind*10,bob*.56-8.2*m.sit+.52*flex-3.5*m.prowl,0);
+  r.rump.position.y-=low;
   r.rump.rotation.set(0,hind*.65,lean*.33);
   r.spine.scale.set(1+.012*breath,1+.016*breath+.054*flex,1-.087*flex);
   r.spine.position.y=25-.22*breath+1.42*flex-3.5*m.sit;
   r.chest.scale.set(1+.031*breath+vib*.06,1+.013*breath+vib*.038,1+.013*breath);
   r.chest.position.y=vib*1.45;
-  r.head.position.set(.34*shift,40-bob*.81-.21*breath-2.1*m.sit,20-1.1*flex);
-  r.head.rotation.set((a.watch?-.36:-.062)+.06*sin(t*1.4)-r.back.rotation.x*.7,
+  r.head.position.set(.34*shift,40-bob*.81-.21*breath-2.1*m.sit-9*m.rest,20-1.1*flex+6*m.rest);
+  r.head.rotation.set((-.06-.23*m.focus+.23*m.rest+.46*m.grip-.41*m.flight)+.06*sin(t*1.4)-r.back.rotation.x*.7,
    a.look+clamp(wrap(m.neck-a.yaw)-front*.53,-.72,.72)+(1-g)*.13*sin(t*.92),-.42*lean+.028*sin(t*1.7));
-  for(let i=0;i<2;i++)r.ears[i].rotation.set(.13-.22*m.alert,0,(i?1:-1)*(.18*m.alert-.05));
-  r.gaze.scale.y=(.06+.94*seaSmooth(Math.abs(t%5-2.5)/.106))*(1-.53*m.purr);
+  for(let i=0;i<2;i++){
+   const flick=.36*Math.pow(Math.max(0,sin(1.26*t+i*2.4)),27)*sin(19*t);
+   r.ears[i].rotation.set(.13-.22*m.alert+.22*m.rest+flick,flick,(i?1:-1)*(.18*m.alert-.05))
+  }
+  r.gaze.scale.y=(.06+.94*seaSmooth(Math.abs(t%5-2.5)/.106))*(1-.53*m.purr)*(1-.97*m.rest);
   legs(m,r,bob,flex,shift);
   r.tail[0].position.y=28+r.rump.position.y;r.tail[0].position.x=r.rump.position.x;
   let lastP=0,lastY=0;
@@ -208,7 +243,7 @@ const catAudio = (()=>{
 // Village cats. Home positions and behaviour use their own random stream so
 // the population doesn't change campaign, loot or wildlife random sequences.
 const villageCats=(()=>{
- const all=[],models=[],coats=[];
+ const all=[],slots=new Uint8Array(16);
  const designs=[
   ['Bengal · scout',0xd89243,0x432717,0xf3d7a4,0x83ca52,1],
   ['Bengal · courier',0xdd9c54,0x48271a,0xffdfae,0x98d868,.99],
@@ -219,21 +254,26 @@ const villageCats=(()=>{
   ['Devon Rex',0xe6b784,0xb4794b,0xffe3b7,0xf9ba40,.89],
   ['Sphynx',0xbb8980,0x715960,0xd9aba2,0xffbe53,.95]
  ];
- function caravan(id){
-  return Array.from({length:10},(_,i)=>{
-   const a=easternPass.camps[(i<5?0:2)+((i%5+id)%2)];
-   return [a.x+(i%5-2)*2.7,a.s-3.5*id]
-  })
+ // One anchor per cat. Resolve the remote stands from the same groves as
+ // the birds so these cats stay near real cover even in the open sectors.
+ function homes(){
+  function stand(n,i,dx=0,ds=0){
+   const g=roosts.filter(q=>q.grove&&sector(q.x,q.s)===n)[i];
+   return [g.x+dx,g.s+ds]
+  }
+  return [
+   [[518,1359],[847,1732],stand(6,0),stand(6,1),[654,1550],
+    [1023,1478],[1458,1544],stand(7,0),stand(7,1),[1223,1716]],
+   [[491,1342],[864,1711],stand(6,0,-19,15),stand(6,1,19,17),[751,1151],
+    [1046,1492],[1433,1529],stand(7,0,18,12),stand(7,1,-17,15),[1324,1190]],
+   [[-65,939],[-31,769],[-187,783],[67,1408],[552,526],[-663,121],stand(2,0),stand(3,1),[1620,1455],[13,256]],
+   [[68,1449],[83,1427],[22,1779],[171,1952],[53,1433],[-57,1376],[46,1794],[151,1935],[-14,1763],[-81,1359]],
+   [[-118,71],[-104,98],[147,307],[147,376],[0,51],[-924,569],stand(4,0),stand(9,1),[1814,1331],[786,315]],
+   [[154,326],[-105,55],[748,785],[1826,1377],[1791,1362],[-625,905],stand(2,1),stand(9,0),[-131,857],[-16,513]],
+   [[-303,341],[147,475],[-118,124],[1814,1378],[1832,1356],[4,16],stand(3,0),stand(4,1),[386,281],[158,435]],
+   [[559,527],[747,530],[773,786],[715,676],[827,361],[888,382],[750,139],[836,122],[858,485],[820,622]]
+  ]
  }
- const routes=[
-  caravan(0),caravan(1),
-  [[-65,939],[-31,769],[-187,783],[67,1449],[552,526]],
-  [[68,1449],[75,1435],[22,1779],[171,1952],[57,1433]],
-  [[-118,71],[-104,78],[147,307],[147,376],[0,51]],
-  [[154,326],[-105,64],[748,785],[1826,1377],[1791,1362]],
-  [[-303,341],[147,475],[-118,64],[1814,1378],[1832,1356]],
-  [[559,527],[747,530],[748,786],[543,516],[741,541]]
- ];
  function random(cat){
   cat.seed=(Math.imul(cat.seed,1664525)+1013904223)>>>0;
   return cat.seed/4294967296
@@ -247,37 +287,189 @@ const villageCats=(()=>{
  }
  function build(){
   if(all.length)return;
+  const routes=homes();
   for(let id=0;id<designs.length;id++)for(let i=0;i<10;i++){
-   const homes=routes[id],[x,s]=homes[i%homes.length],region=sector(x,s);
+   const [x,s]=routes[id][i],region=sector(x,s);
    const a={id,region,friendly:(i+id)%2===0,look:0,seed:7883+30803*id+i*87129,step:0,speed:0,left:0};
    for(let j=0;j<320;j++){
     const t=random(a)*Math.PI*2,r=2+Math.sqrt(j)*(j<100?1.4:2.5);
     const X=x+Math.sin(t)*r,S=s+Math.cos(t)*r;
-    if(!clear(X,S,region)||all.some(b=>(b.x-X)**2+(b.s-S)**2<6))continue;
+    if(!clear(X,S,region)||all.some(b=>(b.x-X)**2+(b.s-S)**2<81))continue;
     a.homeX=a.x=X;a.homeS=a.s=S;a.y=floorLevel(X,S);
+    // Reject little pockets of level rock isolated by impassable slopes.
+    let exits=0;
+    for(let k=0;k<8&&exits<2;k++){
+     const angle=k*pi/4;
+     if(passable(a,X+sin(angle)*3.8,S+cos(angle)*3.8))exits++
+    }
+    if(exits<2)continue;
     a.yaw=t;a.timer=.3+random(a)*4;a.time=random(a)*78;
+    a.trail=[];a.treeWait=5+random(a)*29;a.treeTime=0;a.treeState=null;
+    a.pitch=a.spring=a.rest=a.grip=0;a.sleepClock=random(a)*.42;
     a.restPose=i%2===0;catMotion.attach(a,designs[id][5]);all.push(a);break
    }
   }
+  findTrees()
+ }
+ // Only build forks on real, mature trees. A perch includes a clear
+ // approach perpendicular to the limb and a separate, surveyed landing.
+ const perches=[];
+ let bough;
+ function findTrees(){
+  const used=new Set();
+  for(const a of all){
+   const trees=[];
+   const consider=o=>{
+    if(!used.has(o)&&o.h>=5.8&&o.h<=19&&distance(a,o)<34&&sector(o.x,o.s)===a.region)trees.push(o)
+   };
+   nearby(a.x,a.s,34,o=>{if(o.j<=2&&!o.drowned&&o.species!==2)consider(o)});
+   for(const o of wildlands.plants)if(o.kind!==2)consider(o);
+   for(const island of islands)for(const o of island.trees)if(o.kind===1)consider(o);
+   trees.sort((u,v)=>distance(a,u)-distance(a,v));
+   let count=0;
+   for(const tree of trees){
+    const {x,s,h}=tree,y=floorLevel(x,s),r=tree.hit||tree.r||.52;
+    if(r>1.14||perches.some(q=>distance(q,tree)<4.8))continue;
+    const t=Math.atan2(a.x-x,s-a.s);
+    for(let i=0;i<10;i++){
+     const yaw=t-pi/2+(i%2?-1:1)*Math.ceil(i/2)*pi/5;
+     const u=sin(yaw),v=-cos(yaw),w=-v,z=u;
+     const reach=r+1.23,ax=x+w*reach,as=s+z*reach;
+     const bx=x+u*(reach+1.64),bs=s+v*(reach+1.64);
+     if(!clear(ax,as,a.region)||!clear(bx,bs,a.region)||
+       !clear(x+w*(r+.61),s+z*(r+.61),a.region)||
+       !clear(x+u*reach,s+v*reach,a.region)||
+       !clear(x+u*(reach+.87),s+v*(reach+.87),a.region))continue;
+     const ay=floorLevel(ax,as),by=floorLevel(bx,bs);
+     if(Math.abs(ay-y)>.52||Math.abs(by-y)>.57)continue;
+     if(!passable({x:bx,s:bs,y:by,region:a.region},x+u*reach,s+v*reach))continue;
+     const top=Math.max(y+clamp(h*.27,2.54,3.38),ay+2.43,by+2.42);
+     perches.push({tree,x,s,y:top,ax,as,ay,bx,bs,by,u,v,w,z,yaw,reach,r,region:a.region,owner:null});
+     count++;used.add(tree);break
+    }
+    if(count>=2)break
+   }
+  }
+ }
+ function drawBranches(){
+  for(const q of perches){
+   const x=q.x-viewX,s=q.s-viewS;
+   if(x*x+s*s>65*65||x*V+s*U< -4)continue;
+   if(!bough){
+    const fork=joint(null,'Cat resting limb');
+    sweepTree(fork,'Bough',bark3,[[0,-1.01,0],[.03,-.5,.34],[0,-.227,.63],[0,-.181,.82],
+     [0,-.171,1.2],[.08,-.09,1.36],[.16,.11,1.57]],[.261,.237,.207,.186,.17,.114,.035],10);
+    sweepTree(fork,'Twig',bark3,[[.02,-.16,1.26],[-.39,-.014,1.42],[-.65,.16,1.53]],[.102,.063,.016],6);
+    rod(fork,'Spur',bark3,[0,-.42,.43],[-.5,-.14,.61],.096,.019,6);
+    bough=bakeScenery(fork)
+   }
+   bough.position.set(q.x,q.y,-q.s);bough.rotation.y=q.yaw;bough.scale.z=q.reach;
+   bough.updateMatrixWorld(true);drawTree(bough)
+  }
+ }
+
+ function release(a){
+  if(a.fork)a.fork.owner=null;
+  a.fork=null;a.treeState=null;a.treeTime=0;
+  a.treeWait=26+random(a)*44;
+  a.rest=a.grip=a.spring=a.pitch=0
+ }
+ function phase(a,state){
+  a.treeState=state;a.treeTime=0
+ }
+ function onTree(a,dt){
+  const q=a.fork,t=a.treeTime+=dt;
+  const blend=seaSmooth;
+  let side=0,out=q.reach,height=q.y;
+  a.watch=false;a.look*=Math.exp(-6*dt);a.speed=0;
+  if(a.treeState==='gather'){
+   turnCat(a,q.yaw-pi/2,dt*7);
+   a.pitch*=Math.exp(-12*dt);
+   a.spring=blend(t/.34);
+   if(t>=.36&&cos(a.yaw-q.yaw+pi/2)>.999)phase(a,'climb');
+   return
+  }
+  if(a.treeState==='climb'){
+   const leap=blend(t/.46),mantle=blend((t-1.13)/.67);
+   const crawl=clamp((t-.35)/.97,0,1);
+   a.grip=leap*(1-mantle);
+   a.spring=1-blend(t/.21);
+   a.pitch=-1.49*a.grip;
+   // Hind legs push off, paws find the bark, then pivot around the
+   // outside of the trunk. The last part levels out over the branch.
+   const radius=q.reach-(1.23+.07*q.r)*a.grip;
+   side=radius*cos(mantle*pi*.5);out=radius*sin(mantle*pi*.5);
+   height=q.ay+.83*leap+(q.y-q.ay-.83)*crawl+.034*sin(crawl*pi*6)+.23*sin(pi*mantle);
+   turnCat(a,q.yaw-pi*.5*(1-mantle),dt*8);
+   if(t>=1.8){phase(a,'nap');a.napTime=8+random(a)*17}
+  }else if(a.treeState==='nap'){
+   a.rest=blend(t/1.22)*blend((a.napTime-t)/.89);
+   a.spring=blend((t-a.napTime+.37)/.37);
+   if(t>=a.napTime)phase(a,'leap')
+  }else{
+   const k=clamp(t/.87,0,1);
+   out+=1.64*k;
+   height+=(q.by-q.y)*k+(1.58+q.y-q.by)*k*(1-k);
+   a.pitch=(-.42+1.44*k)*blend(k/.23)*blend((1-k)/.28);
+   a.spring=1-blend(k/.22)+blend((k-.84)/.16)*blend((1.14-t)/.27);
+   if(t>=1.14){
+    release(a);a.x=q.bx;a.s=q.bs;a.y=q.by;a.timer=.65;a.restPose=false;return
+   }
+  }
+  a.x=q.x+q.w*side+q.u*out;a.s=q.s+q.z*side+q.v*out;a.y=height
+ }
+
+ // Survey long legs once, including each intermediate slope. Keep the
+ // last few junctions to retrace a route around a wall or a river bend.
+ function passable(a,x,s){
+  const dx=x-a.x,ds=s-a.s,n=Math.ceil(Math.hypot(dx,ds)/.31);
+  let y=a.y;
+  for(let i=1;i<=n;i++){
+   const X=a.x+dx*i/n,S=a.s+ds*i/n;
+   if(!clear(X,S,a.region))return false;
+   const h=floorLevel(X,S);if(Math.abs(h-y)>.131)return false;y=h
+  }
+  return true
+ }
+ function route(a,x,s,pace){
+  const dx=x-a.x,ds=s-a.s,d=Math.hypot(dx,ds);
+  a.left=d;a.dx=dx/(d||1);a.ds=ds/(d||1);a.heading=Math.atan2(dx,-ds);
+  a.prowling=pace<.55;a.restPose=random(a)<.36;a.pace=pace;
+  a.timer=random(a)<.43?.22+random(a)*.61:1.5+random(a)*5.7
+ }
+ function tryClimb(a){
+  let best=null,limit=20;
+  for(const q of perches){
+   if(q.owner||q.region!==a.region||(a.homeX-q.x)**2+(a.homeS-q.s)**2>(catTuning.roamRadius-4)**2)continue;
+   const d=Math.hypot(a.x-q.ax,a.s-q.as);
+   if(d<limit&&passable(a,q.ax,q.as)){best=q;limit=d}
+  }
+  if(!best){a.treeWait=6+random(a)*9;return false}
+  best.owner=a;a.fork=best;a.trail.length=0;
+  route(a,best.ax,best.as,limit>8?2.83:1.39);
+  return true
  }
  function choose(a){
-  for(let n=0;n<6;n++){
-   const t=random(a)*2*pi,len=1.25+random(a)*4.3;
-   const dx=sin(t),ds=-cos(t);
-   if((a.x+dx*len-a.homeX)**2+(a.s+ds*len-a.homeS)**2>42)continue;
-   let ok=true,y=a.y;
-   for(let j=1,N=Math.ceil(len/.35);j<=N;j++){
-    const x=a.x+dx*len*j/N,s=a.s+ds*len*j/N,h=floorLevel(x,s);
-    if(!clear(x,s,a.region)||Math.abs(h-y)>.146){ok=false;break}
-    y=h
-   }
-   if(!ok)continue;
-   a.left=len;a.heading=t;a.dx=dx;a.ds=ds;const mood=random(a);
-   a.prowling=mood<.14;a.restPose=mood>.48;
-   a.pace=a.prowling?.39:mood>.92?4.3:mood>.7?1.9:.56+.72*mood;break
+  if(a.treeWait<=0&&tryClimb(a))return;
+  const trail=a.trail;
+  if(trail.length&&(a.returning||trail.length>=5||random(a)<.16)){
+   const p=trail.pop();
+   a.returning=!!trail.length;
+   if(passable(a,p.x,p.s)){route(a,p.x,p.s,1.47+2.99*random(a));return}
+   trail.length=0
   }
-  a.timer=2+random(a)*7
+  const mood=random(a),pace=mood<.12?.44:mood>.76?4.55:mood>.52?1.94:.69+.64*mood;
+  for(let n=0;n<10;n++){
+   const far=Math.hypot(a.x-a.homeX,a.s-a.homeS)>catTuning.roamRadius*.62;
+   const t=far&&n<4?Math.atan2(a.homeX-a.x,a.s-a.homeS)+(random(a)-.5)*1.7:random(a)*2*pi;
+   const len=n<6?4+random(a)*(pace>1?14:7):1.4+random(a)*3.8;
+   const x=a.x+sin(t)*len,s=a.s-cos(t)*len;
+   if((x-a.homeX)**2+(s-a.homeS)**2>catTuning.roamRadius**2||!passable(a,x,s))continue;
+   trail.push({x:a.x,s:a.s});a.returning=false;route(a,x,s,pace);return
+  }
+  a.timer=.9+random(a)*1.8;a.returning=true
  }
+
  // Only the current interaction owns the petting hand and Saba's meal.
  // References to the actors stay here, outside their save data.
  let visit=null,pile=null;
@@ -285,6 +477,7 @@ const villageCats=(()=>{
   if(!p||p.roof||p.bathing||p.petFox||p.petBear||p.petPenguin||p.freshWater||!petReady(p))return;
   let best,range=2.05;
   for(const a of all){
+   if(a.treeState)continue;
    const d=distance(a,p);
    if(d<range&&Math.abs(a.y-floorLevel(p.x,p.s))<.46&&freeLine(p,a,.14)){
     best=a;range=d
@@ -307,7 +500,8 @@ const villageCats=(()=>{
   if(!a)return false;
   if(visit?.a===a&&visit.phase!=='trail')return true;
   reset();
-  a.left=a.speed=a.look=0;
+  if(a.fork)release(a);
+  a.left=a.speed=a.look=a.pitch=0;
   p.bladeRest=4;
   p.petCat={cat:a,stroke:0};
   visit={p,a,phase:'stroke',time:0,side:random(a)<.5?1:-1};
@@ -529,9 +723,18 @@ const villageCats=(()=>{
   let listenerHeight;
   for(let i=0;i<all.length;i++){
    const a=all[i],d=(a.x-p.x)**2+(a.s-p.s)**2;
-   if(d>60*60){catAudio.outOfRange(a);continue}
-   a.time+=dt;
    const v=visit?.a===a?visit:null;
+   // Farther cats advance along already tested paths on staggered ticks.
+   // Keep the skeletal rig and all sound work local to the camera.
+   a.time+=dt;
+   if(!v&&d>60*60){
+    catAudio.outOfRange(a);a.sleepClock+=dt;
+    if(a.sleepClock<.45)continue;
+    wander(a,p,d,a.sleepClock);a.sleepClock=0;
+    a.motion.lastX=a.x;a.motion.lastS=a.s;a.motion.lastY=a.y;a.motion.lastYaw=a.yaw;
+    continue
+   }
+   a.sleepClock=0;
    if(!v)wander(a,p,d,dt);
    if(d<46*46){
     catMotion.tick(a,p,v,dt,Math.sqrt(d));
@@ -540,187 +743,38 @@ const villageCats=(()=>{
      catAudio.update(a,p,Math.hypot(a.x-p.x,a.s-p.s,a.y-listenerHeight))
     }else catAudio.outOfRange(a)
    }else{
-    a.motion.lastX=a.x;a.motion.lastS=a.s;a.motion.lastYaw=a.yaw;
+    a.motion.lastX=a.x;a.motion.lastS=a.s;a.motion.lastY=a.y;a.motion.lastYaw=a.yaw;
     catAudio.outOfRange(a)
    }
   }
  }
  function wander(a,p,d,dt){
+   if(a.treeState){onTree(a,dt);return}
+   a.treeWait-=dt;
    if(a.path?.length){homeward(a,dt);return}
    a.watch=d<7;
    const angle=a.watch?Math.atan2(p.x-a.x,a.s-p.s)-a.yaw:0;
    a.look+=(clamp(Math.atan2(sin(angle),cos(angle)),-.8,.8)-a.look)*Math.min(1,dt*6);
    if(a.left<=0){
-    a.speed=0;
+    a.speed=0;a.pitch*=Math.exp(-9*dt);
+    if(a.fork){phase(a,'gather');return}
     if((a.timer-=dt)<=0)choose(a)
    }else{
     const diff=a.heading-a.yaw,angle=Math.atan2(sin(diff),cos(diff));
     a.yaw+=clamp(angle,-5*dt,5*dt);
     if(Math.abs(angle)>.14){a.speed=0;return}
-    a.speed=Math.min(a.pace,a.speed+dt*(a.pace>3?11:4),.24+3.2*a.left);
+    const force=a.pace>3?10:4;
+    a.speed=Math.min(a.pace,a.speed+dt*force,Math.sqrt(2*force*a.left));
     const q=Math.min(a.speed*dt,a.left);
     a.x+=q*a.dx;a.s+=q*a.ds;a.left-=q;
-    a.y=floorLevel(a.x,a.s)
+    const h=floorLevel(a.x,a.s);
+    a.pitch+=(clamp(Math.atan2(a.y-h,q),-.36,.36)-a.pitch)*(1-Math.exp(-12*dt));
+    a.y=h
    }
  }
- // A small tile in flank coordinates avoids repetition on the shoulders.
- // Fur direction, rosettes and mackerel stripes are independent of mesh LOD.
- function coat(id){
-  if(coats[id])return coats[id];
-  const [,base,dark]=designs[id],key='catFlank'+id,data=new Uint32Array(128*128);
-  for(let j=0;j<128;j++)for(let i=0;i<128;i++){
-   const a=i/128,b=j/128,grain=sin(i*31.71+j*8.9+sin(i*.8))*5;
-   const x=b*8+.19*sin(15*a+8*b),y=a*6+.15*cos(26*b);
-   let k=0;
-   if(id<2){
-    const row=Math.floor(y),u=x+.45*row+.16*cos(13*row+x),v=y%1;
-    const r=Math.hypot(u-Math.floor(u)-.5,v-.5)+.038*sin(x*11+y*17);
-    k=r<.19?.3:r<.35?1:.02
-   }else if(id===7)k=.28+.26*sin(13*b+cos(11*a))+.17*sin(22*a+7*b);
-   else if(id===4)k=.06;
-   else if(id===5)k=seaSmooth((b-.75)*4)*.24;
-   else k=(id===6?.38:.84)*seaSmooth((sin(x*6.28+sin(14*a+3*b)*1.65)-.15)*1.8);
-   k*=1-seaSmooth((a-.45)*2);
-   const h=grain+19*a-9;
-   let c=0;
-   for(let q=0;q<3;q++){
-    const n=q*8;
-    c|=clamp((base>>n&255)*(1-k)+(dark>>n&255)*k+h,0,255)<<(16-n)
-   }
-   data[j*128+i]=0xff000000|c
-  }
-  atlasSize[key]=[128,128];textures[key]={w:128,h:128,data};
-  return coats[id]=ink(key,1,1,126,126)
+ function model(id,far,slot=0){
+  return felineRig.model(id,far,designs[id],slot)
  }
-
- // Rig dimensions in centimetres. One poseable template per design/LOD,
- // with baked parts sharing instance buffers across all ten animals.
- function model(id,far){
-  const slot=id+(far?8:0);
-  if(models[slot])return models[slot];
-  const [name,fur,stripe,bib,iris,scale]=designs[id];
-  const long=id===2||id===3||id===5,bare=id===7,tack=id<2||id===3||id>5;
-  const stout=id===4,tabby=id<4||id===6,wide=long?1.14:stout?1.22:bare?.85:1;
-  const base=paint(fur),dark=paint(stripe),cream=paint(bib),pink=paint(bare?0xc57f79:0xda9784);
-  const hide=paint(0x633b26),trim=paint(0x9d643c),coal=paint(0x211820),jade=paint(0x37e6eb,.7);
-  const root=joint(null,name),back=joint(root,'Shoulders'),body=joint(null,'Coat');
-  const ball=(g,m,x,y,z,w,h,d)=>oval3(g,'Fur',m,x,y,z,w,h,d,far?7:13,far?4:9);
-  const line=(g,m,a,b,r,h=r)=>rod(g,'Detail',m,a,b,r,h,far?5:8);
-  const rump=joint(root,'Pelvis'),chest=joint(back,'Breast'),spine=joint(back,'Spine');
-  ball(rump,base,0,24,-14,7.6*wide,8.6,8.4);
-  const flank=form(spine,'Flank',coat(id),[
-   [23,.3,.4],[21,5,7],[16,8,10],[11,8.35,10.4],[2,8.1,10],[-7,7.6,8.5],[-14,8.2,9],[-19,7.2,7.9],[-23,4,5],[-24,.2,.4]
-  ],far?9:20,(p,a)=>{p[3]=.5+.48*cos(a);p[0]*=wide;p[2]*=.82+.18*wide});
-  flank.rotation.x=pi/2;spine.position.y=25;
-  ball(chest,base,0,32,17,7.9*wide,10,8);
-  ball(chest,cream,0,27,19,6.9*wide,long?12:8.5,5.5);
-  if(long&&!far)for(let i=-4;i<=4;i++){
-   const a=i*.35;
-   line(chest,cream,[7*sin(a),33,18+4*cos(a)],[10*sin(a),17+Math.abs(i)*2,17+6*cos(a)],3.9,.06)
-  }
-  if(tack){
-   const w=8.5*wide;
-   line(body,hide,[0,25,2],[0,25,5],10,10.4);
-   for(const side of [-1,1]){
-    line(body,hide,[side*7,34,18],[side*2,22,24.5],1.55);
-    block3(body,'Satchel',hide,side*w,29,-1,4.3,9,11,.94);
-    if(!far){
-     block3(body,'Flap',trim,side*(w+1.95),31,-1,1.4,4,11,.98);
-     ball(body,gold,side*(w+2.85),29.7,-1,.54,.83,.83);
-     line(body,hide,[side*7,33,17],[side*5,34,-5],1.25)
-    }
-   }
-   if(id===3){
-    line(body,cream,[-9,38,-4],[9,38,-4],3.7);
-    for(const i of [-5,5])line(body,hide,[i-1,38,-4],[i+1,38,-4],3.95)
-   }
-  }
-  if(id===1||bare){
-   const cloth=paint(bare?0x9a3340:0x246e74);
-   form(body,'Kerchief',cloth,[[36,8.9,8.6,17],[32,9.5,9.5,17],[30,7.8,9.1,17],[24,1,1,25]],12);
-   line(body,cloth,[-6,34,13],[-11,36,6],2,.2)
-  }else if(id!==2&&id!==5)line(body,hide,[0,32.3,17],[0,35.2,17],8.5,8.1);
-  if(!far&&(tack||stout)){
-   ball(body,gold,0,27,26,2.1,2.1,.72);
-   if(stout){
-    ball(body,gold,-3.7,27,25.6,2.3,1.2,.4);
-    line(body,gold,[-5,27,25],[-6.8,27,25],.3,1.5)
-   }else if(id>5)line(body,jade,[0,28,26.8],[0,23,26.8],1.7,.1);
-   else{
-    ball(body,cream,0,27,26.65,1.66,1.66,.29);
-    line(body,coal,[-.72,26,27.04],[.72,28,27.04],.26,.1)
-   }
-  }
-  back.add(bakeScenery(body));
-  const face=joint(null,'Mask'),hw=stout?11.5:bare?8.4:long?10.6:9.45;
-  ball(face,base,0,0,0,hw,8.8,8.5);
-  if(id===5||bare)ball(face,dark,0,-.4,4.9,7.85,6.2,4);
-  const ears=[],eyes=joint(null,'Eyes'),pupil=paint(iris,.56);
-  for(const i of [-1,1]){
-   const ear=bare||id===6?15:stout?10:id===3?14:12.4;
-   const m=id===5?dark:base,tip=(ear-3)*.46+5.3;
-   const pivot=joint(null,'Ear pivot',i*6,4,0),earMesh=joint(pivot,'Pinna',-i*6,-4,0);
-   ears.push(pivot);
-   form(earMesh,'Ear',m,[[ear,.25,.3,-1,i*tip],[ear-2,1.95,1.8,-1,i*(tip-1.15)],[5,4,3,0,i*6],[2,2.7,2,0,i*6]],far?5:10);
-   if(!far){
-    line(earMesh,pink,[i*6.65,5,2.33],[i*(tip-.33),ear-.95,-.05],2.6,.09);
-    if(id===3)line(earMesh,dark,[i*tip,ear-1,-1],[i*(tip+1.3),ear+2.8,-2],.8,.01);
-    if(bare)ball(earMesh,gold,i*(tip+.28),ear-3,.1,.68,.94,.8);
-    if(long)for(let k=0;k<3;k++)line(face,k===2?cream:base,[i*7,1-2*k,.6],[i*(13-k),-2-2*k,-2],3,.04);
-    if(tabby){
-     for(let j=0;j<2;j++){
-      line(face,dark,[i*(1+j*2),8.3,1],[i*(1.2+j*1.25),3.5,7.6-j*.35],.98,.19);
-      line(face,dark,[i*6,-1-j*1.85,6],[i*hw,-.32-j*1.59,1.3],.41,.83)
-     }
-    }
-    if(bare)for(let j=0;j<3;j++)line(face,dark,[0,4+j,7.7-j*.8],[i*3.5,4.3+j,7-j*.8],.16,.05);
-    if(id===0){
-     ball(face,hide,i*3.8,7.7,5,3.9,3.15,2.38);
-     ball(face,bronze,i*3.8,8.3,6,3.56,3,1.95);
-     ball(face,paint(0x38514d,.84),i*3.8,8.5,6.45,3.03,2.41,1.89)
-    }
-   }
-   const ex=i*3.97,ez=id===5||bare?8:7.13,er=id>=6?2.43:2.18;
-   ball(eyes,coal,ex,.05,ez,er+.32,er+.28,1.27);
-   ball(eyes,pupil,ex,.03,ez+.44,er,er,1.16);
-   ball(eyes,coal,ex,.05,ez+1.22,stout?1.54:.95,er*.9,.61);
-   if(!far)ball(eyes,paint(0xffffed),ex-.66,.95,ez+1.77,.41,.46,.27);
-   ball(face,cream,i*2.06,-3.15,7.42,3.02,2.42,2.9);
-   if(!far&&!bare)for(let k=-1;k<=1;k++)line(face,cream,[i*3.1,-3+.55*k,9.49],[i*12,-3.5+k*2,9.8],.075,.026)
-  }
-  ball(face,cream,0,-5.72,6.05,3.33,1.64,2.35);
-  line(face,coal,[0,-2,10.12],[0,-4,10.07],.14);
-  line(face,stout?coal:paint(0x9f564d),[0,-1.62,10],[0,-3.09,10.6],1.26,.31);
-  const head=bakeScenery(face),gaze=bakeScenery(eyes);
-  head.add(gaze,...ears);back.add(head);head.position.set(0,40,20);
-  const legs=[];
-  for(const i of [-1,1])for(const f of [-1,1]){
-   const hip=joint(root,'Leg',i*5.6*wide,24,f*14),upper=joint(null,'Haunch'),paw=joint(null,'Foot');
-   const z=f===1?0:-4;
-   ball(upper,base,0,-2,0,f===1?3.9:5.1,7.7,f===1?4.6:6.8);
-   line(upper,base,[0,-3,0],[0,-12,z],4,2.26);
-   line(paw,base,[0,.8,0],[0,-10,1],2.45,1.84);
-   const pad=joint(null,'Paw pad',0,-10,0);
-   ball(pad,long&&id!==2?cream:base,0,0,2.35,2.76,2.03,4.06);
-   if(!far&&tabby)for(let j=0;j<3;j++)
-    line(paw,dark,[0,-1-j*2.8,.16+j*.26],[0,-2-j*2.8,.25+j*.26],2.56-j*.15,2.52-j*.15);
-   if((id===1||id===6)&&f===1)line(paw,id===1?cream:hide,[0,-5,.56],[0,-9,.9],2.4);
-   hip.add(bakeScenery(upper));const foot=bakeScenery(paw);
-   hip.add(foot);foot.position.set(0,-12,z);foot.add(pad);legs.push({hip,foot,pad,x:hip.position.x})
-  }
-  const tail=[];let parent=root;
-  for(let i=0;i<6;i++){
-   const t=joint(parent,'Tail',0,i?0:28,i?-5.75:-19);
-   const r=bare?1.48-i*.13:long?3.75+2.2*sin(i*.53):2.4-.12*i;
-   const color=id===5||tabby&&i%2===0?dark:base;
-   line(t,color,[0,0,.4],[0,0,-6],r,i===5?r*.5:r);
-   ball(t,color,0,0,-5.75,i===5?r*.58:r,i===5?r*.58:r,r*.64);
-   parent=t;tail.push(t)
-  }
-  root.scale.setScalar(.011*scale);
-  return models[slot]={root,back,rump,spine,chest,head,gaze,ears,tail,legs}
- }
-
  function pose(a,r){
   catMotion.pose(a,r);
   const t=a.time;
@@ -733,20 +787,22 @@ const villageCats=(()=>{
   r.head.rotation.x+=.89*eat-.48*stroke;
   r.head.rotation.z+=.3*rub+.12*stroke*cos(t*5);
   r.gaze.scale.y*=1-.86*stroke-.4*eat;
-  r.root.updateMatrixWorld()
+  felineRig.apply(r)
  }
  function draw(){
   if(visit?.served){
    const {dish:d,phase,time}=visit;
    bites(d.x,d.y,-d.s,phase==='eat'?1-seaSmooth(time/1.88):1)
   }
-  const limit=gpu?42:23;
+  drawBranches();
+  const limit=gpu?50:26;slots.fill(0);
   for(const a of all){
    const x=a.x-viewX,s=a.s-viewS,d=x*V+s*U;
    if(d< -1||Math.abs(x*U-s*V)>d*W/(2*F)+1||x*x+s*s>limit*limit)continue;
-   const r=model(a.id,d>(gpu?13:7));
+   const far=x*x+s*s>(gpu?144:40);
+   const r=model(a.id,far,slots[a.id+(far?8:0)]++);
    pose(a,r);drawTree(r.root)
   }
  }
- return {all,designs,build,tick,draw,model,pose,target,prompt,pet,reset,stroke,inHand,resumeAudio,get active(){return visit}}
+ return {all,perches,designs,build,tick,draw,model,pose,target,prompt,pet,reset,stroke,inHand,resumeAudio,get active(){return visit}}
 })();

@@ -15,7 +15,7 @@ Object.assign(ctx.document,{createElement:element,getElementById(id){
  return elements.get(id)
 }})
 Object.assign(ctx,{clearTimeout(){},setTimeout(){}})
-const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure','steppe','valleys','cats','river-animals','river']
+const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure','steppe','valleys','feline','cats','river-animals','river']
 vm.runInNewContext(files.map(read).join('\n')+read('campaign').split("$('leaveBoat').onclick")[0]+`
 world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions()
 const land=wildlands;
@@ -122,14 +122,14 @@ for(let i=0;i<8;i++){
 }
 for(const a of cats){
  const observer={x:a.x,s:a.s}
- for(let j=0;j<400;j++){
+ for(let j=0;j<400||(j<790&&!a.step);j++){
   villageCats.tick(.05,observer)
   if(j%6)continue
   assert.equal(sector(a.x,a.s),a.region)
-  assert(pointOpen(a.x,a.s,.34,3)&&!land.wet(a.x,a.s)&&!polarPool(a.x,a.s))
-  assert(Math.hypot(a.x-a.homeX,a.s-a.homeS)<6.51)
+  if(!a.treeState)assert(pointOpen(a.x,a.s,.34,3)&&!land.wet(a.x,a.s)&&!polarPool(a.x,a.s))
+  assert(Math.hypot(a.x-a.homeX,a.s-a.homeS)<=catTuning.roamRadius+.001)
  }
- assert(a.step>0)
+ assert(a.step>0,JSON.stringify([a.id,a.x,a.s,a.treeState,a.timer]))
 }
 console.info('All 80 cats moved on dry terrain, eight designs, ten per design')
 console.info('River beds, fords, bridge, waypoints and seam checks passed')

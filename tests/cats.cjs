@@ -15,7 +15,7 @@ Object.assign(ctx.document,{createElement:element,getElementById(id){
  return elements.get(id)
 }})
 Object.assign(ctx,{clearTimeout(){},setTimeout(){}})
-const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure','steppe','valleys','cats','river-animals','river','campfire']
+const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure','steppe','valleys','feline','cats','river-animals','river','campfire']
 vm.runInNewContext(files.map(read).join('\n')+read('campaign').split("$('leaveBoat').onclick")[0]+`
 world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions()
 snowVillage.build()
@@ -25,6 +25,8 @@ wildlifeSound=(cat,clip)=>{calls.push(clip);return ()=>calls.push('fade')}
 mode='play';heading=0
 const kitties=villageCats.all
 const spawn=kitties.map(k=>({...k}))
+// Survey all spawn points independently of distant cats starting a climb.
+for(const cat of kitties)cat.timer=Infinity
 assert.equal(kitties.length,80)
 assert.equal(kitties.filter(k=>k.friendly).length,40)
 for(const cat of kitties){
@@ -46,7 +48,7 @@ const testCat=kitties.find(c=>c.id===7&&c.friendly)
 const startX=testCat.x,startS=testCat.s
 function setup(buddy=true){
  villageCats.reset()
- Object.assign(testCat,{x:startX,s:startS,y:floorLevel(startX,startS),path:[],friendly:true})
+ Object.assign(testCat,{x:startX,treeWait:Infinity,treeState:null,fork:null,s:startS,y:floorLevel(startX,startS),path:[],friendly:true})
  player=Object.assign(actor('ediseu'),{x:startX,s:startS-1.2,hp:100,mounted:false})
  saba=buddy?Object.assign(actor('saba'),{x:startX+3,s:startS+1,mounted:false}):null
  calls.length=0;keys={}

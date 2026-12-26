@@ -1,4 +1,4 @@
-Adventures of Ediseu  |  v87  |  Windows x64
+Adventures of Ediseu  |  v88  |  Windows x64
 The game content manifest is signed separately from Windows Setup.
 
 Setup requires administrator approval and installs for all users.
