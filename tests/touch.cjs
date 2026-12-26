@@ -87,6 +87,21 @@ p.eagle={stage:'approach'};refresh();assert(eagleAction.disabled&&tapAction.hidd
 p.eagle.stage='soar';refresh();assert(!eagleAction.disabled&&eagleAction.textContent==='Land');
 eagleAction.onpointerdown(e(10));eagleAction.onpointerup(e(10));assert.equal(actions.pop(),'KeyH');
 p.eagle=null;refresh();assert.equal(eagleAction.textContent,'Eagle');
+let timer;
+context.phoenix={};
+context.setTimeout=(fn,ms)=>{assert.equal(ms,430);timer=fn;return 1};
+context.clearTimeout=()=>{timer=null};
+const up={...e(11),type:'pointerup'};
+eagleAction.onpointerdown(e(11));eagleAction.onpointerup(up);
+assert.equal(actions.pop(),'KeyH');assert.equal(timer,null);
+eagleAction.onpointerdown(e(11));eagleAction.onpointercancel(e(11));
+assert.equal(timer,null);assert.equal(actions.length,0);
+eagleAction.onpointerdown(e(11));timer();eagleAction.onpointerup(up);
+assert.deepEqual(actions.splice(0),['KeyZ']);
+p.eagle={stage:'soar',phoenix:true};refresh();
+assert.deepEqual(buttons.map(b=>b.textContent),['Dive','Roll','Down','Up','Land','Brake']);
+eagleAction.onpointerdown(e(11));eagleAction.onpointerup(up);assert.equal(actions.pop(),'KeyH');
+p.eagle=null;refresh();assert.equal(eagleAction.textContent,'Eagle');
 console.info('Touch sprint, two-finger orbit, cancellation, contextual targets and eagle controls passed');
 
 const layout=vm.runInNewContext(read('touch-layout.js')+'\ntouchLayout');

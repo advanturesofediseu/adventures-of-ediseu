@@ -12,6 +12,7 @@ function warmFooting(surface){
  for(let i=0;i<5;i++)warmEffect('hp-'+surface+i)
 }
 function quietEffects(){
+ if(typeof catAudio!=='undefined')catAudio.mute();
  for(const src of playingEffects)src.stop();
  playingEffects.clear()
 }

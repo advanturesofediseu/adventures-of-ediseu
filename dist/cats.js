@@ -1,3 +1,210 @@
+// Distances use world metres. The rig uses centimetres before breed scaling.
+const catTuning = {
+ strideSpeed: 1,       // cadence multiplier
+ tailStiffness: 136,   // angular spring (s^-2)
+ tailDamping: 20,      // angular damping (s^-1)
+ purrVolume: .105,     // maximum gain per nearby voice
+ purrDistance: 4.5     // inaudible beyond this distance in metres
+};
+const catMotion = (()=>{
+ const tune=catTuning, tau=2*Math.PI;
+ const lerp=(a,b,k)=>a+(b-a)*k, ease=(rate,dt)=>1-Math.exp(-rate*dt);
+ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+ const segmentCount=6;
+ function attach(a,scale){
+  const state=a.motion={
+   unit:.011*scale,phase:0,stride:.47,moving:0,trot:0,run:0,sit:0,prowl:0,alert:0,
+   neck:a.yaw,shoulders:a.yaw,hips:a.yaw,turn:0,breath:0,purr:0,
+   lastX:a.x,lastS:a.s,lastYaw:a.yaw,
+   paws:Array.from({length:4},(_,i)=>({front:!!(i%2),side:i<2?-1:1,
+     x:a.x,s:a.s,startX:a.x,startS:a.s,planted:false,valid:false,forward:0,up:0,sideways:0})),
+   tail:Array.from({length:segmentCount},()=>({pitch:0,yaw:0,vp:0,vy:0}))
+  };
+  for(let i=0;i<segmentCount;i++)state.tail[i].pitch=i?0:-.61
+ }
+ // Fix the contact in world space during stance. At a walk the next
+ // ipsilateral hind contact aims at the print left by the forepaw.
+ function stepPaw(a,m,i,span,duty){
+  const p=m.paws[i],side=p.side,fore=p.front;
+  let offset=(side>0?.5:0)+(fore?0:.25+.25*m.trot);
+  offset=lerp(offset, (side>0?.087:0)+(fore?0:.5),m.run);
+  const cycle=(m.phase+offset)%1, swing=clamp((cycle-duty)/(1-duty),0,1);
+  const k=sin(a.yaw),c=cos(a.yaw),u=m.unit;
+  const lateral=side*5.6*u,along=(fore?14:-18)*u;
+  const neutralX=a.x+c*lateral+k*along,neutralS=a.s+k*lateral-c*along;
+  const reach=span*duty*.5;
+  if(!p.valid||m.moving<.05){
+   p.x=p.startX=neutralX;p.s=p.startS=neutralS;p.valid=true;p.planted=false;p.hasPrint=false
+  }
+  if(cycle<duty){
+   if(!p.planted){
+    p.x=neutralX+k*reach;p.s=neutralS-c*reach;
+    if(!fore&&m.trot<.4&&m.moving>.3){
+     const print=m.paws[i+1];
+     if(print.hasPrint&&Math.hypot(print.printX-p.x,print.printS-p.s)<.095){
+      p.x=print.printX;p.s=print.printS
+     }
+    }
+    p.printX=p.x;p.printS=p.s;p.hasPrint=m.moving>.2;p.planted=true
+   }
+  }else{
+   if(p.planted){p.startX=p.x;p.startS=p.s;p.planted=false}
+   const blend=.5-.5*cos(pi*swing),lead=reach+span*(1-cycle);
+   p.x=lerp(p.startX,neutralX+k*lead,blend);p.s=lerp(p.startS,neutralS-c*lead,blend)
+  }
+  const dx=p.x-neutralX,ds=p.s-neutralS;
+  p.forward=clamp((dx*k-ds*c)/u,-16,16)*m.moving;
+  p.sideways=clamp((dx*c+ds*k)/u,-3.5,3.5)*m.moving;
+  const lift=sin(pi*swing);
+  p.up=m.moving*(3.1+1.9*m.trot+4.2*m.run-1.3*m.prowl)*lift*lift
+ }
+ function tail(m,t,dt,happy){
+  // Use absolute tangent targets, then convert to relative joint angles in pose().
+  const high=Math.max(m.moving,happy)*(1-m.run)*(1-m.prowl);
+  const idle=(1-m.moving)*(1-happy), twitch=Math.pow(Math.max(0,cos(1.3*t)),18)*sin(9*t);
+  const lean=clamp(m.turn*.115,-.68,.68);
+  const count=Math.max(1,Math.ceil(dt*120)),h=dt/count;
+  for(let n=0;n<count;n++)for(let i=0;i<segmentCount;i++){
+   const q=m.tail[i],f=i/(segmentCount-1),parent=m.tail[i-1];
+   const upright=1.04+.55*sin(f*pi)-1.03*f**5;
+   const low=-.73+.91*f*f+.055*sin(t*2-f*3);
+   let pitch=idle*low+high*upright + m.prowl*(-.92*(1-f)**2+.08*sin(t*2-4*f)) - .09*m.run;
+   let yaw=idle*(1.93*f+.17*sin(1.1*t-f)+twitch*f**5*.4)
+     +high*(.29*sin(tau*m.phase-f*2-.93)+.18*sin(2*t)+.67*f**4)
+     +m.prowl*.2*sin(t*1.76-3*f) +lean*(.55+.86*f)+.1*m.run*sin(tau*m.phase-2*f);
+   if(parent){
+    pitch=lerp(pitch,parent.pitch,.19);
+    yaw=lerp(yaw,parent.yaw,.22)
+   }
+   const spring=tune.tailStiffness/(1+.63*f);
+   q.vp+=(spring*(pitch-q.pitch)-tune.tailDamping*q.vp)*h;
+   q.vy+=(spring*(yaw-q.yaw)-tune.tailDamping*q.vy)*h;
+   q.pitch+=q.vp*h;q.yaw+=q.vy*h
+  }
+ }
+ function tick(a,p,v,dt,d){
+  const m=a.motion,t=a.time,dist=Math.hypot(a.x-m.lastX,a.s-m.lastS);
+  const speed=dist/Math.max(dt,1e-5),going=speed>.01;
+  const follow=v?.phase==='trail',pet=v?.phase==='stroke'||v?.phase==='rub';
+  const rest=!going&&!v&&!a.left&&!a.path?.length;
+  const watching=a.watch||pet||follow;
+  m.moving+=((going?1:0)-m.moving)*ease(15,dt);
+  m.trot+=(seaSmooth((speed-.93)/.83)-m.trot)*ease(10,dt);
+  m.run+=(seaSmooth((speed-2.65)/1.36)-m.run)*ease(9,dt);
+  m.prowl+=((a.prowling&&going&&!v?1:0)-m.prowl)*ease(8,dt);
+  m.sit+=((rest&&a.timer>1&&a.restPose?1:0)-m.sit)*ease(6,dt);
+  m.alert+=((watching||going?1:0)-m.alert)*ease(8,dt);
+  const turn=wrap(a.yaw-m.lastYaw)/Math.max(dt,.001);
+  m.turn+=(turn-m.turn)*ease(9,dt);
+  m.neck+=wrap(a.yaw+clamp(m.turn*.067,-.45,.45)-m.neck)*ease(34,dt);
+  m.shoulders+=wrap(a.yaw-m.shoulders)*ease(17,dt);
+  m.hips+=wrap(m.shoulders-m.hips)*ease(10,dt);
+  m.lastX=a.x;m.lastS=a.s;m.lastYaw=a.yaw;
+  const stride=m.unit*(42.66+24*m.trot+64*m.run)/tune.strideSpeed;
+  a.step+=dist/stride;m.stride=stride;m.phase=(m.phase+Math.min(.45,dist/stride))%1;
+  const duty=.62-.17*m.trot-.18*m.run;
+  for(let i=0;i<4;i++)stepPaw(a,m,i,stride,duty);
+  m.breath=sin(t*2.43);
+  const calm=rest&&d<tune.purrDistance||pet||m.sit>.5;
+  const intensity=calm?1:follow?.66*(1-.72*m.run):0;
+  m.purr+=(intensity-m.purr)*ease(intensity?6:9,dt);
+  tail(m,t,dt,pet||follow?1:0)
+ }
+ // Two-link leg IK. Rotate the pad back into the contact plane.
+ function legs(m,r,bob,flex,shift){
+  for(let i=0;i<4;i++){
+   const p=m.paws[i],l=r.legs[i],fore=p.front;
+   const rise=(fore?bob+shift*p.side:bob*.56-8.2*m.sit)+flex*(fore?-.44:.52)-3.5*m.prowl;
+   const hipZ=(fore?14:-14)*(1-.085*flex);
+   const offset=fore?0:-4,forward=(fore?14:-14)+offset+p.forward-hipZ+(fore?0:6*m.sit);
+   const down=22+rise-p.up,reach=Math.hypot(down,forward);
+   const upper=Math.hypot(12,offset),lower=10,scale=Math.max(1,reach/(upper+lower));
+   const d=clamp(reach/scale,3,upper+lower),axis=-Math.atan2(forward,down);
+   const bend=fore?1:-1;
+   const first=axis+bend*Math.acos(clamp((upper*upper+d*d-lower*lower)/(2*upper*d),-1,1));
+   const second=axis-bend*Math.acos(clamp((lower*lower+d*d-upper*upper)/(2*lower*d),-1,1));
+   const angle=first+Math.atan2(offset,12);
+   const side=fore?r.back.position.x:r.rump.position.x;
+   l.hip.position.set(l.x+side,24+rise,hipZ);
+   l.hip.scale.setScalar(scale);
+   l.hip.rotation.set(angle,0,Math.atan2(p.sideways-side,down),'ZXY');
+   l.foot.rotation.x=second-angle;
+   l.pad.rotation.x=-second;l.pad.scale.setScalar(1/scale)
+  }
+ }
+ function pose(a,r){
+  const m=a.motion,t=a.time,ph=tau*m.phase,g=m.moving;
+  const shift=(1-g)*.39*sin(1.9*t)+g*.65*sin(ph),breath=m.breath;
+  const flex=m.run*cos(ph-.36),bob=g*(.52+.51*m.trot)*sin(ph*2-.3)+1.82*m.run*sin(ph);
+  const vib=m.purr*.082*sin(tau*27*t),lean=clamp(m.turn*.026,-.175,.175);
+  const front=clamp(wrap(m.shoulders-a.yaw),-.43,.43),hind=clamp(wrap(m.hips-a.yaw),-.69,.69);
+  r.root.position.set(a.x,a.y,-a.s);r.root.rotation.y=a.yaw;
+  r.back.position.set(shift+front*10,bob+.26*breath+vib-3.5*m.prowl,0);
+  r.back.rotation.set(-.17*m.sit+.039*flex,front*.45,lean*.44);
+  r.rump.position.set(-shift-hind*10,bob*.56-8.2*m.sit+.52*flex-3.5*m.prowl,0);
+  r.rump.rotation.set(0,hind*.65,lean*.33);
+  r.spine.scale.set(1+.012*breath,1+.016*breath+.054*flex,1-.087*flex);
+  r.spine.position.y=25-.22*breath+1.42*flex-3.5*m.sit;
+  r.chest.scale.set(1+.031*breath+vib*.06,1+.013*breath+vib*.038,1+.013*breath);
+  r.chest.position.y=vib*1.45;
+  r.head.position.set(.34*shift,40-bob*.81-.21*breath-2.1*m.sit,20-1.1*flex);
+  r.head.rotation.set((a.watch?-.36:-.062)+.06*sin(t*1.4)-r.back.rotation.x*.7,
+   a.look+clamp(wrap(m.neck-a.yaw)-front*.53,-.72,.72)+(1-g)*.13*sin(t*.92),-.42*lean+.028*sin(t*1.7));
+  for(let i=0;i<2;i++)r.ears[i].rotation.set(.13-.22*m.alert,0,(i?1:-1)*(.18*m.alert-.05));
+  r.gaze.scale.y=(.06+.94*seaSmooth(Math.abs(t%5-2.5)/.106))*(1-.53*m.purr);
+  legs(m,r,bob,flex,shift);
+  r.tail[0].position.y=28+r.rump.position.y;r.tail[0].position.x=r.rump.position.x;
+  let lastP=0,lastY=0;
+  for(let i=0;i<segmentCount;i++){
+   const q=m.tail[i];r.tail[i].rotation.set(q.pitch-lastP,q.yaw-lastY,0,'YXZ');
+   lastP=q.pitch;lastY=q.yaw
+  }
+ }
+ return {attach,tick,pose}
+})();
+
+// One shared, seamless waveform. Only nearby purring cats own a mixer voice.
+const catAudio = (()=>{
+ let sample=null,context=null;
+ const voices=new Map();
+ function build(){
+  context=ac;sample=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
+  const data=sample.getChannelData(0);
+  for(let i=0;i<data.length;i++){
+   const phase=2*pi*i/data.length,w=32*phase+.19*sin(3*phase)+.052*sin(11*phase);
+   data[i]=(.48*sin(w)+.28*sin(2*w+.21)+.18*sin(3*w)+.095*sin(5*w)+.048*sin(8*w))*(.87+.13*sin(phase*7))
+  }
+ }
+ function stop(a,voice){
+  const t=context.currentTime;
+  voice.level.gain.setTargetAtTime(0,t,.049);
+  voice.src.stop(t+.27);voices.delete(a)
+ }
+ function mute(){for(const [a,voice] of voices)stop(a,voice)}
+ function update(a,p,d){
+  const m=a.motion,tune=catTuning;
+  let voice=voices.get(a);
+  const k=m.purr*(1-seaSmooth(d/tune.purrDistance));
+  if(k<.003||!begun||!opts.sound||mode!=='play'||document.hidden||p.eagle||p.tavern||!ac?.createBuffer){
+   if(voice)stop(a,voice);
+   return
+  }
+  if(!voice){
+   if(context!==ac)build();
+   const src=ac.createBufferSource(),level=ac.createGain(),pan=ac.createStereoPanner?.();
+   src.buffer=sample;src.loop=true;src.playbackRate.value=.92+.018*a.id;
+   level.gain.value=0;src.connect(level);level.connect(pan||mix);if(pan)pan.connect(mix);
+   src.onended=()=>{src.disconnect();level.disconnect();pan?.disconnect()};
+   src.start(0,a.time%1);voice={src,level,pan};voices.set(a,voice)
+  }
+  const lateral=(a.x-p.x)*cos(heading)-(a.s-p.s)*sin(heading);
+  voice.pan?.pan.setTargetAtTime(clamp(lateral/Math.max(1,d),-.9,.9),ac.currentTime,.065);
+  voice.level.gain.setTargetAtTime(tune.purrVolume*k*(.77+.23*m.breath),ac.currentTime,.052)
+ }
+ function outOfRange(a){const voice=voices.get(a);if(voice)stop(a,voice)}
+ return {update,mute,outOfRange}
+})();
+
 // Village cats. Home positions and behaviour use their own random stream so
 // the population doesn't change campaign, loot or wildlife random sequences.
 const villageCats=(()=>{
@@ -49,7 +256,7 @@ const villageCats=(()=>{
     if(!clear(X,S,region)||all.some(b=>(b.x-X)**2+(b.s-S)**2<6))continue;
     a.homeX=a.x=X;a.homeS=a.s=S;a.y=floorLevel(X,S);
     a.yaw=t;a.timer=.3+random(a)*4;a.time=random(a)*78;
-    all.push(a);break
+    a.restPose=i%2===0;catMotion.attach(a,designs[id][5]);all.push(a);break
    }
   }
  }
@@ -65,7 +272,9 @@ const villageCats=(()=>{
     y=h
    }
    if(!ok)continue;
-   a.left=len;a.heading=t;a.dx=dx;a.ds=ds;a.pace=.58+.73*random(a);break
+   a.left=len;a.heading=t;a.dx=dx;a.ds=ds;const mood=random(a);
+   a.prowling=mood<.14;a.restPose=mood>.48;
+   a.pace=a.prowling?.39:mood>.92?4.3:mood>.7?1.9:.56+.72*mood;break
   }
   a.timer=2+random(a)*7
  }
@@ -117,7 +326,8 @@ const villageCats=(()=>{
  }
  function purr(v){
   v.stop?.();
-  v.stop=wildlifeSound(v.a,'cat-purr',.48,15)
+  // Use the recorded fallback only on devices without Web Audio.
+  if(!ac?.createBuffer)v.stop=wildlifeSound(v.a,'cat-purr',catTuning.purrVolume*3,catTuning.purrDistance*2)
  }
  function canFeed(b){
   return b&&!b.mounted&&!b.wait&&!b.flight&&!b.eagle&&!b.traverse&&!b.drawing&&!b.innGuest&&
@@ -162,9 +372,10 @@ const villageCats=(()=>{
   const path=a.path??=[];
   const last=path[path.length-1];
   if(!last||distance(last,a)>.23)path.push({x:a.x,s:a.s});
-  a.speed=step/dt;a.step+=step*12.4;a.x=x;a.s=s;a.y=floorLevel(x,s)
+  a.speed=step/dt;a.x=x;a.s=s;a.y=floorLevel(x,s)
  }
  function homeward(a,dt){
+  a.speed=0;
   const path=a.path,dest=path[path.length-1];
   const d=distance(a,dest);
   if(d<.012){path.pop();a.speed=0;return}
@@ -172,7 +383,7 @@ const villageCats=(()=>{
   turnCat(a,angle,dt*8);
   if(cos(angle-a.yaw)<.5)return;
   const step=Math.min(d,dt*1.32);
-  a.speed=step/dt;a.step+=step*12.4;
+  a.speed=step/dt;
   a.x+=(dest.x-a.x)*step/d;a.s+=(dest.s-a.s)*step/d;a.y=floorLevel(a.x,a.s)
  }
  function affection(v){
@@ -315,12 +526,27 @@ const villageCats=(()=>{
 
  function tick(dt,p){
   if(visit)updateVisit(dt,p);
+  let listenerHeight;
   for(let i=0;i<all.length;i++){
    const a=all[i],d=(a.x-p.x)**2+(a.s-p.s)**2;
-   if(d>60*60)continue;
+   if(d>60*60){catAudio.outOfRange(a);continue}
    a.time+=dt;
-   if(visit?.a===a)continue;
-   if(a.path?.length){homeward(a,dt);continue}
+   const v=visit?.a===a?visit:null;
+   if(!v)wander(a,p,d,dt);
+   if(d<46*46){
+    catMotion.tick(a,p,v,dt,Math.sqrt(d));
+    if(d<catTuning.purrDistance**2){
+     listenerHeight??=floorLevel(p.x,p.s);
+     catAudio.update(a,p,Math.hypot(a.x-p.x,a.s-p.s,a.y-listenerHeight))
+    }else catAudio.outOfRange(a)
+   }else{
+    a.motion.lastX=a.x;a.motion.lastS=a.s;a.motion.lastYaw=a.yaw;
+    catAudio.outOfRange(a)
+   }
+  }
+ }
+ function wander(a,p,d,dt){
+   if(a.path?.length){homeward(a,dt);return}
    a.watch=d<7;
    const angle=a.watch?Math.atan2(p.x-a.x,a.s-p.s)-a.yaw:0;
    a.look+=(clamp(Math.atan2(sin(angle),cos(angle)),-.8,.8)-a.look)*Math.min(1,dt*6);
@@ -330,13 +556,12 @@ const villageCats=(()=>{
    }else{
     const diff=a.heading-a.yaw,angle=Math.atan2(sin(diff),cos(diff));
     a.yaw+=clamp(angle,-5*dt,5*dt);
-    if(Math.abs(angle)>.14)continue;
-    a.speed=Math.min(a.pace,a.speed+dt*3,.24+2.6*a.left);
+    if(Math.abs(angle)>.14){a.speed=0;return}
+    a.speed=Math.min(a.pace,a.speed+dt*(a.pace>3?11:4),.24+3.2*a.left);
     const q=Math.min(a.speed*dt,a.left);
     a.x+=q*a.dx;a.s+=q*a.ds;a.left-=q;
-    a.y=floorLevel(a.x,a.s);a.step+=q*12.4
+    a.y=floorLevel(a.x,a.s)
    }
-  }
  }
  // A small tile in flank coordinates avoids repetition on the shoulders.
  // Fur direction, rosettes and mackerel stripes are independent of mesh LOD.
@@ -381,15 +606,17 @@ const villageCats=(()=>{
   const root=joint(null,name),back=joint(root,'Shoulders'),body=joint(null,'Coat');
   const ball=(g,m,x,y,z,w,h,d)=>oval3(g,'Fur',m,x,y,z,w,h,d,far?7:13,far?4:9);
   const line=(g,m,a,b,r,h=r)=>rod(g,'Detail',m,a,b,r,h,far?5:8);
-  const flank=form(body,'Flank',coat(id),[
+  const rump=joint(root,'Pelvis'),chest=joint(back,'Breast'),spine=joint(back,'Spine');
+  ball(rump,base,0,24,-14,7.6*wide,8.6,8.4);
+  const flank=form(spine,'Flank',coat(id),[
    [23,.3,.4],[21,5,7],[16,8,10],[11,8.35,10.4],[2,8.1,10],[-7,7.6,8.5],[-14,8.2,9],[-19,7.2,7.9],[-23,4,5],[-24,.2,.4]
   ],far?9:20,(p,a)=>{p[3]=.5+.48*cos(a);p[0]*=wide;p[2]*=.82+.18*wide});
-  flank.rotation.x=pi/2;flank.position.y=25;
-  ball(body,base,0,32,17,7.9*wide,10,8);
-  ball(body,cream,0,27,19,6.9*wide,long?12:8.5,5.5);
+  flank.rotation.x=pi/2;spine.position.y=25;
+  ball(chest,base,0,32,17,7.9*wide,10,8);
+  ball(chest,cream,0,27,19,6.9*wide,long?12:8.5,5.5);
   if(long&&!far)for(let i=-4;i<=4;i++){
    const a=i*.35;
-   line(body,cream,[7*sin(a),33,18+4*cos(a)],[10*sin(a),17+Math.abs(i)*2,17+6*cos(a)],3.9,.06)
+   line(chest,cream,[7*sin(a),33,18+4*cos(a)],[10*sin(a),17+Math.abs(i)*2,17+6*cos(a)],3.9,.06)
   }
   if(tack){
    const w=8.5*wide;
@@ -428,15 +655,17 @@ const villageCats=(()=>{
   const face=joint(null,'Mask'),hw=stout?11.5:bare?8.4:long?10.6:9.45;
   ball(face,base,0,0,0,hw,8.8,8.5);
   if(id===5||bare)ball(face,dark,0,-.4,4.9,7.85,6.2,4);
-  const eyes=joint(null,'Eyes'),pupil=paint(iris,.56);
+  const ears=[],eyes=joint(null,'Eyes'),pupil=paint(iris,.56);
   for(const i of [-1,1]){
    const ear=bare||id===6?15:stout?10:id===3?14:12.4;
    const m=id===5?dark:base,tip=(ear-3)*.46+5.3;
-   form(face,'Ear',m,[[ear,.25,.3,-1,i*tip],[ear-2,1.95,1.8,-1,i*(tip-1.15)],[5,4,3,0,i*6],[2,2.7,2,0,i*6]],far?5:10);
+   const pivot=joint(null,'Ear pivot',i*6,4,0),earMesh=joint(pivot,'Pinna',-i*6,-4,0);
+   ears.push(pivot);
+   form(earMesh,'Ear',m,[[ear,.25,.3,-1,i*tip],[ear-2,1.95,1.8,-1,i*(tip-1.15)],[5,4,3,0,i*6],[2,2.7,2,0,i*6]],far?5:10);
    if(!far){
-    line(face,pink,[i*6.65,5,2.33],[i*(tip-.33),ear-.95,-.05],2.6,.09);
-    if(id===3)line(face,dark,[i*tip,ear-1,-1],[i*(tip+1.3),ear+2.8,-2],.8,.01);
-    if(bare)ball(face,gold,i*(tip+.28),ear-3,.1,.68,.94,.8);
+    line(earMesh,pink,[i*6.65,5,2.33],[i*(tip-.33),ear-.95,-.05],2.6,.09);
+    if(id===3)line(earMesh,dark,[i*tip,ear-1,-1],[i*(tip+1.3),ear+2.8,-2],.8,.01);
+    if(bare)ball(earMesh,gold,i*(tip+.28),ear-3,.1,.68,.94,.8);
     if(long)for(let k=0;k<3;k++)line(face,k===2?cream:base,[i*7,1-2*k,.6],[i*(13-k),-2-2*k,-2],3,.04);
     if(tabby){
      for(let j=0;j<2;j++){
@@ -463,7 +692,7 @@ const villageCats=(()=>{
   line(face,coal,[0,-2,10.12],[0,-4,10.07],.14);
   line(face,stout?coal:paint(0x9f564d),[0,-1.62,10],[0,-3.09,10.6],1.26,.31);
   const head=bakeScenery(face),gaze=bakeScenery(eyes);
-  head.add(gaze);back.add(head);head.position.set(0,40,20);
+  head.add(gaze,...ears);back.add(head);head.position.set(0,40,20);
   const legs=[];
   for(const i of [-1,1])for(const f of [-1,1]){
    const hip=joint(root,'Leg',i*5.6*wide,24,f*14),upper=joint(null,'Haunch'),paw=joint(null,'Foot');
@@ -471,53 +700,39 @@ const villageCats=(()=>{
    ball(upper,base,0,-2,0,f===1?3.9:5.1,7.7,f===1?4.6:6.8);
    line(upper,base,[0,-3,0],[0,-12,z],4,2.26);
    line(paw,base,[0,.8,0],[0,-10,1],2.45,1.84);
-   ball(paw,long&&id!==2?cream:base,0,-10,2.35,2.76,2.03,4.06);
+   const pad=joint(null,'Paw pad',0,-10,0);
+   ball(pad,long&&id!==2?cream:base,0,0,2.35,2.76,2.03,4.06);
    if(!far&&tabby)for(let j=0;j<3;j++)
     line(paw,dark,[0,-1-j*2.8,.16+j*.26],[0,-2-j*2.8,.25+j*.26],2.56-j*.15,2.52-j*.15);
    if((id===1||id===6)&&f===1)line(paw,id===1?cream:hide,[0,-5,.56],[0,-9,.9],2.4);
    hip.add(bakeScenery(upper));const foot=bakeScenery(paw);
-   hip.add(foot);foot.position.set(0,-12,z);legs.push({hip,foot,offset:(i===1?pi:0)+(f===1?2.25:0)})
+   hip.add(foot);foot.position.set(0,-12,z);foot.add(pad);legs.push({hip,foot,pad,x:hip.position.x})
   }
   const tail=[];let parent=root;
-  for(let i=0;i<7;i++){
-   const t=joint(parent,'Tail',0,i?0:28,i?-5:-19);
+  for(let i=0;i<6;i++){
+   const t=joint(parent,'Tail',0,i?0:28,i?-5.75:-19);
    const r=bare?1.48-i*.13:long?3.75+2.2*sin(i*.53):2.4-.12*i;
    const color=id===5||tabby&&i%2===0?dark:base;
-   line(t,color,[0,0,.4],[0,0,-5.4],r,i===6?r*.5:r);
-   ball(t,color,0,0,-4.92,i===6?r*.58:r,i===6?r*.58:r,r*.64);
+   line(t,color,[0,0,.4],[0,0,-6],r,i===5?r*.5:r);
+   ball(t,color,0,0,-5.75,i===5?r*.58:r,i===5?r*.58:r,r*.64);
    parent=t;tail.push(t)
   }
   root.scale.setScalar(.011*scale);
-  return models[slot]={root,back,head,gaze,tail,legs}
+  return models[slot]={root,back,rump,spine,chest,head,gaze,ears,tail,legs}
  }
 
  function pose(a,r){
-  const t=a.time,walk=Math.min(1,a.speed*1.8);
-  r.root.position.set(a.x,a.y,-a.s);r.root.rotation.y=a.yaw;
-  r.back.position.y=.24*sin(t*3)+walk*.47*sin(2*a.step);
-  r.head.rotation.set((a.watch?-.38:-.08)+.1*sin(t*1.4),a.look+.25*sin(t*.9)+.11*cos(t*1.85),.06*sin(t*1.7));
-  r.gaze.scale.y=.07+.93*seaSmooth(Math.abs(t%5-2.5)/.106);
+  catMotion.pose(a,r);
+  const t=a.time;
   const v=visit?.a===a?visit:null;
   const stroke=v?.p.petCat?strokeMix(v.p.petCat.stroke):0;
   const eat=v?.phase==='eat'?seaSmooth(v.time/.34)*seaSmooth((2.05-v.time)/.38):0;
   const rub=v?.phase==='rub'?sin(pi*clamp(v.time/1.95,0,1))*v.side:0;
-  r.back.rotation.set(.39*eat,0,.22*rub);
-  r.head.position.y=40-(18+1.6*sin(t*12))*eat+2*stroke;
+  r.back.rotation.x+=.39*eat;r.back.rotation.z+=.22*rub;
+  r.head.position.y+=-(18+1.6*sin(t*12))*eat+2*stroke;
   r.head.rotation.x+=.89*eat-.48*stroke;
   r.head.rotation.z+=.3*rub+.12*stroke*cos(t*5);
   r.gaze.scale.y*=1-.86*stroke-.4*eat;
-  for(const leg of r.legs){
-   const q=a.step+leg.offset,lift=walk*Math.max(0,cos(q));
-   leg.hip.rotation.x=.35*walk*sin(q);
-   leg.hip.position.y=24+1.46*lift;
-   leg.foot.rotation.x=.35*lift-.14*walk*sin(q)
-  }
-  for(let i=0;i<7;i++){
-   const part=r.tail[i];
-   part.rotation.y=.13*sin(t*2.36-i*.47)+.18*rub;
-   part.rotation.x=i===0?-.49+.32*sin(.7*t):.33+.11*cos(.97*t-i*.33)
-  }
-  if(v)r.tail[0].rotation.x+=.98*(v.phase==='stroke'?stroke:1-eat);
   r.root.updateMatrixWorld()
  }
  function draw(){

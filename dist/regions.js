@@ -1028,7 +1028,7 @@ function addRegions(){
  // Bake static architectural materials once, keeping local transforms and
  // separate articulated doors. Avoid a draw call for every stone or candle.
  for(let o of structures){
- if(o.palace||o.g.name==='Ksani Royal Palace · interior'||o.g.children.length<5)continue;
+ if(o.citadel||o.palace||o.g.name==='Ksani Royal Palace · interior'||o.g.children.length<5)continue;
  o.g=bakeScenery(o.g);o.g.updateMatrixWorld();
  // Only these meshes have all transforms baked into world-space vertices.
  // The door, furniture, interiors and distance substitutes remain independent.
@@ -1076,7 +1076,7 @@ function renderStructures(indoor=false){
  if(!indoor&&o.outline&&(viewX-o.x)**2+(viewS-o.s)**2>=buildingRange(soft)**2)continue;
  let q=locationOf(o,viewRegions0);if(q.s< -o.r||q.s>((typeof gpu==='undefined'||!gpu)?185:341)+o.r||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+o.r)continue;
  const low=o.mosini?(viewX-o.x)**2+(viewS-o.s)**2>(soft?18:72)**2:q.s>(soft&&opts.adaptive&&typeof scale3!=="undefined"&&scale3<.56?25:soft?38:99);
- drawTree(o.far&&low&&o.r<35?o.far:o.g);
+ drawTree(o.far&&low&&(o.citadel||o.r<35)?o.far:o.g);
  if(o.chamber&&!low&&q.s<16){drawTree(o.step);drawTree(o.chamber)}
  if(o.room&&!low&&(o.x-viewX)**2+(o.s-viewS)**2<(soft?18:28)**2)drawCottage(o.room)
 
@@ -1303,6 +1303,9 @@ function floorLevel(x,s){
  return s>1419&&s<1969&&typeof snowVillage!=='undefined'?snowVillage.level(x,s,ground):ground
 }
 function terrainLevel(x,s){
+ if(typeof wildlands!=='undefined'&&x>1811&&x<1817&&s>1362&&s<1368){
+  const h=wildlands.stairs(x,s);if(h!=null)return h
+ }
  if(typeof wildlands!=='undefined'&&(x>304&&x<943||x>2000&&x<2040)){
   const h=wildlands.deck(x,s);if(h!=null)return h
  }

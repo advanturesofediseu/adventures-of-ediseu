@@ -100,8 +100,8 @@ function wingTick(p,a,dt){
   if(s<minS+1||s>maxS-1){s=clamp(s,minS+1,maxS-1);b.vs=0}
   const ground=eagleFloor(x,s);
   // Keep a little headroom below the leader and ease into the local floor.
-  const h=(eagleCeiling-3.8+2.15*sin(b.clock*.92))*u;
-  b.y=soar?clamp(b.y+(ground+h-b.y)*ease,ground+46,ground+eagleCeiling):ground+h;
+  const h=e.phoenix?clamp(e.height+2.4+sin(b.clock*.92),7,eagleCeiling)*u:(eagleCeiling-3.8+2.15*sin(b.clock*.92))*u;
+  b.y=soar?clamp(b.y+(ground+h-b.y)*ease,ground+(e.phoenix?6:46),ground+eagleCeiling):ground+h;
   a.x=x;a.s=s
  }else if(e.stage==='land'){
   const u=seaSmooth(e.time/2.98),brake=seaSmooth(e.time/1.98);
@@ -117,10 +117,10 @@ function wingTick(p,a,dt){
  b.bank+=(clamp(-err*.54,-.52,.52)-b.bank)*ease;
  b.height=b.y-eagleFloor(a.x,a.s)
 }
-function callEagle(p){
+function callEagle(p,firebird=false){
  const e=p.eagle;
  if(e){
-  if(e.stage!=='soar')return;
+  if(e.stage!=='soar'||e.rollT)return;
   let spot;
   for(let j=0;j<61;j++){
    const a=j*2.4,r=.69*Math.sqrt(j),x=p.x+r*sin(a),s=p.s+r*cos(a);
@@ -134,16 +134,17 @@ function callEagle(p){
   }
   Object.assign(e,{stage:'land',time:0,from:{x:p.x,s:p.s,y:e.y},spot});return
  }
+ if(firebird&&p.mounted)return announce(L('Dismount first','ჯერ ცხენიდან ჩამოდი'));
  if(p.mounted)return announce(touch?L('Tap Ride to dismount first','ჯერ ცხენიდან ჩამოდი'):L('E · Dismount before calling the eagle','E · ჯერ ცხენიდან ჩამოდი'));
  if(combat||p.guard||p.attack||p.dodge||p.flight||rideTransition||p.hurt||p.rally||p.traverse||p.roof||offshore||voyage||p.mireTime||p.spirit||p.tavern||p.hp<=0||!eagleGround(p.x,p.s))
-  return announce(L('Call the eagle on open ground, out of combat','არწივი ღია ადგილზე, ბრძოლის შემდეგ მოიხმე'));
+  return announce(firebird?L('Transform on open ground, out of combat','გარდაისახე ღია ადგილზე, ბრძოლის შემდეგ'):L('Call the eagle on open ground, out of combat','არწივი ღია ადგილზე, ბრძოლის შემდეგ მოიხმე'));
  checkpoint();haltCall(horseState);quietEffects();
  if(saba&&!saba.wait){stopPartnerRide();callWingmate(p,saba)}
  p.speed=p.gait=p.whistle=0;p.guard=false;p.stow=.64;delete p.swordBlend;
  p.eagle={stage:'approach',time:0,phase:0,y:floorLevel(p.x,p.s),height:0,vx:0,vs:0,
   speed:0,bank:0,grip:0,lift:0,mix:0,initial:p.angle,bearing:-heading};
  p.runDrive=p.driveRate=0;advanceWalk(p,0,0);
- eagleCry();lastHud=-100
+ if(firebird)phoenix.prepare(p.eagle,p);else eagleCry();lastHud=-100
 }
 function eagleTick(p,dt){
  const e=p.eagle,t=e.time+=dt;
@@ -151,8 +152,10 @@ function eagleTick(p,dt){
  const prev=e.phase;
  e.clock=(e.clock||0)+dt;
  e.phase+=dt*(e.stage==='climb'?9.1:6.55+e.speed*.016);
- if(Math.floor(prev/(2*pi))!==Math.floor(e.phase/(2*pi)))noise(.37,.11,430);
- if(e.stage==='approach'){
+ if((!e.phoenix||e.flap>.5&&e.jet<.25)&&Math.floor(prev/(2*pi))!==Math.floor(e.phase/(2*pi)))noise(.37,.11,430);
+ if(e.phoenix&&e.stage==='soar'){
+  phoenix.steer(p,e,dt)
+ }else if(e.stage==='approach'){
   const turn=seaSmooth(t/1.4);
   p.angle=e.initial+turn*Math.atan2(sin(e.bearing-e.initial),cos(e.bearing-e.initial));
   e.mix=seaSmooth(t/1.85);e.grip=seaSmooth((t-2.08)/.36);
@@ -161,7 +164,7 @@ function eagleTick(p,dt){
   const flying=e.stage==='soar',u=flying?1:seaSmooth(t/2.65);
   e.lift=seaSmooth(u*9);
   const [dx,ds]=input(),pace=gallopSpeed*(sprintHeld()?swiftFactor:glideFactor);
-  const accel=1-Math.exp(-dt*4.7),drive=seaSmooth((u-.63)/.37);
+  const accel=1-Math.exp(-dt*4.7),drive=e.phoenix?0:seaSmooth((u-.63)/.37);
   e.vx+=(dx*pace*drive-e.vx)*accel;e.vs+=(ds*pace*drive-e.vs)*accel;
   const x=clamp(p.x+e.vx*dt,worldEdge.minX+1,worldEdge.maxX-1),s=clamp(p.s+e.vs*dt,worldEdge.minS+1,worldEdge.maxS-1);
   if(Math.abs(x-p.x)<.00001)e.vx=0;
@@ -171,14 +174,14 @@ function eagleTick(p,dt){
   e.bank+=(clamp(-err*.42,-.49,.49)-e.bank)*accel;
   const ground=eagleFloor(x,s),top=ground+eagleCeiling;
   // Ease over small rises. Keep clear of steep faces, never above the local ceiling.
-  e.y=flying?clamp(e.y+(top-e.y)*(1-Math.exp(-dt*5)),ground+eagleCeiling*.82,top):ground+u*eagleCeiling;
+  e.y=flying?clamp(e.y+(top-e.y)*(1-Math.exp(-dt*5)),ground+eagleCeiling*.82,top):ground+u*(e.phoenix?27:eagleCeiling);
   if(u===1&&!flying){e.stage='soar';e.time=0}
  }else if(e.stage==='land'){
   const brake=seaSmooth(t/.95),u=seaSmooth(t/2.98);
   e.speed*=Math.exp(-dt*5);e.bank*=Math.exp(-dt*5);
   p.x=e.from.x+(e.spot.x-e.from.x)*brake;p.s=e.from.s+(e.spot.s-e.from.s)*brake;
   const ground=eagleFloor(p.x,p.s);
-  e.y=clamp(e.from.y+(ground-e.from.y)*u,ground,ground+eagleCeiling);
+  e.y=clamp(e.from.y+(ground-e.from.y)*u,ground,ground+(e.phoenix?phoenix.tuning.maxHeight:eagleCeiling));
   e.lift=1-seaSmooth((u-.9)/.1);e.grip=1-seaSmooth((t-2.99)/.29);
   if(t>=3.3){e.stage='release';e.time=0;bootStep(p,.74)}
  }else{
@@ -192,9 +195,11 @@ function eagleTick(p,dt){
   }
  }
  e.height=e.y-eagleFloor(p.x,p.s);
+ if(e.phoenix)phoenix.animate(e,dt);
  if(saba?.eagle)wingTick(p,saba,dt)
 }
 function eagleHUD(e){
+ if(e.phoenix)return phoenix.hud(e);
  const soaring=e.stage==='soar';
  $('hint').textContent=soaring?(touch?L('Slide up to accelerate','ასაჩქარებლად აწიე ჯოისტიკი'):L('WASD · Fly     Shift · Accelerate     H · Land','WASD · ფრენა     Shift · აჩქარება     H · დაშვება'))+'     '+Math.round(e.height)+L(' m',' მ'):
   e.stage==='approach'?(saba?.eagle?L('The eagles answer','არწივები გეხმიანებიან'):L('The eagle answers','არწივი გეხმიანება')):e.stage==='climb'?L('Taking flight','აფრენა'):L('Landing','დაშვება');
@@ -328,6 +333,7 @@ function eagleFlap(e,escort){
 }
 const clawTarget=new T.Vector3(),clawOffset=new T.Vector3(0,-.65,.105);
 function drawEagle(p){
+ if(p.eagle.phoenix)return phoenix.draw(p);
  const e=p.eagle,escort=p===saba;
  goldenEagle??=eagleRig();
  const {root,head,wings,tail,feet}=escort?(escortEagle??=secondRig(goldenEagle)):goldenEagle;
@@ -375,6 +381,7 @@ function drawEagle(p){
  root.updateMatrixWorld(true);drawTree(root,true)
 }
 function paintFlight(p,dt,zoom,shoulder,height,hz){
+ if(p.eagle.phoenix)return phoenix.camera(p,dt,zoom,shoulder,height,hz);
  const e=p.eagle,f=e.mix,high=seaSmooth(e.height/21);
  const pair=!!saba?.eagle;
  const pull=Math.max(9.6,11.8*F/W,7.8*F/H,pair?23*F/W:0)+high*1.45+e.speed*.016;

@@ -456,6 +456,7 @@ function weather(){
   halo(0,0,W*.68,'#8fbac7',coastMix*.18);ctx.restore()
  }
  if(typeof snowVillage==='undefined'||!snowVillage.inside(player))winterWeather();crownWeather();
+ if(mode==='play'&&player?.eagle?.phoenix)phoenix.effects(player);
  if(typeof gpu!=='undefined'&&gpu)gpu.flushFire?.();
  let rain=rainMix;
  if(rain>.03){ctx.save();ctx.globalAlpha=rain*.22;ctx.strokeStyle='#b8d1d7';ctx.lineWidth=1;ctx.beginPath();for(let i=0;i<140;i++){let x=(i*451.27+now*102)%W,y=(i*193.57+now*402)%H;ctx.moveTo(x,y);ctx.lineTo(x-3,y+11)}ctx.stroke();ctx.restore()}
@@ -681,13 +682,14 @@ function characterPass(cast,dt,show=null){
  if(typeof gpu==='undefined'||!gpu)for(let a of cast)if(a.root.visible){
  let q=locationOf(a,viewRealm1);cam.y=cameraHeight-floorLevel(a.x,a.s);
  if(q.s>.32&&cam.y>.02){
- if(a.roof||a.traverse)continue;
+ if(a.roof||a.traverse||a.eagle?.phoenix)continue;
  shadow(q.x,q.s,a.boss?1.62:a.mounted?.716:.552,a.mounted?1.7:.667);
  if(!a.mounted)shadow(q.x,q.s,a.boss?.97:.376,.297)
  }}
  cam.y=cameraHeight;
  if(saba?.eagle)saba.eagle.poseReady=false;
  for(let a of cast)if(a.root.visible&&(a!==player||locationOf(a,viewRealm2).s>1.18)){
+  if(a.eagle?.phoenix&&phoenix.visible(a.eagle))continue;
   if(show)stageFade=a.campFade||0;
   if(typeof headwaters!=='undefined'&&headwaters.drawActor(a))continue;
   animateFigure(a,dt)

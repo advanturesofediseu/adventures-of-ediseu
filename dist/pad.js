@@ -14,6 +14,7 @@ function padGuide(){
   [L('Attack · guard','შეტევა · დაცვა'),'R1 · L1 / RB · LB'],
   [L('Sprint · grip','სირბილი · მოჭიდება'),'R2 · L2 / RT · LT'],
   [L('Eagle · heal · Saba · bag','არწივი · მკურნალობა · საბა · ჩანთა'),'↑ ↓ ← →'],
+  [L('Phoenix · transform','ფენიქსი · გარდასახვა'),'L2 / LT + ↑'],
   [L('Horse / rear · objective','ცხენი / ყალყი · მიზანი'),'L3 · R3'],
   [L('Map · pause','რუკა · პაუზა'),'Create · Options / View · Menu'],
   [L('Map · pin / zoom / clear','რუკა · მონიშვნა / მასშტაბი / წაშლა'),'✕ △ □ / A Y X']
@@ -165,6 +166,11 @@ function pollPad(dt){
  stickX=clamp(sx+x,-1,1);stickY=clamp(sy-y,-1,1);
  if(down[7])keys.ShiftLeft=true;
  if(down[6])keys.KeyG=true;
+ padCommands[12]=down[6]&&!player.eagle?'KeyZ':'KeyH';
+ if(player.eagle?.phoenix){
+  if(down[0])keys.Space=true;
+  if(down[6])keys.KeyX=true
+ }
  if(down[4])keys.KeyK=true;
  if(down[5])keys.KeyJ=true;
  padCommands[10]=player.mounted?'KeyB':'KeyY';

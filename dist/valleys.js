@@ -4,7 +4,7 @@ const wildlands=(()=>{
  const names=[
   {id:'salkhine',x:748,s:786,en:'Salkhino Keep',ka:'სალხინოს ციხე'},
   {id:'elderspire',x:541,s:493,en:'Elderspire Valleys',ka:'ელდერსპაირის ხეობები'},
-  {id:'oasis',x:1814,s:1378,en:'The Sunken Oasis',ka:'ჩაძირული ოაზისი'},
+  {id:'oasis',x:1814,s:1358,en:'The Sunken Oasis',ka:'ჩაძირული ოაზისი'},
   {id:'twins',x:703,s:915,en:'Whispering Gorge · Twin Falls',ka:'ჩურჩულის ხეობა · ტყუპი ჩანჩქერი'},
   {id:'moss-shrine',x:858,s:475,en:'Mossy Ruin Shrines',ka:'ხავსიანი ნანგრევები'},
   {id:'sunscorch',x:1653,s:1700,en:'Sunscorch Canyon · Crimson Mesa',ka:'წითელი კანიონი'},
@@ -233,6 +233,7 @@ const wildlands=(()=>{
    const bank=seaSmooth((Math.abs(x-X)-17)/5)*(1-seaSmooth((Math.abs(x-X)-22)/15));
    h+=(level(B)+.37-h)*bank*(1-seaSmooth((Math.abs(s-B)-3)/9))
   }
+  if(hot&&Math.abs(x-court.x)<44&&Math.abs(s-court.s)<44)h=courtGrade(x,s,h,d);
   return y+(h-y)*blend
  }
  function meltGrade(x,s,y){
@@ -344,57 +345,335 @@ const wildlands=(()=>{
    boundary(X,S,.33*H,.33*H,.94*H)
   }
  }
+ // The terrace dimensions, thresholds, walkable stairs, wall joints and
+ // collision all use the same local frame. +Z faces the southern road.
+ const court={x:1814,s:1362,half:26,y:7.6+.006*(1362-1040)+5.85,gate:3,flags:[],walls:[],towers:[]};
+ function courtGrade(x,s,h,d){
+  const X=Math.abs(x-court.x),z=court.s-s,r=Math.max(X,Math.abs(z));
+  if(r>44)return h;
+  const k=(1-seaSmooth((r-31)/13))*seaSmooth((d-6)/9);
+  return h+(court.y-h)*k
+ }
+ function stairs(x,s){
+  const z=court.s-s;
+  if(Math.abs(x-court.x)>2.65||z>-.8||z< -5.6)return null;
+  return court.y+Math.ceil(clamp((-.8-z)/.42,0,10))*.17
+ }
  function village(){
-  const g=joint(null,'Oasis of the Two Rivers'),x=1814,s=1362;
-  const lintel=paint(0xffdb95),door=paint(0x372219);
-  for(const [X,S,w,d,h] of [[-11,-7,11,9,6],[9,-11,12,8,5],[18,3,8,11,8],[-13,6,10,8,9],[1,7,11,10,13],[0,-19,6,7,4]]){
-   const house=joint(g,'Sun-baked walls',X,0,-S);
-   block3(house,'Sandstone',sandstone,0,h/2-1,0,w,h+2,d,.95);
-   block3(house,'Parapet',lintel,0,h,0,w+.38,.42,d+.38);
-   boundary(x+X,s+S,w,d,h);
-   for(let k=0;k<4;k++){
-    const face=joint(house,'Arcade');face.rotation.y=k*pi/2;
-    const a=k%2?d:w,b=(k%2?w:d)/2;
-    for(let j=-1;j<=1;j++){
-     const tall=!j&&k%2===0,u=j*a*.29;
-     block3(face,'Recess',door,u,tall?1.34:2.37,b-.02,tall?1.48:.88,tall?2.68:1.3,.22);
-     block3(face,'Lintel',lintel,u,3.16,b+.15,1.89,.27,.57);
-     if(h>6)block3(face,'Upper vent',door,u,h-1.66,b-.12,.64,1.14,.21);
-     block3(face,'Parapet',sandstone,u,h+.52,b-.32,a*.21,1,.58)
+  const {x,s,half:A,y,gate}=court;
+  court.flags.length=court.walls.length=court.towers.length=0;
+  const sand=ink('colchis-stone',9,8,615,609,0,0xffcd93),edge=ink('colchis-stone',75,270,356,363,0,0xffdfa8);
+  const foot=ink('colchis-stone',7,4,618,615,0,0xc99467),tile=ink('colchis-stone',10,12,609,612,0,0xa34029);
+  const shadow=paint(0x291b19),red=paint(0xb13023),linen=paint(0xffcb80),blue=paint(0x24716c);
+  const cobble=ink('colchis-stone',4,7,618,611,0,0xc3a27d);
+  const TAU=pi*2;
+  // Independent of simulation time and the random scenery stream.
+  function castle(far){
+   const g=joint(null,'Sunken Oasis · Caravan Citadel');
+   const solid=(X,Z,w,d,h)=>{if(!far)boundary(x+X,s-Z,w,d,h)};
+   // Maintain the scale of the masonry on skirts, parapets and trim,
+   // including trapezoidal faces. Small details sample a slice of the atlas.
+   function block(parent,label,mat,X,Y,Z,w,h,d,top=1){
+    if(far||mat!==sand&&mat!==edge&&mat!==foot&&mat!==tile)
+     return block3(parent,label,mat,X,Y,Z,w,h,d,top);
+    const part=joint(parent,label,X,Y,Z);
+    const density=mat===edge?.31:.16;
+    for(let k=0;k<5;k++){
+     const cap=k===4,width=cap?w*top:k%2?d:w,height=cap?d*top:h,depth=k%2?w:d;
+     const cols=Math.ceil(width*density),rows=Math.ceil(height*density);
+     for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+      const mesh=grid(part,label,mat,1,1,(u,v)=>{
+       const x=width*((i+u)/cols-.5),t=(j+v)/rows,ratio=top+(1-top)*t;
+       const a=.5+(u-.5)*width*density/cols,b=.5+(v-.5)*height*density/rows;
+       return cap?[x,h*.5,(t-.5)*height,a,b]:[x*ratio,(.5-t)*h,depth*ratio*.5,a,b]
+      });
+      if(!cap)mesh.rotation.y=k*pi*.5
+     }
+    }
+    return part
+   }
+   // Lay masonry in courses with a consistent texel density, even on
+   // long curtains. Partition coordinates are computed from both endpoints.
+   function masonry(p,X,Z,base,w,d,h,mat=sand){
+    const faces=joint(p,'Ashlar courses',X,base,Z);
+    for(let j=0;j<4;j++){
+     const wide=j%2?d:w,out=(j%2?w:d)/2,cols=far?1:Math.ceil(wide/6),rows=far?1:Math.ceil(h/5);
+     const face=joint(faces,'Coursed face');face.rotation.y=j*pi/2;
+     for(let i=0;i<cols;i++)for(let k=0;k<rows;k++){
+      const u0=.08+.06*sin(4*i+2*k+j),v0=.08+.05*cos(3*k-i);
+      grid(face,'Bond',mat,1,far?1:3,(u,v)=>[wide*((i+u)/cols-.5),h*(1-(k+v)/rows),out,
+       u0+u*Math.min(.84,wide/cols*.144),v0+v*Math.min(.84,h/rows*.16)])
+     }
+    }
+    grid(faces,'Wall walk',edge,1,1,(u,v)=>[w*(u-.5),h,d*(v-.5)])
+   }
+   // A round-headed opening with an inner reveal and a ring of voussoirs.
+   function arch(p,X,Y,Z,r,rise,depth,open=false){
+    const frame=joint(p,'Dressed arch',X,Y,Z),trim=r*.22;
+    const n=far?8:16;
+    for(const side of [-1,1])block(frame,'Jamb',edge,side*(r+trim/2),rise/2,0,trim,rise,.32);
+    if(!open){
+     const skin=depth>.24?oakGate:shadow;
+     grid(frame,'Recess',skin,n,1,(u,v)=>[-r*cos(pi*u),(rise+r*sin(pi*u))*(1-v),-.012,u,v]);
+     block(frame,'Sill',edge,0,.03,.07,r*2+trim*3,.15,.45)
+    }
+    for(const sign of open?[-1,1]:[1]){
+     const z=sign===1?.16:-depth-.16;
+     grid(frame,'Arch stones',edge,n,1,(u,v)=>[-(r+trim*v)*cos(pi*u),rise+(r+trim*v)*sin(pi*u),z,u,v]);
+     if(open)grid(frame,'Spandrel',sand,n,1,(u,v)=>[-r*cos(pi*u),rise+r*sin(pi*u)+v*(r+.22-r*sin(pi*u)),z-sign*.22])
+    }
+    grid(frame,'Vault',foot,n,1,(u,v)=>[-r*cos(pi*u),rise+r*sin(pi*u),.16-v*(depth+.32)]);
+    if(!far)block(frame,'Keystone',edge,0,rise+r+.07,.18,trim*.92,trim*1.47,.29)
+   }
+   function tower(X,Z,R,H,base=0,roof=true){
+    const t=joint(g,'Octagonal watchtower',X,base,Z);
+    if(!base){
+     const w=R*2.03;
+     solid(X,Z,w,w*.56,H);solid(X,Z,w*.56,w,H);
+     if(!far)court.towers.push({x:X,z:Z,r:R,h:H})
+    }
+    function drum(name,m,Y,h,a,b){
+     const sections=far?1:4;
+     for(let j=0;j<sections;j++){
+      const start=TAU*j/sections-pi/8;
+      form(t,name,m,[[Y+h,b,b],[Y,a,a]],8/sections,
+       (p,angle,row,u)=>{p[3]=u;p[4]=.5+(row-.5)*Math.min(1,h*.17)},start,start+TAU/sections)
+     }
+    }
+    drum('Battered footing',foot,base?-.22:-2,base?.7:4,R*1.16,R);
+    const ap=R*cos(pi/8),span=2*R*sin(pi/8);
+    for(let j=0;j<8;j++){
+     const panel=joint(t,'Tower face');panel.rotation.y=j*pi/4;
+     const bottom=base?0:1.95;
+     if(far)grid(panel,'Stone',sand,1,1,(u,v)=>[(u-.5)*span,H-(H-bottom)*v,ap]);
+     else{
+      const sl=.115,lo=H*.61,hi=lo+1.38;
+      // Split the face around the slot, with the shadow set behind the reveal.
+      const patch=(l,r,b,h)=>{
+       const n=Math.ceil((h-b)/5.8),step=(h-b)/n;
+       for(let row=0;row<n;row++)grid(panel,'Stone',sand,1,2,(u,v)=>{
+        const px=l+(r-l)*u,y=h-(row+v)*step;
+        return [px,y,ap,.5+.19*sin(3*j+Z)+px*.157,.5+(v-.5)*step*.16]
+       })
+      };
+      patch(-span/2,span/2,bottom,lo);patch(-span/2,span/2,hi,H);
+      patch(-span/2,-sl,lo,hi);patch(sl,span/2,lo,hi);
+      block(panel,'Arrow slit',shadow,0,(hi+lo)/2,ap-.17,sl*3.6,hi-lo+.28,.09);
+      for(const side of [-1,1])block(panel,'Reveal',foot,side*(sl+.045),(lo+hi)/2,ap-.09,.09,hi-lo,.24);
+      block(panel,'Dripstone',edge,0,lo-.055,ap,.5,.13,.45)
+     }
+     const count=far?1:R>2.1?2:1;
+     for(let k=0;k<count;k++)block(panel,'Merlon',sand,span*((k+.5)/count-.5),H+.71,ap-.1,span*.58/count,.92,.57);
+     if(!far)block(panel,'Corbel',edge,0,H-.56,ap,.37,.85,.56,.81)
+    }
+    drum('String course',edge,H*.5,.18,R+.11,R+.11);
+    drum('Machicolation',edge,H-.46,.58,R,R+.26);
+    drum('Parapet',sand,H,.37,R+.23,R+.23);
+    form(t,'Recessed platform',edge,[[H+.32,.001,.001],[H+.32,R+.2,R+.2]],8);
+    if(roof){
+     const cap=R*.86;
+     drum('Roof lantern',foot,H+.28,1.09,cap*.82,cap*.82);
+     drum('Eaves',shadow,H+1.32,.24,cap,cap*1.08);
+     drum('Terracotta spire',tile,H+1.55,1.55*R,cap*1.08,.044);
+     if(!far)oval3(t,'Finial',edge,0,H+1.55+R*1.55,0,.16,.24,.16,8,5)
     }
    }
-   if(h>7){
-    block3(house,'Upper storey',sandstone,0,h+1.42,0,w*.64,2.8,d*.62);
-    block3(house,'Coping',lintel,0,h+2.9,0,w*.67,.37,d*.66);
-    if(h>10)oval3(house,'Copper dome',paint(0x5c9080,.28),0,h+3,0,2.95,2.44,2.95,16,8)
-   }else{
-    for(const k of [-1,1])rod(house,'Canopy post',wood3,[k*2,0,bottom(d)],[k*2,3,bottom(d)],.079);
-    grid(house,'Woven canopy',paint(h>5?0xa54325:0x256765),8,4,(u,v)=>[(u-.5)*4.47,3.25-.39*v-.37*sin(u*pi),d/2+3*v])
+   // One canonical face, rotated in exact quarter turns. Wall axes end
+   // at the same four tower centres. Openings run all the way through.
+   for(let i=0;i<4;i++){
+    const face=joint(g,'Curtain');face.rotation.y=i*pi/2;
+    const dx=[1,0,-1,0][i],dz=[0,-1,0,1][i],nx=-dz,nz=dx;
+    const at=(u,v)=>[u*dx+v*nx,u*dz+v*nz];
+    const main=i===0,gap=main?gate:i===2?0:2.1,H=7.65;
+    const slab=(a,b)=>{
+     const center=(a+b)*.5,w=b-a;
+     masonry(face,center,A,-2,w,2.24,H+2);
+     block(face,'Foundation skirt',foot,center,-.63,A,w,3.55,3.09,.79);
+     block(face,'Cordon',edge,center,H-.4,A,w,.29,2.56);
+     block(face,'Parapet',sand,center,H+.29,A+.86,w,.58,.64);
+     const count=Math.round(w/1.92);
+     for(let j=0;j<count;j++)block(face,'Battlement',edge,a+(j+.5)*w/count,H+1,A+.86,w/count*.59,.91,.68);
+     const [X,Z]=at(center,A);
+     solid(X,Z,dx?w:2.65,dx?2.65:w,H+1.45);
+     if(!far){
+      court.walls.push({a:at(a,A),b:at(b,A),width:2.24});
+      const n=Math.ceil(w/7);
+      for(let j=1;j<n;j++){
+       const u=a+j*w/n;
+       block(face,'Buttress',foot,u,2.24,A+1.32,1.62,7.5,1.66,.56);
+       block(face,'Weathering cap',edge,u,6.02,A+1.32,1.1,.28,1.13,.8);
+       const [bx,bz]=at(u,A+1.67);solid(bx,bz,1.26,1.26,6)
+      }
+     }
+    };
+    if(!gap)slab(-A,A);
+    else{
+     slab(-A,-gap);slab(gap,A);
+     const D=main?5:2.68,top=main?10.8:8.1,Y=main?3.82:3.46;
+     const sill=Y+gap+.2;
+     for(const side of [-1,1]){
+      const offset=gap+.96;
+      masonry(face,side*offset,A,-1.1,1.92,D,sill+1.1);
+      const [X,Z]=at(side*offset,A);solid(X,Z,dx?1.92:D,dx?D:1.92,top)
+     }
+     arch(face,0,0,A+D/2+.06,gap,Y,D,true);
+     masonry(face,0,A,sill,2*gap+3.84,D,top-sill);
+     block(face,'Gate cornice',edge,0,top,A,gap*2+4,.39,D+.26);
+     if(main){
+      for(const side of [-1,1])tower(side*6.07,A+.6,3.18,14.1);
+      for(let j=-3;j<=3;j++){
+       block(face,'Crown',sand,j*1.3,top+.64,A+2.16,.8,1,.76);
+       if(j%2===0&&!far)arch(face,j*1.23,7.72,A+2.52,.39,1.03,.08)
+      }
+      // Portcullis locked above the clearance of a mounted rider.
+      for(let j=-6;j<=6;j++){
+       const r=j*.44;
+       rod(face,'Raised portcullis',blackIron,[r,7.34,A+1.65],[r,4.32,A+1.65],.082,.077,5);
+       rod(face,'Spike',blackIron,[r,4.32,A+1.65],[r,4.01,A+1.65],.121,.001,5)
+      }
+      for(let j=0;j<4;j++)block(face,'Cross brace',blackIron,0,4.63+j*.64,A+1.65,5.94,.14,.18)
+     }
+    }
+    const [X,Z]=at(A,A);tower(X,Z,3.6,i===1||i===2?15.4:13.4)
    }
-  }
-  // Four gates keep the oasis traversable from both banks.
-  for(let j=0;j<4;j++){
-   const side=joint(g,'Oasis ramparts');side.rotation.y=pi*j/2;
-   for(const i of [-1,1]){
-    block3(side,'Curtain',sandstone,i*15,1.43,27,24,4.9,1.56);
-    block3(side,'Cornice',lintel,i*15,3.81,27,24,.38,1.89);
-    for(let k=0;k<11;k++)block3(side,'Merlon',sandstone,i*(4+k*2.16),4.28,27,1.21,.91,1.6);
-    const X=x+(j%2?(j===1?27:-27):i*15),S=s+(j%2?i*15:(j===0?-27:27));
-    boundary(X,S,j%2?1.6:24,j%2?24:1.6,4.5)
+   // The north range dominates the skyline. A clear axis leads through
+   // the south gate to the staircase, with side lanes behind the turrets.
+   const K=-11.6;
+   block(g,'Donjon plinth',foot,0,.75,K,16,5.7,13.2,.86);
+   solid(0,K,15.25,12.32,23);
+   masonry(g,0,K,3.42,13.7,11.23,11.46);
+   masonry(g,0,K,14.8,10.95,8.55,7.61);
+   for(const h of [3.55,8.6,14.7,19.68,22.38]){
+    const w=h>15?11:13.77,d=h>15?8.7:11.37;
+    block(g,'Belt course',edge,0,h,K,w+.46,.38,d+.46)
    }
-   block3(side,'Lookout',sandstone,26,2.87,26,5.56,8.1,5.56,.87);
-   block3(side,'Tower cap',lintel,26,6.89,26,5.45,.35,5.45);
-   for(let k=-1;k<=1;k++)block3(side,'Vent',door,26+k,5.55,28.6,.41,1.26,.17);
-   boundary(x+(j<2?26:-26),s+(j===1||j===2?26:-26),5.56,5.56,7)
+   for(const side of [-1,1]){
+    for(const end of [-1,1])tower(side*6.37,K+end*5.01,2.04,end===1?16.16:17.7,0,end===1);
+    if(!far)for(let j=-1;j<=1;j++){
+     const face=joint(g,'Hall facade',0,0,K);face.rotation.y=side===1?0:pi;
+     arch(face,j*3.17,10.14,5.65,.7,1.96,.12);
+     arch(face,j*2.63,16.3,4.31,.49,1.68,.11);
+     const sideFace=joint(g,'Side gallery',0,0,K);sideFace.rotation.y=side*pi/2;
+     arch(sideFace,j*2.2,10.14,6.88,.55,1.76,.11)
+    }
+    for(let j=-3;j<=3;j++){
+     block(g,'Crown',sand,j*1.65,23.1,K+side*4.14,.95,1.28,.67);
+     if(Math.abs(j)<3)block(g,'Crown',sand,side*5.19,23.1,K+j*1.51,.67,1.28,.92)
+    }
+    const h=side===1?30:27.45;
+    rod(g,'Standard',wood3,[side*4,22,K+1],[side*4,h,K+1],.091,.061);
+    if(!far){
+     const flag=grid(joint(null,'Wind'),'Lion standard',stagSilk,12,5,(u,v)=>[3.87*u,-2.28*v,0]);
+     flag.position.set(x+side*4,y+h-.15,K+1-s);
+     flag.updateMatrixWorld();court.flags.push(flag)
+    }
+   }
+   // A stone portal projects beyond the battered plinth.
+   block(g,'Portal',sand,0,4.16,-5.64,5.63,5.31,1.91);
+   arch(g,0,1.68,-4.64,1.86,2.65,.31);
+   for(let i=0;i<10;i++)block(g,'Grand stair',edge,0,(i+1)*.085,-1.01-i*.42,5.34,(i+1)*.17,.43);
+   for(let i=0;i<2;i++){
+    const side=i*2-1;
+    const rail=block(g,'Stair cheek',foot,side*2.89,.41,-3,.53,1.72,4.71);
+    rail.rotation.x=.39;solid(side*2.89,-3,.54,4.65,2)
+   }
+   // Ground-hugging paving. Paths stop at the terrace, where they blend
+   // into sand. Offset the well so the mounted route stays unobstructed.
+   function road(X,Z,w,d,H){
+    const n=Math.ceil(w/4),m=Math.ceil(d/4);
+    for(let j=0;j<m;j++)for(let i=0;i<n;i++)grid(g,'Sand-worn paving',cobble,1,1,(u,v)=>[X+w*((i+u)/n-.5),H,Z+d*((j+v)/m-.5)])
+   }
+   road(0,14.31,5.13,30.4,.034);road(0,0,60,3.7,.019);
+   road(-13,10.31,3.2,19,.017);road(13,5,3.2,28,.017);
+   for(const side of [-1,1])road(side*6.7,10,10.4,2.93,.027);
+   if(!far){
+    // Radial masonry ring, oak windlass and rope.
+    const well=joint(g,'Courtyard well',7.2,0,9.98);
+    for(let i=0;i<14;i++){
+     const b=joint(well,'Coping');b.rotation.y=i*TAU/14;
+     block(b,'Cistern',sand,0,.48,1.32,.62,1.12,.44);
+     block(b,'Ledge',edge,0,1.08,1.32,.66,.2,.58)
+    }
+    oval3(well,'Water',blue,0,.5,0,1.25,.06,1.25,16,4);
+    for(const j of [-1,1])block(well,'Oak',wood3,j*1.32,1.6,0,.15,3.21,.18);
+    rod(well,'Windlass',wood3,[-1.7,2.68,0],[1.7,2.68,0],.16);
+    rod(well,'Hemp',foot,[0,2.7,0],[0,.52,0],.037);solid(7.2,9.98,3,3,1.2)
+   }
+   for(const side of [-1,1]){
+    for(const north of [true,false]){
+     const Z=north?-12.7:12.9,X=side*20.41,stables=north&&side===1,forge=!north&&side===-1;
+     const range=joint(g,stables?'Stable yard':forge?'Smithy':'Barracks',X,0,Z);
+     range.rotation.y=-side*pi/2;
+     const w=north?14:12,h=stables?3.31:4.14;
+     if(stables){
+      masonry(range,0,-2.66,-.7,w,.65,h+.7);solid(X+side*2.66,Z,.65,w,h);
+      for(let j=-2;j<=2;j++){
+       block(range,'Stall post',wood3,j*3.42,h*.5,2.63,.25,h,.25);
+       block(range,'Stall divider',wood3,j*3.42,.61,.05,.23,1.26,5.26);
+       solid(X,Z+j*3.42,5.4,.25,h);
+       if(!far&&j<2)block(range,'Hay',linen,j*3.42+1.71,.45,-1,2.29,.95,1.92,.8)
+      }
+     }else{
+      masonry(range,0,0,-1,w,5.91,h+1);solid(X,Z,5.94,w,h);
+      if(!far){
+       arch(range,0,.01,2.99,1.07,2.05,.32);
+       for(let i of [-1,1])arch(range,i*w*.32,1.43,2.99,.58,1.1,.11)
+      }
+     }
+     for(const j of [-1,1]){
+      const part=block(range,'Pitched tiles',tile,0,h+.92,1.63*j,w+.82,.24,3.9);
+      part.rotation.x=j*.54;
+      grid(range,'Gable',sand,1,1,(u,v)=>[j*w/2,h+1.9*(1-v),v*(u-.5)*6.26]);
+      if(!far)block(range,'Rafter',wood3,0,h,3*j,w+.38,.27,.3)
+     }
+     if(forge){
+      masonry(range,3.75,1.19,3.3,1.58,1.37,5.75,foot);
+      block(range,'Chimney cap',edge,3.75,9.1,1.19,1.94,.38,1.74);
+      block(range,'Forge',foot,3.8,.61,3.56,2.43,1.23,1.34);
+      block(range,'Coals',red,3.8,1.26,3.61,1.88,.17,1);
+      solid(X+3.56,Z-3.8,1.34,2.43,1.31)
+     }
+    }
+    for(let j=0;j<2;j++){
+     const X=side*(9.91+5.74*j),Z=20.8,stall=joint(g,'Bazaar',X,0,Z);
+     stall.rotation.y=.09*side;solid(X,Z-1,4.42,1.48,1.28);
+     block(stall,'Merchant counter',wood3,0,.62,-.93,4.56,1.28,1.45);
+     for(const l of [-1,1])for(const f of [-1,1]){
+      const h=3.24+f*.44;rod(stall,'Upright',wood3,[l*2.18,0,1.54*f],[l*2.18,h,1.54*f],.081)
+     }
+     for(let k=0;k<7;k++){
+      const cloth=k%2?linen:j?blue:red;
+      grid(stall,'Awning',cloth,1,4,(u,v)=>[(u+k-3.5)*.73,2.77+v-.18*sin(pi*v),(v-.5)*3.96]);
+      if(!far)grid(stall,'Scallop',cloth,4,1,(u,v)=>[(u+k-3.5)*.73,2.77-v*(.21+.18*sin(pi*u)),-1.98])
+     }
+    }
+   }
+   // Batch by finish once. The scalar AO stream defaults to zero on all
+   // existing meshes. Occlusion darkens mortar at footings and tower joins.
+   const baked=bakeScenery(g);
+   for(const mesh of baked.children){
+    const geo=mesh.geometry,pos=geo.attributes.position,shade=new Float32Array(pos.count);
+    for(let i=0;i<pos.count;i++){
+     const X=Math.abs(pos.getX(i)),Z=Math.abs(pos.getZ(i)),Y=pos.getY(i);
+     const seam=Math.hypot(X-A,Z-A),base=1-seaSmooth(Y/3.7);
+     shade[i]=.21*base+.13*(1-seaSmooth((seam-3.3)/2.7))+.032*(1+sin(.81*X+Z*.37+Y))
+    }
+    geo.setAttribute('occlusion',new T.BufferAttribute(shade,1))
+   }
+   baked.position.set(x,y,-s);baked.updateMatrixWorld(true);return baked
   }
-  for(const i of [-1,1]){
-   const a=i*19.5;
-   block3(g,'Cistern',sandstone,a,.06,-16,7.7,.65,10.7);
-   grid(g,'Irrigation pool',ink('polarWater',0,0,255,255,.17,0x6be9d1),4,6,(u,v)=>[a+6.7*(u-.5),.4,-16+9.7*(.5-v),u,v],true);
-   boundary(x+a,s+16,7.7,10.7,.44)
+  structures.push({g:castle(false),far:castle(true),x,s,r:44,citadel:true})
+ }
+ function flags(){
+  if((viewX-court.x)**2+(viewS-court.s)**2>170**2)return;
+  for(const flag of court.flags){
+   const a=flag.geometry.attributes.position;
+   for(let i=0;i<a.count;i++){
+    const u=a.getX(i)/3.87;
+    a.setZ(i,u*(.49*sin(8*u-now*4+flag.position.x)+.14*sin(16*u-now*8+a.getY(i))));
+   }
+   a.needsUpdate=true;drawTree(flag)
   }
-  function bottom(d){return d/2+3}
-  putStructure(g,x,s,0,level(s)+5.85,36)
  }
  function crossing(bridgeX,bridgeS){
   const g=joint(null,'Elderspire bridge');
@@ -554,6 +833,8 @@ const wildlands=(()=>{
   const roll=()=>(seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296;
   function plant(x,s,kind,h){
    if(track(x,s)<6.7)return;
+   if(Math.abs(x-court.x)<31&&Math.abs(s-court.s)<31)return;
+   if(Math.abs(x-court.x)<4&&Math.abs(s-court.s)<38||Math.abs(x-court.x)<39&&Math.abs(s-court.s)<3)return;
    if(s>897&&s<951&&Math.abs(x-702)<21)return;
    if(names.some(a=>Math.abs(x-a.x)<4&&Math.abs(s-a.s)<4)||shore(x,s,s>1040)<4||deck(x,s)!=null||Math.abs(s-bridgeS)<5||!pointOpen(x,s,1.6,4))return;
    const y=terrainLevel(x,s);
@@ -604,6 +885,7 @@ const wildlands=(()=>{
   for(const w of waters)if((viewX-w.x)**2+(viewS-w.s)**2<(w.r+620)**2)drawTree(w.mesh)
  }
  function draw(){
+  flags();
   if(viewX< -170||viewX>2640)return;
   const fast=typeof gpu!=='undefined'&&gpu,fov=W/(2*F);
   const limit=fast?335:135;
@@ -641,5 +923,5 @@ const wildlands=(()=>{
    c.restore()
   }
  }
- return {grade,runOff,meltGrade,melt,riverXAt,west,east,surface,passes,passGrade,lane,track,passRoute,upperX,upperS,fordX,fordS,riverTile,inValley,inGold,build,draw,water,radar,wet,deck,shore,level,bridgeX,bridgeS,names,plants,waters}
+ return {court,stairs,grade,runOff,meltGrade,melt,riverXAt,west,east,surface,passes,passGrade,lane,track,passRoute,upperX,upperS,fordX,fordS,riverTile,inValley,inGold,build,draw,water,radar,wet,deck,shore,level,bridgeX,bridgeS,names,plants,waters}
 })();

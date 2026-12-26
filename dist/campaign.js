@@ -267,6 +267,10 @@ function openPanel(name){
   [L('Summon eagle / land','არწივის მოხმობა / დაშვება'),L('Eagle / Land','არწივი / დაშვება')],
   [L('Fly faster','სწრაფი ფრენა'),L('Slide up to the runner','აწიე ჯოისტიკი მორბენლის ნიშნამდე')]
  ]:[]),[L('Pet an animal','ცხოველის მოფერება'),touch?L('Pet','მოფერება'):'E'],[L('Inventory · double-click to brew or drink','ინვენტარი · ორჯერ დააწკაპუნე'),touch?L('Bag','ჩანთა'):'I'],[L('Gather fruit and tulips','მოკრიფე ხილი და ტიტები'),touch?L('Gather','მოკრეფა'):'F'],...(!touch?[[L('Call a sea turtle while swimming / dismount','ცურვისას კუს მოხმობა / ჩამოსვლა'),'E'],[L('Board / leave a fishing boat','ნავში ასვლა / ჩამოსვლა'),'E'],[L('Row and steer','ნიჩბები და მართვა'),'WASD'],[L('Jump overboard','წყალში გადახტომა'),'Space'],[L('Choose horse at a stable','ცხენის არჩევა საჯინიბოში'),'Y'],[L('Eagle · summon on foot / land','არწივი · მოხმობა / დაშვება'),'H'],[L('Fly / accelerate','ფრენა / აჩქარება'),'WASD / Shift'],[L('Saba · wait or follow','საბა · დარჩენა ან გაყოლა'),'L'],[L('Rear at a standstill','ცხენის ყალყზე დაყენება'),'B'],[L('Hang · move sideways · pull up','ჩამოკიდება · გადაადგილება · ასვლა'),'Hold G · A/D · Space']]:[]),[L('Vault off at a gallop','ჭენებისას გადმოხტომა'),touch?L('Sprint + Ride','სირბილი + ცხენი'):'Shift + E'],[L('Jump on foot or horseback','ფეხით ან ცხენით გადახტომა'),touch?L('Jump','ნახტომი'):'Space'],[L('Winter · vault, climb or jump','ზამთარი · აცოცება ან ნახტომი'),touch?L('Dodge','არიდება'):'Space'],[L('Free-run over roofs','სახურავებზე სირბილი'),touch?L('Push stick up','აწიე ჯოისტიკი'):'W + Shift'],[L('3D model','3D მოდელი'),touch?L('Pause menu','პაუზის მენიუ'):'V'],[L('Move','მოძრაობა'),touch?L('Left stick','ჯოისტიკი'):'W A S D'],[L('Turn camera','კამერის მობრუნება'),touch?L('Drag on the right','გაასრიალე თითი მარჯვნივ'):L('Move mouse or Q / C','მაუსი ან Q / C')],...(!touch?[[L('Face objective','მიზნისკენ გახედვა'),'Tab']]:[]),[L('Mount or dismount','ცხენზე შეჯდომა ან ჩამოსვლა'),touch?L('Ride','ცხენი'):'E'],[L('Talk to villagers','ესაუბრე მოსახლეს'),touch?L('Tap the prompt','შეეხე მინიშნებას'):'T'],...(!touch?[[L('Slow horse walk','ცხენით ნელი სიარული'),'Hold X'],[L('Sprint or gallop','სირბილი ან ჭენება'),'Shift']]:[]),[L('Sword strike','ხმლით დარტყმა'),touch?L('Strike','დარტყმა'):'J'],[L('Forward thrust','წინ ჩხვლეტა'),touch?L('Forward + Strike','წინ + დარტყმა'):'W + J'],[L('Rising cut / returning cut','აღმავალი და უკუდარტყმა'),touch?L('Left or right + Strike','მარცხნივ ან მარჯვნივ + დარტყმა'):'A / D + J'],[L('Riposte after a perfect parry','ზუსტი მოგერიების შემდეგ კონტრშეტევა'),touch?L('Strike','დარტყმა'):'J'],[L('Guard and parry','დარტყმის მოგერიება'),touch?L('Guard','დაცვა'):L('Right click / K','მარჯვენა კლიკი / K')],[L('Dodge in combat','ბრძოლაში თავის არიდება'),touch?L('Roll','არიდება'):'Space'],[L('Heal','განკურნება'),touch?L('Heal','წამალი'):'R'],[L('Map / Pause','რუკა / პაუზა'),touch?'M / Ⅱ':'M / Esc']];
+ if(typeof phoenix!=='undefined')rows.unshift(
+  [L('Phoenix · transform / land','ფენიქსი · გარდასახვა / დაშვება'),touch?L('Hold Eagle / tap Land','დააჭირე არწივს / შეეხე დაშვებას'):'Z'],
+  [L('Rise · descend · brake','ასვლა · ჩამოსვლა · მუხრუჭი'), 'Space · Ctrl / K · S'],
+  [L('Solar Burst · dive · roll','აჩქარება · პიკირება · ბრუნი'), 'Shift · X · E']);
  if(typeof padGuide==="function")rows.unshift(...padGuide());
  rows.forEach(([a,b])=>row(a,b,back));
  const tip=L('Approach a gold marker to advance. Guard when a red diamond appears, then counter. Visit stone crosses for stronger strikes.','მიუახლოვდი ოქროს ნიშნულს. წითელ რომბზე დაიცავი თავი და შემდეგ შეუტიე. ქვის ჯვრები ხმალს აძლიერებს.');
@@ -1033,6 +1037,11 @@ function aim(){
 function action(k){
  if(wakePlayer())return;
  if(mode==='play'&&player?.dive)return;
+ if(mode==='play'&&player?.eagle?.phoenix){
+  if(k==='KeyH'||k==='KeyZ')callEagle(player);
+  else if(k==='KeyE')phoenix.roll(player);
+  return
+ }
  if(mode==='play'&&k==='Space'&&typeof headwaters!=='undefined'&&headwaters.dive(player))return;
  if(mode==='play'&&typeof riverTour!=='undefined'){
   if(k==='KeyE'&&riverTour.interact())return;
@@ -1040,14 +1049,14 @@ function action(k){
  }
  if(mode==='play'&&player?.bathing&&k!=='KeyE')delete player.bathing;
  if(player?.petCat&&k==='KeyE')return;
- if(player?.petCat&&['KeyH','Space','KeyJ','KeyK','KeyF'].includes(k))villageCats.reset();
+ if(player?.petCat&&['KeyH','KeyZ','Space','KeyJ','KeyK','KeyF'].includes(k))villageCats.reset();
  if(mode==='play'&&k==='KeyE'&&typeof headwaters!=='undefined'){
   if(headwaters.toggle(player)||treasure.open(player))return;
   const local=snowVillage.nearby(player);
   if(local){snowVillage.speak(local);return}
   if(headwaters.wet(player))return
  }
- if(mode==='play'&&typeof headwaters!=='undefined'&&headwaters.wet(player)&&['Space','KeyH','KeyJ','KeyK'].includes(k))return;
+ if(mode==='play'&&typeof headwaters!=='undefined'&&headwaters.wet(player)&&['Space','KeyH','KeyZ','KeyJ','KeyK'].includes(k))return;
  if(player?.petFox&&k!=='KeyE')delete player.petFox;
  if(mode==='play'&&k==='KeyE'){
   const elder=nearbyElder(player);
@@ -1060,11 +1069,12 @@ function action(k){
  }
  if(player?.fishing&&k!=='KeyF'&&k!=='KeyI')player.fishing=null;
  if(player?.launch||player?.traverse?.kind==='hop')return;
- if(mode==='play'&&!player.mounted&&(inCottage(player)||inSnowHome(player))&&['KeyE','KeyH','KeyY','Space'].includes(k)){
+ if(mode==='play'&&!player.mounted&&(inCottage(player)||inSnowHome(player))&&['KeyE','KeyH','KeyZ','KeyY','Space'].includes(k)){
   if(k!=='Space')announce(L('Step outside first','ჯერ გარეთ გადი'),1.5);
   return
  }
  if(mode==='play'&&k==='KeyH'){callEagle(player);return}
+ if(mode==='play'&&k==='KeyZ'&&!player.eagle&&typeof phoenix!=='undefined'){callEagle(player,true);return}
  if(player?.eagle)return;
  if(mode==='play'&&k==='KeyI'){satchel?.open();return}
  if(mode==='play'&&k==='KeyF'){satchel?.gather();return}
@@ -1700,7 +1710,11 @@ function hud(a){
    touchPrompts?.refresh(p);
    eagleHUD(p.eagle)
   }
-  drawMap(false);drawGoalDiamond(o);return
+  drawMap(false);
+  const focal=F;
+  if(p.eagle.phoenix)F*=1-.091*p.eagle.burst;
+  try{drawGoalDiamond(o)}finally{F=focal}
+  return
  }
  if(now-lastHud>.1||now<lastHud){lastHud=now;
  mireWarning(p);
@@ -2105,6 +2119,10 @@ document.addEventListener('mousedown',e=>{
 
 addEventListener('keydown',e=>{
  if(typeof journeys!=='undefined'&&journeys.open)return;
+ if(mode==='play'&&player?.eagle?.phoenix&&e.ctrlKey&&!e.altKey&&!e.metaKey&&
+  ['ControlLeft','ControlRight','KeyW','KeyS','KeyA','KeyD','KeyX','Space','ShiftLeft','ShiftRight'].includes(e.code)){
+  e.preventDefault();keys[e.code]=true;return
+ }
  if(e.ctrlKey||e.altKey||e.metaKey||(e.target.tagName==='SELECT'&&e.code!=='Escape'&&e.code!=='KeyM'))return;listen();let k=e.code;if(k==='Tab'){if(mode!=='play')return;e.preventDefault()}
  if(mode==='inventory'){
    if(['KeyI','Escape','KeyP'].includes(k)){e.preventDefault();if(!e.repeat)satchel.close()}

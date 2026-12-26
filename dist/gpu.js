@@ -50,8 +50,19 @@ function initGPU(){
  in vec2 uv;
  flat in vec4 tint;
  flat in vec2 style;
+ uniform highp sampler2D hotData;
+ uniform vec4 heatRect;
+ uniform float heatTime;
  out vec4 frag;
  void main(){
+  if(style.x==3.){
+   vec2 p=gl_FragCoord.xy-heatRect.xy;
+   float envelope=1.-smoothstep(.02,.98,length(uv));
+   if(envelope<=0.)discard;
+   vec2 jitter=vec2(sin(p.y*.16+heatTime*14.+sin(p.x*.08)),cos(p.x*.09+heatTime*9.));
+   ivec2 q=ivec2(clamp(p+jitter*envelope*style.y,vec2(0.),heatRect.zw-1.));
+   frag=vec4(texelFetch(hotData,q,0).rgb,1.);return;
+  }
   vec3 rgb=tint.rgb;
   float a=tint.a;
   if(style.x==0.){
@@ -91,14 +102,38 @@ function initGPU(){
   lights[cursor++]=(rgb&255)/255;lights[cursor++]=alpha;
   lights[cursor++]=d;lights[cursor++]=shape;lights[cursor++]=bend
  }
- function flushFire(additive=false){
+ function flushFire(additive=false,refract=false){
   if(!cursor)return;
   gl.useProgram(fx);gl.bindVertexArray(fireVAO);gl.bindBuffer(gl.ARRAY_BUFFER,fireBuffer);
   gl.bufferData(gl.ARRAY_BUFFER,lights,gl.STREAM_DRAW,0,cursor);
-  gl.enable(gl.DEPTH_TEST);gl.depthMask(false);gl.enable(gl.BLEND);
+  gl.enable(gl.DEPTH_TEST);gl.depthMask(false);if(refract)gl.disable(gl.BLEND);else gl.enable(gl.BLEND);
   gl.blendFuncSeparate(gl.ONE,additive?gl.ONE:gl.ONE_MINUS_SRC_COLOR,gl.ZERO,gl.ONE);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,cursor/11);
   gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);cursor=0
+ }
+ // Sample only the pixels behind the plume. Reuse one small texture,
+ // keep the depth test and never copy the entire drawing buffer.
+ let hotData=null;
+ const heatRect=gl.getUniformLocation(fx,'heatRect'),heatTime=gl.getUniformLocation(fx,'heatTime');
+ function shimmer(x,y,r,d,t,strength){
+  if(!Number.isFinite(x+y+r+d)||d<.4||r<4)return;
+  r=Math.min(244,r);
+  const left=Math.max(0,Math.floor(x-r-5)),bottom=Math.max(0,Math.floor(H-y-r-5));
+  const w=Math.min(W-left,Math.ceil(x+r+5)-left),h=Math.min(H-bottom,Math.ceil(H-y+r+5)-bottom);
+  if(w<2||h<2)return;
+  flushFire();
+  gl.activeTexture(gl.TEXTURE0);
+  if(!hotData){
+   hotData=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,hotData);
+   gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGB8,512,512);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+  }else gl.bindTexture(gl.TEXTURE_2D,hotData);
+  gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,left,bottom,w,h);
+  gl.useProgram(fx);
+  gl.uniform4f(heatRect,left,bottom,w,h);gl.uniform1f(heatTime,t);
+  fireSprite(x,y,r,r,d,0,1,3,strength*Math.min(3.5,1+r*.017));
+  flushFire(false,true)
  }
  const vs=`#version 300 es
  precision highp float;
@@ -108,6 +143,7 @@ function initGPU(){
  uniform bool instanced;
  layout(location=7) in vec4 boneId;
  layout(location=8) in vec4 weight;
+ layout(location=9) in float occlusion;
  uniform bool rigged,planted;
  uniform highp sampler2D heightMap;
  float groundAt(vec2 xz){
@@ -144,6 +180,7 @@ function initGPU(){
  light=(kind==1.||kind==2.)?(.83-.4*n.x+.23*n.z+.16*n.y):mix(.689,.703,actor)+.39*max(sun,0.)+.153*n.y+.16*max(view,0.)+.196*rim*rim;
  if(kind!=1.&&kind!=2.&&shininess>0.)light+=shininess*(.12+.47*pow(min(spec,1.),12.)+.29*pow(max(0.,dot(n,normalize(vec3(-basis.y-.626,.692,basis.x+.36)))),36.)+.07*rim);
  if(cut>0.)light=.79+.29*abs(sun);
+ light*=1.-occlusion;
  }`;
  const fs=`#version 300 es
  precision highp float;
@@ -301,7 +338,7 @@ function initGPU(){
   float detail=texUV.x<.334?texture(leaf,p).g:texture(rock,p).r;
   c*=1.+clamp((detail-.36)*.91,-.24,.24)*(1.-smoothstep(420.,975.,dist));
  }
- c*=tint*((seaSurface||kind==5.)?1.07:light);
+ c*=tint*(kind==10.?1.25:((seaSurface||kind==5.)?1.07:light));
  // Warm pools from the paired braziers and cool falloff above the galleries.
  if(kind==0. && abs(worldPos.x+104.)<25. && worldPos.z< -39. && worldPos.z> -108.5){
   float s=-worldPos.z;
@@ -407,7 +444,7 @@ function initGPU(){
  gl.bindBuffer(gl.ARRAY_BUFFER,inst);
  gl.bufferData(gl.ARRAY_BUFFER,64,gl.STREAM_DRAW);
  let serial=0;
- const materials={ground:1,mountain:2,ocean:3,falling:4,mire:5,atoll0:6,atoll1:6,atoll2:6,vista:7,polarWater:8,current:9};
+ const materials={ground:1,mountain:2,ocean:3,falling:4,mire:5,atoll0:6,atoll1:6,atoll2:6,vista:7,polarWater:8,current:9,solar:10};
  const landscape=['mud','leaves','slate','grass'];
  for(let i=0;i<4;i++)gl.uniform1i(uniforms[['soil','leaf','rock','grass'][i]],i+1);
  gl.uniform1i(uniforms.image,0);
@@ -472,6 +509,11 @@ function initGPU(){
    gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,a.itemSize,gl.FLOAT,false,0,0);
    attrs.push({key:k,buffer,version:a.version})
   }
+ if(g.attributes.occlusion){
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER,g.attributes.occlusion.array,gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(9);gl.vertexAttribPointer(9,1,gl.FLOAT,false,0,0)
+ }
  if(g.userData.skeleton){
   let {j,w}=g.userData.skeleton;
   for(let [idx,array] of [[7,j],[8,w]]){
@@ -683,7 +725,7 @@ function initGPU(){
  gl.bindVertexArray(null);
  }
  screenCanvas.before(el);screenCanvas.style.background='transparent';
- gpu={begin,queue,plant,flush,fireSprite,flushFire,el,gl,get textureBytes(){return residentBytes}};
+ gpu={begin,queue,plant,flush,fireSprite,flushFire,shimmer,el,gl,get textureBytes(){return residentBytes}};
  el.addEventListener('webglcontextlost',e=>{
   e.preventDefault();gpu=null;texs.clear();residentBytes=0;el.hidden=true;stillKey='';resizeGame()
  });

@@ -33,16 +33,27 @@ function bindTouchControls(){
  stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=end;
  for(const b of document.querySelectorAll('#actions button')){
   const code=b.dataset.key;
-  let id=null;
+  let id=null,hold=null;
   function release(e){
    if(id===null||e&&id!==e.pointerId)return;
    id=null;
+   if(hold!==null){
+    clearTimeout(hold);hold=null;
+    if(e?.type==='pointerup'&&mode==='play')action('KeyH')
+   }
    delete keys[code]
   }
   buttons.push(release);
   b.onpointerdown=e=>{
    if(mode!=='play'||id!==null||e.button!==0)return;
    b.setPointerCapture(e.pointerId);id=e.pointerId;
+   if(code==='KeyH'&&typeof phoenix!=='undefined'&&!player?.eagle){
+    hold=setTimeout(()=>{
+     hold=null;
+     if(id!==null&&mode==='play'&&!player.eagle)action('KeyZ')
+    },430);
+    return
+   }
    keys[code]=true;action(code)
   };
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=release
@@ -83,8 +94,17 @@ function bindTouchPrompts(){
   shown=null;
   if(!button.hidden)button.hidden=true
  }
+ let soaring=false;
  function refresh(p,speaker,elder,local){
   const flight=p.eagle;
+  if(soaring!==!!flight?.phoenix){
+   soaring=!!flight?.phoenix;
+   const en=soaring?['Dive','Roll','Down','Up','Land','Brake']:['Heal','Ride','Guard','Jump','Eagle','Strike'];
+   const ka=soaring?['პიკირება','ბრუნი','დაბლა','მაღლა','დაშვება','მუხრუჭი']:['წამალი','ცხენი','დაცვა','ნახტომი','არწივი','დარტყმა'];
+   document.querySelectorAll('#actions button').forEach((b,i)=>{
+    if(soaring||i!==1&&i!==3)b.textContent=L(en[i],ka[i])
+   })
+  }
   const title=flight?L('Land','დაშვება'):L('Eagle','არწივი');
   if(eagle.textContent!==title)eagle.textContent=title;
   eagle.disabled=!!flight&&flight.stage!=='soar';

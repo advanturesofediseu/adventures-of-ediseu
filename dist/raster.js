@@ -101,6 +101,8 @@ function drawGeometry(object,actor,hurt){
   let a=reflection*reflection;a*=a;a*=a;a*=a;value+=gloss*.29*a*a
  }
  if(info.cut)value=.79+.29*Math.abs(sun);
+ if(info.source==='solar')value=1.25;
+ if(attrs.occlusion)value*=1-attrs.occlusion.array[n];
  b[d+5]=value
  }
  if(top===count||bottom===count||left===count||right===count||!front)return;
