@@ -1,0 +1,80 @@
+name: Android release smoke test
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/android-setup.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'pc-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check the release assets
+        id: package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -eu
+          tag="$RELEASE_TAG"
+          if [[ -z "$tag" ]]; then
+            tag=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          fi
+          [[ "$tag" =~ ^pc-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          apk="Adventures-of-Ediseu-${tag#pc-}-Android.apk"
+          if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -Fxq "$apk"; then
+            echo "No APK in this release. Skipping the Android test."
+            exit 0
+          fi
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$apk" -p "$apk.sha256"
+          echo "$(cut -d ' ' -f1 "$apk.sha256")  $apk" | sha256sum -c -
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/zipalign" -c 4 "$apk"
+          "$tools/apksigner" verify --print-certs "$apk" > signer.txt
+          gh api "repos/$GITHUB_REPOSITORY/contents/android/certificate.sha256?ref=$tag" --jq .content | base64 -d > expected
+          grep -F "certificate SHA-256 digest: $(cat expected)" signer.txt
+          "$tools/aapt2" dump badging "$apk" > manifest.txt
+          grep -F "versionName='${tag#pc-v}'" manifest.txt
+          if grep -q '^uses-permission' manifest.txt; then exit 1; fi
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+
+      - name: Launch the game and check an in-place reinstall
+        if: steps.package.outputs.apk != ''
+        shell: bash
+        env:
+          APK: ${{ steps.package.outputs.apk }}
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          if [[ ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager --install "emulator" "$image" > sdk.log
+          echo no | avdmanager create avd -n ediseu -k "$image" -d pixel_4
+          adb start-server
+          emulator -avd ediseu -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -no-metrics > emulator.log 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -40 emulator.log; exit 1; }
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          app=com.advanturesofediseu.game
+          for phase in install reinstall; do
+            adb install -r "$APK"
+            adb shell am start -W -n "$app/.GameActivity" | tee start.txt
+            grep -q 'Status: ok' start.txt
+            sleep 12
+            adb shell pidof "$app"
+            adb shell dumpsys activity activities > activity.txt
+            grep -E "(topResumedActivity|mResumedActivity).*$app/.GameActivity" activity.txt
+            adb logcat -d -b crash > crash.txt
+            if grep -q "$app" crash.txt; then tail -50 crash.txt; exit 1; fi
+            echo "Passed $phase"
+          done
