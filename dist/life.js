@@ -58,7 +58,7 @@ function effect(name,volume=.6,rate=1,pan=0,source=null){
   });
   src.onended=()=>{positionalVoices.delete(src);playingEffects.delete(src);gain.disconnect();if(stereo)stereo.disconnect()};
   src.start();
-  if(!name.startsWith('bear-'))return;
+  if(!name.startsWith('bear-')&&name!=='cat-purr')return;
   return ()=>{
    if(!playingEffects.has(src))return;
    positionalVoices.delete(src);gain.gain.setTargetAtTime(0,ac.currentTime,.035);src.stop(ac.currentTime+.15)
@@ -68,7 +68,7 @@ function effect(name,volume=.6,rate=1,pan=0,source=null){
  if(!list.some(a=>a.paused||a.ended)&&list.length<3)list.push(new Audio('audio/fx/'+name+'.mp3'));
  let a=list.find(a=>a.paused||a.ended);if(!a)return;a.currentTime=0;a.volume=clamp(volume,0,1);a.playbackRate=rate;a.play().catch(()=>{});
  positionalVoices.delete(a);followSound(a,source,v=>{a.volume=clamp(v,0,1)});
- if(name.startsWith('bear-'))return ()=>a.pause()
+ if(name.startsWith('bear-')||name==='cat-purr')return ()=>a.pause()
 }
 // Only nearby animals enter the mix. Pan against the camera, not the rider.
 function wildlifeSound(b,name,level,range,rate=1){
@@ -90,7 +90,11 @@ function updateAmbient(){
   const river=Math.hypot(Math.max(0,Math.abs(x-riverX(s))-6),h);
   stream=Math.max(.44*(1-seaSmooth(falls/28)),.12*(1-seaSmooth(river/12))*canyonWeight(s))
  }
- const cascade=Math.hypot(x-114,s-1017,player.eagle?.height||0);
+ const cascade=Math.min(Math.hypot(x-114,s-1017,player.eagle?.height||0),Math.hypot(x-698,s-940,player.eagle?.height||0));
+ if(typeof wildlands!=='undefined'&&(wildlands.inValley(x,s)||wildlands.inGold(x,s)||x>321&&x<836&&s>1040&&s<=2128)){
+  const bank=Math.max(0,wildlands.shore(x,s,x>1582));
+  stream=Math.max(stream,.12*(1-seaSmooth(Math.hypot(bank,player.eagle?.height||0)/13)))
+ }
  if(cascade<49)stream=.49*(1-seaSmooth(cascade/49));
  const type=player.tavern?(opts.dub===2?'':'pub'):Math.abs(x+65)<9&&s>956&&s<974?'royal':
   cascade<49?'stream':winterMix(x,s)>.5?'snow':voyage?'stream':inRoyalHall(x,s)?'royal':shore<surfRange?'surf':
@@ -118,7 +122,7 @@ function resetLife(){
  snowTracks.length=0;trackIndex=0;companionMount=null;rideTransition=null;hoofClock=0;breathClock=3.5;stopAmbient();
  if(!folk.length){
  const people=[
- ['Giorgi','გიორგი',5,8,'Stable keeper','მეჯინიბე','Press E beside your horse to mount, or from farther away to call it.','ახლოს E ღილაკით ცხენზე შეჯდები, შორიდან კი დაუძახებ.'],
+ ['Giorgi','გიორგი',5,8,'Stable keeper','მეჯინიბე',touch?'Tap Ride beside your horse to mount, or from farther away to call it.':'Press E beside your horse to mount, or from farther away to call it.',touch?'ცხენთან შეეხე „ცხენს“ შესაჯდომად, შორიდან კი მის დასაძახებლად.':'ახლოს E ღილაკით ცხენზე შეჯდები, შორიდან კი დაუძახებ.'],
  ['Tamar','თამარი',-12,35,'Healer','მკურნალი','The old seals still hold a secret. Take a remedy for the journey.','ძველი ბეჭდები საიდუმლოს ინახავს. წამალი წაიღე.'],
  ['Lado','ლადო',18,65,'Watchman','გუშაგი','The watchtower road is dangerous. Keep your blade ready.','კოშკის გზა საშიშია. მზად იყავი.'],
  ['Davit','დავითი',-105,62,'Royal guard','სამეფო მცველი','Welcome to Ksani. Keep the peace within these walls.','კეთილი იყოს შენი მობრძანება ქსანში.'],
@@ -412,7 +416,7 @@ function terrainSound(a){
  if(Math.abs(a.x-riverX(a.s))<6&&crossings(a.s)>2.5)return 'water';
  if(fortWeight(a.x,a.s)>.8||canyonWeight(a.s)>.5&&Math.abs(a.x-riverX(a.s))<27)return 'stone';
  if(a.x<shoreX(a.s)+20)return 'gravel';
- if(polarPool(a.x,a.s))return 'water';
+ if(polarPool(a.x,a.s)||typeof wildlands!=='undefined'&&wildlands.wet(a.x,a.s))return 'water';
  if(winterMix(a.x,a.s)>.35)return 'snow';
  return shadeForest(a.s)>.5?'forest':'grass'
 }
@@ -462,7 +466,7 @@ function gaitSound(a,speed,dt,volume=.7){
 }
 function urgeHorse(p,dash){
  // Latch through coasting, jumps, low stamina and held controller triggers.
- if(!keys.ShiftLeft&&!keys.ShiftRight){p.urging=false;return}
+ if(!sprintHeld()){p.urging=false;return}
  if(!dash||!p.mounted||p.urging||p.flight||p.dodge||p.speed<.45)return;
  p.urging=true;
  if(now<(p.nextUrge||0)||!opts.sound||opts.dub===2)return;
@@ -1002,7 +1006,7 @@ function riderJump(){
  if(a.tired||a.endurance<12){announce(L('Let your horse rest','დაასვენე ცხენი'));return}
  let [x,s]=input(),n=a.reinBrake?0:Math.hypot(x,s);
  // Releasing W between physics frames must not turn a gallop into a standing jump.
- let pace=Math.max(a.speed,n>.06?(keys.KeyX?2.3:keys.ShiftLeft||keys.ShiftRight?10:5.5):0);
+ let pace=Math.max(a.speed,n>.06?(keys.KeyX?2.3:sprintHeld()?10:5.5):0);
  let angle=a.angle;
  if(n>.06)angle+=clamp(Math.atan2(sin(Math.atan2(-x,s)-angle),cos(Math.atan2(-x,s)-angle)),-.48,.48);
  let dx=-sin(angle),ds=cos(angle),len=clamp(pace*.81,2.85,11.4);

@@ -314,16 +314,19 @@ function hearthLight(c){
 
 // Solve in the imported skeleton's model space. Keep elbows out of the tunic
 // and put both flints at the same contact point even as the chest turns.
-function flintGrips(m,f){
- const mix=Math.max(f.hands,f.reach);
+function flintGrips(m,f,feeding=false){
+ const mix=feeding?f.grip:Math.max(f.hands,f.reach);
  if(!mix)return;
  for(const side of [-1,1]){
+  if(feeding&&side>0)continue;
   const suffix=side>0?'.L':'.R';
   const [arm,elbow,hand]=['Arm','Forearm','Hand'].map(n=>m.root.getObjectByName(n+suffix));
   if(!arm||!elbow||!hand)continue;
   const position=(b,i)=>flintPoints[i].setFromMatrixPosition(b.matrixWorld);
   const origin=position(arm,0),from=position(elbow,1),end=position(hand,2);
-  const target=f.reach>f.hands?flintPoints[3].set(side*.21,.98,.41):
+  // Model-space target follows the hip pocket, then reaches below the kneeling torso.
+  const target=feeding?flintPoints[3].set(-.28+.18*f.transfer,.91-.32*f.transfer,.025+.56*f.transfer):
+   f.reach>f.hands?flintPoints[3].set(side*.21,.98,.41):
    flintPoints[3].set(side*(.21-.157*f.strike),1.16+side*.12*(1-f.strike),.451);
   const line=target.sub(origin),upper=from.distanceTo(origin),lower=end.distanceTo(from);
   const d=clamp(line.length(),.03,upper+lower-.0001);

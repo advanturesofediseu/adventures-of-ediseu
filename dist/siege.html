@@ -7,7 +7,7 @@
 <title>Adventures Of Ediseu</title>
 <link rel="preload" href="city.webp" as="image">
 <link rel="stylesheet" href="style.css">
-</head>
+<link rel="stylesheet" href="touch-layout.css"></head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
 <defs>
@@ -37,7 +37,15 @@
  <canvas width="330" height="330" id="radar"></canvas>
  <div id="foe" hidden><div id="enemyName"></div><div class="bar"><i id="enemyHP"></i></div></div>
  <div id="toast"></div><div id="hint"></div>
- <div id="touch"><div id="stick"><div></div></div><div id="actions"><button data-key="KeyE">Ride</button><button data-key="ShiftLeft">Run</button><button data-key="KeyK">Block</button><button data-key="Space">Roll</button><button data-key="KeyJ">Strike</button></div></div>
+ <div id="touch"><div id="stick" aria-label="Move">
+  <div></div>
+  <span id="sprintMark" aria-hidden="true">
+   <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="22.6" cy="6.3" r="3.2" fill="currentColor" stroke="none"/>
+    <path stroke-width="3.1" d="m8 15 5-5 6.7 2.3 4.4 5.3 6.1-2.7M20 12.7l-5 8.6 7.2 3.5 2 7M15 21l-4.4 6H4"/>
+   </svg>
+  </span>
+ </div><div id="actions"><button data-key="KeyE">Ride</button><button data-key="KeyK">Block</button><button data-key="Space">Roll</button><button data-key="KeyJ">Strike</button></div></div>
  <button class="icon" id="pause" aria-label="Pause">Ⅱ</button>
 </div>
 <div id="damage"></div>
@@ -56,5 +64,5 @@
 <div id="guide"><span class="key">↑</span><span class="key">↓</span> Select <span class="key">Enter</span> Confirm</div>
 <div id="utilities"><button class="icon" id="sound" aria-label="Toggle sound" title="Toggle sound (M)"><svg><use href="#audio"/></svg></button><button class="icon" id="fullscreen" aria-label="Fullscreen" title="Fullscreen (F)"><svg><use href="#full"/></svg></button></div>
 </footer>
-<script src="three.js"></script><script src="world.js"></script><script src="materials.js"></script><script src="actors.js"></script><script src="save-menu.js"></script><script src="main.js"></script>
+<script src="three.js"></script><script src="world.js"></script><script src="materials.js"></script><script src="actors.js"></script><script src="save-menu.js"></script><script src="touch-layout.js"></script><script src="touch.js"></script><script src="main.js"></script>
 </body></html>

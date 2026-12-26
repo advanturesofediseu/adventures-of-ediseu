@@ -228,6 +228,11 @@ function castPose(m,a,t,seat=a.mounted?saddleMotion(a,m.ride??={}):null){
    if(b.name==='Train'){b.rotateX(-f*(.29+.66*wind+.08*cos(t)));b.rotateZ(-.43*bank)}
    continue
   }
+  if(a.catMeal){
+   kindlePose(b,a.catMeal,side);
+   if(b.name==='Chest')b.rotateX(.28*a.catMeal.reach);
+   if(b.name==='Head')b.rotateX(.17*a.catMeal.pocket)
+  }
   if(a.fireTask)kindlePose(b,a.fireTask,side);
   if(a.dance!=null){
    const beat=a.dance*pi/.72,step=side*sin(beat),lift=Math.max(0,step);
@@ -340,6 +345,7 @@ function castPose(m,a,t,seat=a.mounted?saddleMotion(a,m.ride??={}):null){
   ridingLegs(legs,m.pose.matrixWorld,m.mount.spine.matrixWorld,walkerBuild.saba,legs[0].hip.parent)
  }
  m.root.updateMatrixWorld(true);
+ if(a.catMeal)flintGrips(m,a.catMeal,true);
  if(a.fireTask)flintGrips(m,a.fireTask);
  m.bones.forEach(({node,bind},i)=>castMatrix.multiplyMatrices(node.matrixWorld,bind).toArray(m.palette,i*16))
 }
@@ -412,6 +418,7 @@ function drawCast(a,dt,distance){
   const forward=a.innGuest?.12*sin(pi*a.seat):.064*ridingOffset(a);
   pose.position.set(a.x-forward*sin(a.angle),y+rise,-a.s-forward*cos(a.angle))
  }
+ if(a.catMeal)pose.position.y-=.45*a.catMeal.kneel;
  if(a.fireTask)pose.position.y-=.45*a.fireTask.kneel;
  if(a.dance!=null){
   const beat=a.dance*pi/.72,f=a.fireTask?.dance??seaSmooth(a.dance/.77),step=.184*f*sin(beat);
@@ -424,13 +431,14 @@ function drawCast(a,dt,distance){
  // jump with the moving root on the software renderer.
  const rapid=distance<9&&(a.mounted||walking&&a.gait>2.23);
  let frame=Math.floor(now*(a.gait>.1||mode==='story'?45:distance<6?24:10));
- if(rapid||a.fireTask||a.eagle||gpu||m.last!==frame||m.who!==a||tier!==m.lastTier){
+ if(rapid||a.catMeal||a.fireTask||a.eagle||gpu||m.last!==frame||m.who!==a||tier!==m.lastTier){
   castPose(m,a,a.fireTask?.clock??now,seat);
   if(!gpu)for(let p of parts)softwareSkin(p,m.palette);
   m.last=frame;m.who=a;m.lastTier=tier
  }
  if(a.eagle)a.eagle.poseReady=true;
  if(a.name==='saba'){
+  if(a.catMeal)villageCats.inHand(m,pose);
   if(a.dance==null&&!a.innGuest)drawFieldBow(m,a,pose);
   if(a.mounted){
    actorTier=gpu?(distance>10?1:0):2;

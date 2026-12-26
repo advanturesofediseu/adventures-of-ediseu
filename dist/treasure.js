@@ -15,6 +15,7 @@ const treasure=(()=>{
   const {x,s}=q;
   if(z.island?reef(z.island,x,s)<16:Math.abs(x-z.x)>z.w||Math.abs(s-z.s)>z.h||dryDistance(x,s)<18)return false;
   if((!sector(x,s)&&(Math.abs(x-riverX(s))<15||mireDepth(x,s)>0))||polarPool(x,s)||
+     (typeof wildlands!=='undefined'&&wildlands.wet(x,s))||
      palaceGround(x,s)||inCottage(q,1)||!clearPoint(x,s,1.65,obstaclesNear(x,s,4)))return false;
   const y=floorLevel(x,s);
   return [[1,0],[-1,0],[0,1],[0,-1]].every(([a,b])=>Math.abs(floorLevel(x+a,s+b)-y)<.36)

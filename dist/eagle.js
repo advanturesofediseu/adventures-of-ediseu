@@ -20,7 +20,7 @@ function eagleCry(){
 const eagleFloor=(x,s)=>Math.max(seaY,floorLevel(x,s));
 function eagleGround(x,s){
  if(x<worldEdge.minX+1||x>worldEdge.maxX-1||s<worldEdge.minS+1||s>worldEdge.maxS-1||
-    polarPool(x,s)||palaceGround(x,s)||Math.abs(x-157)<8&&Math.abs(s-430)<23||mireDepth(x,s)>-1||
+    polarPool(x,s)||(typeof wildlands!=='undefined'&&wildlands.wet(x,s))||palaceGround(x,s)||Math.abs(x-157)<8&&Math.abs(s-430)<23||mireDepth(x,s)>-1||
     !sector(x,s)&&Math.abs(x-riverX(s))<6.5&&crossings(s)>2.5)return false;
  if(!clearPoint(x,s,.67,obstaclesNear(x,s,2)))return false;
  const y=floorLevel(x,s);
@@ -134,7 +134,7 @@ function callEagle(p){
   }
   Object.assign(e,{stage:'land',time:0,from:{x:p.x,s:p.s,y:e.y},spot});return
  }
- if(p.mounted)return announce(L('E · Dismount before calling the eagle','E · ჯერ ცხენიდან ჩამოდი'));
+ if(p.mounted)return announce(touch?L('Tap Ride to dismount first','ჯერ ცხენიდან ჩამოდი'):L('E · Dismount before calling the eagle','E · ჯერ ცხენიდან ჩამოდი'));
  if(combat||p.guard||p.attack||p.dodge||p.flight||rideTransition||p.hurt||p.rally||p.traverse||p.roof||offshore||voyage||p.mireTime||p.spirit||p.tavern||p.hp<=0||!eagleGround(p.x,p.s))
   return announce(L('Call the eagle on open ground, out of combat','არწივი ღია ადგილზე, ბრძოლის შემდეგ მოიხმე'));
  checkpoint();haltCall(horseState);quietEffects();
@@ -160,7 +160,7 @@ function eagleTick(p,dt){
  }else if(e.stage==='climb'||e.stage==='soar'){
   const flying=e.stage==='soar',u=flying?1:seaSmooth(t/2.65);
   e.lift=seaSmooth(u*9);
-  const [dx,ds]=input(),pace=gallopSpeed*(keys.ShiftLeft||keys.ShiftRight?swiftFactor:glideFactor);
+  const [dx,ds]=input(),pace=gallopSpeed*(sprintHeld()?swiftFactor:glideFactor);
   const accel=1-Math.exp(-dt*4.7),drive=seaSmooth((u-.63)/.37);
   e.vx+=(dx*pace*drive-e.vx)*accel;e.vs+=(ds*pace*drive-e.vs)*accel;
   const x=clamp(p.x+e.vx*dt,worldEdge.minX+1,worldEdge.maxX-1),s=clamp(p.s+e.vs*dt,worldEdge.minS+1,worldEdge.maxS-1);
@@ -196,7 +196,7 @@ function eagleTick(p,dt){
 }
 function eagleHUD(e){
  const soaring=e.stage==='soar';
- $('hint').textContent=soaring?L('WASD · Fly     Shift · Accelerate     H · Land','WASD · ფრენა     Shift · აჩქარება     H · დაშვება')+'     '+Math.round(e.height)+L(' m',' მ'):
+ $('hint').textContent=soaring?(touch?L('Slide up to accelerate','ასაჩქარებლად აწიე ჯოისტიკი'):L('WASD · Fly     Shift · Accelerate     H · Land','WASD · ფრენა     Shift · აჩქარება     H · დაშვება'))+'     '+Math.round(e.height)+L(' m',' მ'):
   e.stage==='approach'?(saba?.eagle?L('The eagles answer','არწივები გეხმიანებიან'):L('The eagle answers','არწივი გეხმიანება')):e.stage==='climb'?L('Taking flight','აფრენა'):L('Landing','დაშვება');
  $('zone').textContent=zone()
 }

@@ -151,6 +151,23 @@ function initGPU(){
  uniform vec4 shadow0,shadow1,bearShadow;uniform sampler2D image,soil,leaf,rock,grass; uniform vec3 tint,fog,eye; uniform float darkness,time,actor,cut,kind,mire;
  flat in float treeFade,lodBlend;
  in vec2 texUV;in float dist,light;in vec3 worldPos;out vec4 color;
+ vec3 riverColor(float u){
+  float x=worldPos.x,s=-worldPos.z;
+  // Carry froth down the channel and west along the two desert feeders.
+  float side=max(0.,x-1965.)*smoothstep(1840.,1910.,s)
+    +max(0.,x-1995.)*(1.-smoothstep(42.,64.,abs(s-1490.)));
+  float f=s+side+time*2.35+.44*sin(.87*x+.32*s+time*.68);
+  float bank=smoothstep(.13,.5,abs(u)),dry=smoothstep(930.,1100.,x);
+  vec3 c=mix(mix(vec3(.157,.446,.608),vec3(.35,.61,.695),bank),
+             mix(vec3(.034,.19,.386),vec3(.086,.407,.609),bank),dry);
+  float swell=sin(1.34*f+1.2*sin(17.*u+.67*f));
+  float lane=sin(u*64.+1.7*sin(f*.6+12.*u)+.62*swell);
+  float ripple=sin(f*5.35+2.8*lane)+.71*sin(8.9*f+28.*u+swell);
+  float drift=smoothstep(.62,1.,lane)*smoothstep(.14,1.,swell+.26*sin(f*3.1+u*34.));
+  float froth=smoothstep(1.21,1.7,ripple)*(.21+.5*bank)+.57*drift;
+  c+=.034*swell+.014*lane+(1.-smoothstep(18.,110.,dist))*(.029*ripple+froth*vec3(.59,.64,.655));
+  return c;
+ }
  void main(){
  if(treeFade>0.||lodBlend!=0.){
   float mask=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005838))));
@@ -179,9 +196,9 @@ function initGPU(){
  }
  if(hillside||type==1.)woods=0.;
  vec3 mud=texture(soil,tile).rgb,fol=texture(leaf,tile).rgb,slate=texture(rock,tile).rgb,gr=texture(grass,tile).rgb;
- if(type==3.||type==4.){
- float wave=sin(worldPos.x*1.13-worldPos.z*3.6+time*1.1)+sin(worldPos.x*2.13-worldPos.z*6.4+time*.7);
- float foam=max(0.,wave-.92);c=(type==4.?vec3(.113,.322,.435):vec3(.086,.404,.420))+wave*vec3(.024,.04,.043)+foam*vec3(.204,.192,.169);lgt+=.43;
+ if(type==3.){
+  float s=-worldPos.z;
+  c=riverColor((worldPos.x-96.-18.*sin(s*.027)-8.*sin(s*.045))/12.);lgt=1.;
  }else c=type==2.?slate:mix(mix(gr*.87,fol,woods),mud,trail);
  if(hillside||type==1.){
   vec3 vein=texture(rock,strata).rgb;
@@ -192,35 +209,66 @@ function initGPU(){
   float frost=clamp(cover+(mottling*.98+.36*grit)*cover*(1.-cover)*4.,0.,1.);
   c=mix(c,vec3(.77,.844,.905)+grit*.096+mottling*.074-vec3(.224,.231,.22)*trail,frost);
   float X=worldPos.x,S=-worldPos.z;
+  if(X>304.&&X<943.&&S> -48.&&S<1040.){
+   float edge=smoothstep(0.,32.,min(min(X-304.,943.-X),min(S+48.,1040.-S)));
+   float hummock=sin(X*.052+S*.033)+cos(S*.048-X*.017)+3.*mottling;
+   vec3 meadow=mix(vec3(.194,.285,.128),vec3(.515,.55,.252),smoothstep(-2.,2.,hummock))+.24*(gr-.32)+.13*grit;
+   float trailX=528.+34.*sin(S*.014);
+   float road=min(abs(X-trailX),abs(S-131.-13.*sin((X-602.)*.024)*smoothstep(30.,86.,abs(X-602.))));
+   road=min(road,abs(S-528.-10.*sin((X-687.)*.039)*smoothstep(32.,86.,abs(X-687.)))+max(0.,abs(X-650.)-150.));
+   road=min(road,abs(X-748.-19.*sin((S-528.)*.024))+max(0.,abs(S-657.)-129.));
+   if(X<566.){
+    vec4 route=S<240.?vec4(109.,131.,0.,561.):S<433.?vec4(383.,336.,1.,494.):S<578.?vec4(510.,528.,2.,558.):vec4(672.,609.,3.,555.);
+    float bend=smoothstep(155.,230.,X)*(1.-smoothstep(448.,510.,X));
+    float passY=mix(route.x,route.y,smoothstep(160.,490.,X))+bend*(13.*sin(X*.031+route.z*2.)+5.*cos(X*.057+route.z));
+    road=min(road,abs(S-passY)+max(0.,X-route.w));
+   }
+   c=mix(c,c*vec3(.63,.83,.53),edge*exposed*(1.-frost)*smoothstep(-.5,1.,hummock));
+   meadow=mix(meadow,vec3(.58,.459,.305)+grit*.32,1.-smoothstep(1.75,3.8,road+1.8*mottling));
+   c=mix(c,meadow,edge*(1.-frost)*(1.-exposed));
+  }
+  if(X>1582.&&X<2221.&&S>1040.&&S<2128.){
+   float edge=smoothstep(0.,32.,min(min(X-1582.,2221.-X),min(S-1040.,2128.-S)));
+   float scrub=smoothstep(-.44,.57,2.7*mottling+.22*sin(X*.099+S*.061)+.16*cos(S*.073));
+   vec3 savanna=mix(vec3(.896,.704,.41),vec3(.625,.536,.238),scrub)+.28*grit+.19*(gr-.31);
+   vec3 cliff=vec3(.546,.247,.111)+.32*vein+.06*sin(worldPos.y*1.57+.4*sin(X*.36))+.08*cos(worldPos.y*.39);
+   float riverbank=1.-smoothstep(8.6,11.4,worldPos.y-.006*(S-1040.)+.6*grit);
+   savanna=mix(savanna,vec3(.407,.44,.189)+grit*.3,riverbank);
+   float trail=abs(S-1444.-.37*(X-1605.)-13.*sin((X-1605.)*.044));
+   savanna=mix(savanna,vec3(.67,.445,.234)+grit*.24,1.-smoothstep(1.4,3.3,trail+2.*mottling));
+   c=mix(c,mix(savanna,cliff,exposed),edge);
+  }
   if(X>304.&&X<1582.&&S>1040.&&S<2128.){
    float edge=smoothstep(0.,48.,min(min(X-304.,1582.-X),min(S-1040.,2128.-S)));
    float band=X+32.*sin(S*.017)+51.*mottling;
    float warm=smoothstep(376.,704.,band),sand=smoothstep(808.,1066.,band);
    float ripple=sin(X*4.2+S*2.8+2.*sin(S*.74)+1.4*mottling)*(1.-smoothstep(12.,48.,dist));
-   float melt=abs(X-437.-42.*sin(.014*S)-11.*cos(.041*S));
    float dry=abs(S-1430.-.39*(X-930.)-34.*sin(.021*X)-9.*(sin(S*.016)+.46*cos(X*.039+S*.026)));
    vec3 earth=mix(vec3(.54,.624,.676),vec3(.683,.529,.326),warm);
    earth=mix(earth,vec3(.937,.741,.452)+ripple*.032,sand);
    earth+=mottling*.29+grit*.176;
    earth=mix(earth,mix(vec3(.29,.353,.392),vec3(.61,.316,.173),warm)+vein*.31+.039*sin(worldPos.y*2.2),exposed);
    earth=mix(earth,vec3(.85,.92,.96),max(frost,(1.-warm)*smoothstep(.05,.32,mottling)));
-   earth=mix(earth,vec3(.225,.462,.53)+.08*sin(S*3.+time),1.-smoothstep(2.3,4.,melt));
    earth*=.76+.24*smoothstep(2.,10.,dry);
    c=mix(c,earth,edge);
+  }
+  if(X>1490.&&X<1638.&&S>1040.&&S<2128.){
+   float braid=sin(S*.036)+.5*cos(X*.081+S*.066);
+   float seam=(1.-smoothstep(8.,80.,abs(X-1572.+10.*braid)))*smoothstep(0.,38.,min(S-1040.,2128.-S));
+   vec3 dune=vec3(.887,.667,.36)+mottling*.32+grit*.19+.027*sin(X*.66+S*.29+braid);
+   vec3 red=vec3(.54,.245,.126)+vein*.27+.062*cos(worldPos.y*1.34);
+   c=mix(c,mix(dune,red,exposed),seam);
+  }
+  if(X>369.&&X<938.&&abs(S-1040.)<82.){
+   float snow=smoothstep(45.,113.,worldPos.y+25.*mottling+8.*sin(X*.051+S*.04));
+   float seam=(1.-smoothstep(8.,77.,abs(S-1040.+5.*sin(X*.08))))*smoothstep(0.,98.,min(X-369.,938.-X));
+   vec3 shale=mix(vec3(.48,.47,.315)+.25*grit,vec3(.39,.419,.452)+vein*.3,exposed);
+   c=mix(c,mix(shale,vec3(.841,.9,.924)+.1*grit,snow*(1.-.65*exposed)),seam);
   }
  }
  c*=lgt;
  }else if(kind==9.){
-  // Across-stream UV follows each bend. World north keeps phase continuous
-  // across tile edges as the ripples move south.
-  float u=texUV.x-.5, s=-worldPos.z, flow=s+time*2.35;
-  float swell=sin(flow*1.9+sin(18.*u+flow*.51)*1.4);
-  float eddy=sin(62.*u+flow*.68+1.7*swell)+sin(93.*u-flow*.37);
-  float wave=sin(flow*6.1+eddy*1.6)+.7*sin(9.3*flow+u*31.+swell);
-  float foam=smoothstep(1.42,1.72,wave)*(.34+smoothstep(.25,.47,abs(u)));
-  float nearWater=1.-smoothstep(12.,95.,dist);
-  c=mix(vec3(.134,.389,.46),vec3(.32,.636,.656),smoothstep(.04,.47,abs(u)));
-  c+=.038*swell+nearWater*(.028*wave+.019*eddy+vec3(.49,.53,.48)*foam);
+  c=riverColor(texUV.x-.5);
  }else if(kind==8.){
   vec2 q=worldPos.xz;
   float warp=sin(q.x*1.8+q.y*2.2+time)+cos(q.x*3.1-q.y*1.45-time*.53);

@@ -7,7 +7,7 @@
 <title>Adventures of Ediseu · The Chains of Amirani</title>
 
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="chains.css"><link rel="stylesheet" href="inventory.css"><link rel="stylesheet" href="oath.css"></head>
+<link rel="stylesheet" href="chains.css"><link rel="stylesheet" href="inventory.css"><link rel="stylesheet" href="oath.css"><link rel="stylesheet" href="touch-layout.css"></head>
 <body class="title">
 <img hidden id="oathLogo" src="oath-title.png" alt="">
 <img hidden id="oathType" src="oath-type.png" alt="">
@@ -153,7 +153,16 @@
  <canvas width="330" height="330" id="radar"></canvas>
  <div id="foe" hidden><div id="enemyName"></div><div class="bar"><i id="enemyHP"></i></div></div>
  <div id="bark" hidden></div><div id="toast"></div><div id="hint"></div>
- <div id="touch"><div id="stick"><div></div></div><div id="actions"><button data-key="KeyR">Heal</button><button data-key="KeyQ">↶</button><button data-key="KeyC">↷</button><button id="boatAction" data-key="KeyE">Ride</button><button data-key="ShiftLeft">Run</button><button data-key="KeyK">Block</button><button id="jumpAction" data-key="Space">Roll</button><button data-key="KeyT">Talk</button><button data-key="KeyJ">Strike</button></div></div>
+ <div id="touch"><div id="stick" aria-label="Move">
+  <div></div>
+  <span id="sprintMark" aria-hidden="true">
+   <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="22.6" cy="6.3" r="3.2" fill="currentColor" stroke="none"/>
+    <path stroke-width="3.1" d="m8 15 5-5 6.7 2.3 4.4 5.3 6.1-2.7M20 12.7l-5 8.6 7.2 3.5 2 7M15 21l-4.4 6H4"/>
+   </svg>
+  </span>
+ </div><button type="button" id="tapAction" hidden><span></span><strong></strong></button>
+ <div id="actions"><button data-key="KeyR">Heal</button><button id="boatAction" data-key="KeyE">Ride</button><button data-key="KeyK">Block</button><button id="jumpAction" data-key="Space">Roll</button><button id="eagleAction" data-key="KeyH">Eagle</button><button data-key="KeyJ">Strike</button></div></div>
  <button class="icon" id="pause" aria-label="Pause">Ⅱ</button>
 </div>
 <button id="chart" class="icon">M</button><section id="mapScreen" hidden><div><header class="mapBand"><h2></h2><button id="mapPosition" type="button"><span></span><span></span></button></header><canvas width="570" height="720" id="atlas"></canvas><p></p><div id="mapActions"><button id="atlasZoom">All sectors</button><select id="landmarkSelect" aria-label="Choose landmark"></select><button id="clearPin">Clear pin</button><button id="storyPin">Story objective</button><button id="mapNext">Return to game</button></div><button class="icon" id="exitMap">×</button></div></section><div id="damage"></div>
@@ -181,5 +190,5 @@
 <div id="guide"><span class="key">↑</span><span class="key">↓</span> Select <span class="key">Enter</span> Confirm</div>
 <div id="utilities"><button id="language"></button><button class="icon" id="sound" aria-label="Toggle sound" title="Toggle sound (M)"><svg><use href="#audio"/></svg></button><button class="icon" id="fullscreen" aria-label="Fullscreen" title="Fullscreen (F)"><svg><use href="#full"/></svg></button></div>
 </footer>
-<script src="three.js"></script><script src="world.js"></script><script src="lines.js"></script><script src="figures.js"></script><script src="gpu.js"></script><script src="raster.js"></script><script src="village.js"></script><script src="regions.js"></script><script src="realm.js"></script><script src="life.js"></script><script src="navigation.js"></script><script src="cast.js"></script><script src="hunt.js"></script><script src="winter.js"></script><script src="polar.js"></script><script src="birds.js"></script><script src="tavern.js"></script><script src="tkashmafa.js"></script><script src="inventory.js"></script><script src="foraging.js"></script><script src="fox.js"></script><script src="koxi.js"></script><script src="satchel.js"></script><script src="campfire.js"></script><script src="eagle.js"></script><script src="pad.js"></script><script src="journeys.js"></script><script src="save-menu.js"></script><script src="igloos.js"></script><script src="household.js"></script><script src="headwaters.js"></script><script src="treasure.js"></script><script src="steppe.js"></script><script src="river-animals.js"></script><script src="river.js"></script><script src="oath.js"></script><script src="campaign.js"></script>
+<script src="three.js"></script><script src="world.js"></script><script src="lines.js"></script><script src="figures.js"></script><script src="gpu.js"></script><script src="raster.js"></script><script src="village.js"></script><script src="regions.js"></script><script src="realm.js"></script><script src="life.js"></script><script src="navigation.js"></script><script src="cast.js"></script><script src="hunt.js"></script><script src="winter.js"></script><script src="polar.js"></script><script src="birds.js"></script><script src="tavern.js"></script><script src="tkashmafa.js"></script><script src="inventory.js"></script><script src="foraging.js"></script><script src="fox.js"></script><script src="koxi.js"></script><script src="satchel.js"></script><script src="campfire.js"></script><script src="eagle.js"></script><script src="pad.js"></script><script src="journeys.js"></script><script src="save-menu.js"></script><script src="igloos.js"></script><script src="household.js"></script><script src="headwaters.js"></script><script src="treasure.js"></script><script src="steppe.js"></script><script src="valleys.js"></script><script src="cats.js"></script><script src="river-animals.js"></script><script src="river.js"></script><script src="oath.js"></script><script src="touch-layout.js"></script><script src="touch.js"></script><script src="campaign.js"></script>
 </body></html>

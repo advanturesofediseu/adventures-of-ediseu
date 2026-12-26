@@ -22,7 +22,10 @@ function fullscreen(){if(document.fullscreenElement)document.exitFullscreen();el
 $('fullscreen').onclick=fullscreen;$('sound').onclick=()=>{opts.sound=!opts.sound;refreshSound();bell()};refreshSound();
 document.addEventListener('pointerdown',listen)
 function select(i,mute=false){let a=$('menu').querySelectorAll('nav button');selection=(i+a.length)%a.length;a.forEach((b,j)=>b.classList.toggle('sel',j===selection));if(!mute)tone(380,.16,.09,'sine',230)}
+let touchControls=null;
+function sprintHeld(){return !!(keys.ShiftLeft||keys.ShiftRight||touchControls?.sprinting)}
 function screen(m){
+ touchControls?.reset();
  mode=m;document.body.className=m;$('menu').hidden=!['title','pause','dead'].includes(m);$('hud').hidden=m!=='play';$('panel').hidden=m!=='panel';$('scene').hidden=m!=='story';$('damage').style.opacity=0;keys={}
 }
 function menu(m='title'){
@@ -37,10 +40,15 @@ let panelIndex=0;
 function openPanel(name){
  if(mode!=='panel'){lastMode=mode;panelIndex=0}panel=name;screen('panel');$('panel').querySelector('h2').textContent=name;let c=$('content');c.innerHTML=''
  let controls=[['Move','W A S D / Arrows'],['Sprint or gallop','Hold Shift'],['Sword strike','J / Left click'],['Guard','K / Right click'],['Dodge','Space'],['Mount or dismount','E'],['Pause','Esc / P'],['Sound / Fullscreen','M / F']]
- if(matchMedia('(pointer:coarse)').matches)controls=[['Move','Left stick'],['Sprint or gallop','Hold Run'],['Sword attack','Strike'],['Guard','Block'],['Dodge','Roll'],['Mount or dismount','Ride']]
+ if(matchMedia('(pointer:coarse)').matches)controls=[['Move','Left stick'],['Sprint or gallop','Slide the left stick up to the runner'],['Sword attack','Strike'],['Guard','Block'],['Dodge','Roll'],['Mount or dismount','Ride']]
  if(name==='Controls'){c.innerHTML=controls.map(([k,v])=>'<div class="row">'+k+'<b>'+v+'</b></div>').join('')+'<small>Follow the golden marker. Collect three sun shards to upgrade your blade. Block when a diamond appears over an enemy, then strike for extra damage.</small>';return}
  const settings=[['Sound','sound',['Off','On']],['Music','music',['Off','On']],['Resolution','quality',['Retro','Standard','High']],['Difficulty','difficulty',['Story','Warrior','Legend']]]
- settings.forEach(([label,k,a],idx)=>{let b=document.createElement('button');b.className='row';b.innerHTML=label+'<b>'+a[+opts[k]]+'</b>';b.onclick=()=>{opts[k]=a.length===2?!opts[k]:(opts[k]+1)%3;refreshSound();bell();panelIndex=idx;openPanel(name);if(k==='quality')resizeGame()};b.onfocus=()=>panelIndex=idx;c.append(b)});c.children[panelIndex].focus()
+ settings.forEach(([label,k,a],idx)=>{let b=document.createElement('button');b.className='row';b.innerHTML=label+'<b>'+a[+opts[k]]+'</b>';b.onclick=()=>{opts[k]=a.length===2?!opts[k]:(opts[k]+1)%3;refreshSound();bell();panelIndex=idx;openPanel(name);if(k==='quality')resizeGame()};b.onfocus=()=>panelIndex=idx;c.append(b)});
+ if(touch){
+  const b=document.createElement('button');b.className='row';b.innerHTML='Touch layout<b>Edit</b>';
+  b.onclick=()=>touchLayout.edit();b.onfocus=()=>panelIndex=settings.length;c.append(b)
+ }
+ c.children[panelIndex].focus()
 }
 function back(){if(mode==='panel')menu(lastMode);else if(mode==='pause')resume();else if(mode==='play')menu('pause');else if(mode==='story')nextScene()}
 $('close').onclick=back;$('pause').onclick=()=>menu('pause');
@@ -178,7 +186,7 @@ function update(dt,draw=true){
  }
  for(let k of ['attack','hurt','immune','cooldown','dodge'])p[k]=Math.max(0,p[k]-dt);
  p.guard=!!(keys.KeyK||keys.mouseGuard||keys.guardUntil>now)&&p.attack<=0&&p.dodge<=0&&p.stamina>3;
- let dash=(keys.ShiftLeft||keys.ShiftRight)&&p.stamina>2&&!p.guard&&(x||z)&&!combat;
+ let dash=sprintHeld()&&p.stamina>2&&!p.guard&&(x||z)&&!combat;
  let vel=p.mounted?dash?15:9.6:dash?7.4:4.95;
  if(p.guard)vel*=.45;if(p.attack>.12)vel*=.6;
  if(p.dodge>0){x=p.dx;z=p.dz;vel=p.mounted?17:9}
@@ -272,11 +280,5 @@ addEventListener('contextmenu',e=>e.preventDefault())
 addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&mode==='play'&&!e.target.closest('button')){if(e.button===0){keys.KeyJ=true;action('KeyJ')}}})
 addEventListener('mousedown',e=>{if(e.button===2&&mode==='play'&&!e.target.closest('button')){keys.mouseGuard=true;keys.guardUntil=now+.38;player.attack=0}})
 addEventListener('mouseup',e=>{if(e.button===2)delete keys.mouseGuard;if(e.button===0)delete keys.KeyJ})
-for(let b of document.querySelectorAll('#actions button')){
- let k=b.dataset.key;b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[k]=true;action(k)};b.onlostpointercapture=()=>delete keys[k]
-}
-let joy=$('stick');
-function joystick(e){let r=joy.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(.34*r.width),y=(r.top+r.height/2-e.clientY)/(.34*r.width),n=Math.max(1,Math.hypot(x,y));stickX=x/n;stickY=y/n;joy.firstChild.style.transform='translate('+stickX*71+'%,'+-stickY*71+'%)'}
-joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);joystick(e)}
-joy.onpointermove=e=>{if(joy.hasPointerCapture(e.pointerId))joystick(e)}
-joy.onlostpointercapture=()=>{stickX=stickY=0;joy.firstChild.style.transform=''}
+touchControls=bindTouchControls();
+if(touch)touchLayout.init(false);

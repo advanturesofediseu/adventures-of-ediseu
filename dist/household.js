@@ -274,6 +274,13 @@ const household=(()=>{
    if(a.held){
     const p=a.held;
     a.x=p.x+.37*sin(p.angle);a.s=p.s-.37*cos(p.angle);
+    // The parent's path clears the fire, but the child sits ahead of the
+    // parent's feet. Draw them closer during a tight turn at the hearth.
+    const gap=distance(a,fire),radius=obstacles[0][1];
+    if(gap<radius){
+     const scale=radius/gap;
+     a.x=fire.x+(a.x-fire.x)*scale;a.s=fire.s+(a.s-fire.s)*scale
+    }
     a.y=p.y;a.angle=p.angle+pi;a.walk=0;a.action=0
    }else walk(a,dt);
    if(a.baby){

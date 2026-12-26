@@ -124,7 +124,7 @@ body.title #grain{opacity:.18}
 #vow{margin-left:1.4em;font-size:clamp(14px,1.25vw,22px);color:#e9d4aa}
 #vow:hover,#next:hover{color:white}
 @media(max-width:620px){#vow{display:block;margin:8px auto}#vow[hidden]{display:none}}
-#hud.atSea #actions :is([data-key="KeyJ"],[data-key="KeyK"],[data-key="KeyT"],[data-key="KeyR"]),#hud.atSea.swimming #jumpAction{display:none}
+#hud.atSea #actions :is([data-key="KeyJ"],[data-key="KeyK"],[data-key="KeyH"],[data-key="KeyR"]),#hud.atSea.swimming #jumpAction{display:none}
 #hud.atSea :is(#kit,#life,#foe){display:none}
 
 /* Poison exposure sits between the portrait and the quest banner. */
@@ -155,7 +155,7 @@ body.title #grain{opacity:.18}
 }
 #hud:has(#mireWarning:not([hidden])) #enemyName{color:#e7ffcf;text-shadow:0 2px 4px #020904,0 0 9px #09270c}
 #hud:has(#mireWarning:not([hidden])) #enemyHP{background:linear-gradient(#7fbd5c,#36763e 55%,#20442c)}
-#hud.inn :is(#life,#kit,#radar,#foe,#actions button:not(#boatAction,[data-key="KeyQ"],[data-key="KeyC"])){display:none}
+#hud.inn :is(#life,#kit,#radar,#foe,#actions button:not(#boatAction)){display:none}
 #hud.inn #bark{max-width:min(86vw,42em);background:linear-gradient(90deg,transparent,#1a0d06eb 10% 90%,transparent);color:#ffeabb;padding:.65em 2em;text-align:center}
 #hud.inn #boatAction{min-width:5.8em}
 
@@ -268,3 +268,66 @@ body.prologue #scene{
 }
 .prologue.choosing :is(#next,#vow){max-width:46%;letter-spacing:normal}
 .prologue.choosing #vow:hover,.prologue.choosing #vow:focus-visible{color:white}
+/* Wide illustrated atlas. Reserve space for the live controls below the sheet. */
+#mapScreen{background:#071116;backdrop-filter:none}
+#mapScreen>div{box-sizing:border-box;width:calc(100vw - 12px);max-width:none;height:calc(100dvh - 12px);max-height:none;padding:clamp(8px,1.7vh,24px) 2vw 6px;outline:0;border:2px solid #948459;background:linear-gradient(#0a1419 12%,#0d1d22 32%,#0b191e);display:flex;flex-direction:column;align-items:center;color:#e8ce95}
+#mapScreen .mapBand{width:100%;margin:0 0 1.6vh;box-sizing:border-box;padding-right:clamp(52px,5.9vw,110px);min-height:clamp(42px,8vh,104px)}
+#mapScreen .mapBand h2{font-size:clamp(18px,min(3vw,4.6vh),56px);font-variant:small-caps;letter-spacing:.02em;color:#e3ca8f}
+#mapScreen #mapPosition{padding-right:1.3vw;font:bold clamp(12px,min(1.55vw,2.6vh),32px)/1.42 ui-monospace,monospace;color:#e6ce99}
+#mapScreen #exitMap{top:1.45vh;right:1.2vw;width:clamp(35px,6.7vh,84px);height:clamp(35px,6.7vh,84px);background:transparent;font-size:clamp(17px,3vh,34px);color:#efd49a}
+#mapScreen #exitMap:hover{background:#aa80452b}
+#mapScreen #atlas{margin:auto;flex:none;touch-action:none;max-width:100%;height:min(calc(86dvh - 116px),105vw);width:auto}
+#mapScreen #atlas.wide{width:min(91vw,calc((86dvh - 112px)*1.836));height:auto;max-height:none;image-rendering:auto}
+#mapScreen p{color:#d2c6a8;font-size:clamp(13px,1.7vh,20px);margin:.5em auto}
+#mapScreen #mapActions{width:100%;padding-bottom:4px}
+#mapScreen #mapActions :is(button,select){width:auto;max-width:29vw;padding:.4em .8em;font:clamp(13px,1.55vh,20px) Georgia,Kartuli,serif;border:1px solid #93815b99;color:#f1d99e;background:#101e21}
+#mapScreen #mapActions :is(button,select):hover{background:#41301e}
+@media(max-height:550px),(max-width:720px){
+ #mapScreen>div{justify-content:safe center;padding:6px 8px}
+ #mapScreen .mapBand{margin-bottom:4px;min-height:38px}
+ #mapScreen .mapBand h2{font-size:clamp(12px,3.8vw,18px)}
+ #mapScreen #mapPosition{font-size:clamp(10px,2.6vw,13px)}
+ #mapScreen #atlas.wide{width:min(94vw,max(300px,calc((100dvh - 150px)*1.836)))}
+ #mapScreen #mapActions{gap:4px}
+ #mapScreen #mapActions :is(button,select){max-width:44vw;font-size:12px;padding:.34em}
+}
+
+@media (pointer:coarse){
+ #chart{
+  left:calc(1.5% + min(7.5vw,8vh));bottom:calc(50% - min(11vh,42px) - 4px);
+  width:min(11vh,42px);height:min(11vh,42px);transform:translateX(-50%);padding:0
+ }
+ #fpsReadout{top:1%;bottom:auto;right:50%;transform:translateX(50%);font-size:10px}
+ #hud:not(.inn) #bark{max-width:min(51%,calc(92% - 78vh - 28px))}
+ #hud #hint{max-width:min(48%,calc(92% - 78vh - 28px));padding-inline:.7em}
+ #tapAction{
+  position:absolute;bottom:max(3.4%,env(safe-area-inset-bottom));left:50%;
+  transform:translateX(-50%);display:grid;justify-items:center;align-content:center;
+  font:600 clamp(14px,1.67vw,18px)/1.12 Kartuli,Georgia,serif;min-height:46px;
+  width:max-content;max-width:min(35%,19em);padding:.4em 1.38em;
+  border-block:1px solid #c59a52;background:linear-gradient(90deg,#291608bc,#261608f2 18% 82%,#291608bc);
+  color:#fff2cf;text-shadow:0 1px 3px #140700;box-shadow:0 2px 8px #13080069,inset 0 1px 8px #d896351f
+ }
+ #tapAction strong{font-size:.84em;color:#ffda92;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ #tapAction strong:empty{display:none}
+ #tapAction:before,#tapAction:after{content:"";position:absolute;top:50%;transform:translateY(-50%) rotate(45deg);width:.38em;height:.38em;background:#e9c781}
+ #tapAction:before{left:.53em}
+ #tapAction:after{right:.53em}
+ #tapAction:active{background:#84401c}
+ #hud:not(.inn,.atSea,.boating):has(#tapAction:not([hidden])) #hint,
+ #hud:is(.inn,.atSea,.boating) #tapAction{display:none}
+ #hud:not(.inn,.atSea,.boating) #tapAction[data-key=KeyE]:not([hidden])~#actions #boatAction{visibility:hidden}
+ #hud.inn #boatAction:empty{visibility:hidden}
+ #hud #gatherNode{bottom:max(18%,calc(3.4% + 58px));max-width:36%;justify-content:center}
+ #hud #actions{width:calc(min(11vw,13vh) * 3 + 13px)}
+ #hud #actions button{font-size:clamp(10px,min(1.6vw,3.6vh),15px)}
+ #hud #actions button:lang(ka){font-size:clamp(9px,min(1.46vw,2.97vh),14px)}
+ #hud #actions #eagleAction:disabled{opacity:.65}
+}
+@media (pointer:coarse) and (max-aspect-ratio:3/2){
+ #hud :is(#tapAction,#gatherNode){left:45%;max-width:28%;font-size:13px}
+ #hud:not(.inn) #bark,#hud #hint{left:46%;max-width:32%}
+ #tapAction{padding-inline:.96em}
+ #tapAction:before{left:.34em}
+ #tapAction:after{right:.34em}
+}

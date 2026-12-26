@@ -1,0 +1,3 @@
+Custom touch controls
+Open Settings and select Touch layout to move and resize individual buttons and the joystick. Tap Save to keep your layout on this device, or Reset all to restore the defaults.
+Slide the stick up to the runner to sprint. Swipe to turn the camera. The separate Run button and both camera arrows have been removed.

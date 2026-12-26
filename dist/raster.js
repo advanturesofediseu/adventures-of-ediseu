@@ -170,16 +170,20 @@ function rasterTri(b,i,j,k){
  v*=clamp((87-d)/67,0,1);
  let foam=Math.max(0,v-.87)*clamp((48-d)*.035,0,1);
  r=30+v*7+foam*58;g=80+v*10+foam*59;bl=97+v*13+foam*62}
- }else if(waterPass===5){
-  const u=tx/128-.5,f=viewS+d*U-(col-W*.5)*d/F*V+now*2.35;
-  const swell=sin(f*1.9+sin(18*u+f*.51)*1.4),edge=seaSmooth((Math.abs(u)-.04)/.43);
-  let k=swell*9;
-  if(d<95){
-   const eddy=sin(62*u+f*.68+1.7*swell)+sin(93*u-f*.37);
-   const wave=sin(f*6.1+eddy*1.6)+.7*sin(9.3*f+u*31+swell);
-   k+=seaSmooth((95-d)/83)*(wave*7+eddy*5+seaSmooth((wave-1.42)/.3)*(42+edge*102))
+ }else if(waterPass===5||tw===2048&&c>>>24===3){
+  const lateral=(col-W*.5)*d/F,X=viewX+d*V+lateral*U,S=viewS+d*U-lateral*V;
+  const u=waterPass===5?tx/128-.5:(X-riverX(S))/12;
+  const side=Math.max(0,X-1965)*seaSmooth((S-1840)/70)+Math.max(0,X-1995)*(1-seaSmooth((Math.abs(S-1490)-42)/22));
+  const f=S+side+now*2.35+.44*sin(.87*X+.32*S+now*.68),edge=seaSmooth((Math.abs(u)-.13)/.37);
+  const swell=sin(1.34*f+1.2*sin(17*u+.67*f)),lane=sin(u*64+1.7*sin(f*.6+12*u)+.62*swell);
+  let k=9*swell+3.5*lane;
+  if(d<110){
+   const ripple=sin(f*5.35+2.8*lane)+.71*sin(8.9*f+28*u+swell);
+   const drift=seaSmooth((lane-.62)/.38)*seaSmooth((swell+.26*sin(f*3.1+u*34)-.14)/.86);
+   k+=seaSmooth((110-d)/92)*(ripple*7+160*(seaSmooth((ripple-1.21)/.49)*(.21+.5*edge)+.57*drift))
   }
-  r=34+47*edge+k;g=99+63*edge+k;bl=117+50*edge+k
+  if(X>1100){r=9+13*edge+k;g=49+55*edge+k;bl=98+57*edge+k}
+  else{r=40+49*edge+k;g=114+42*edge+k;bl=155+22*edge+k}
  }else if(waterPass===3){
   const side=(col-W*.5)*d/F,X=viewX+d*V+side*U,Z=-viewS-d*U+side*V;
   const wave=sin(4.2*X+9*Z+now*1.3)+.48*sin(8*X-16*Z+now);
@@ -221,19 +225,59 @@ function rasterTri(b,i,j,k){
   r=(tint*(79+((grass&255)*.87-79)*detail)+shade*(102+grit)+exposed*(91+((slate&255)-97)*.61*broad))*(1-frost)+(196+grain)*frost;
   g=(tint*(93+((grass>>8&255)*.87-93)*detail)+shade*(81+grit)+exposed*(101+((slate>>8&255)-100)*.61*broad))*(1-frost)+(215+grain)*frost;
   bl=(tint*(58+((grass>>16&255)*.87-58)*detail)+shade*(63+grit)+exposed*(111+((slate>>16&255)-104)*.61*broad))*(1-frost)+(231+grain)*frost;
+  if(X>304&&X<943&&S> -48&&S<1040){
+   const edge=seaSmooth(Math.min(X-304,943-X,S+48,1040-S)/32)*(1-exposed)*(1-frost);
+   const mix=seaSmooth(.5+.25*(sin(X*.052+S*.033)+cos(S*.048-X*.017)+patch*.012));
+   let road=Math.min(Math.abs(X-528-34*sin(S*.014)),Math.abs(S-131-13*sin((X-602)*.024)*seaSmooth((Math.abs(X-602)-30)/56)));
+   road=Math.min(road,Math.abs(S-528-10*sin((X-687)*.039)*seaSmooth((Math.abs(X-687)-32)/54))+Math.max(0,Math.abs(X-650)-150),
+    Math.abs(X-748-19*sin((S-528)*.024))+Math.max(0,Math.abs(S-657)-129));
+   if(X<566&&typeof wildlands!=='undefined')road=Math.min(road,wildlands.track(X,S));
+   const moss=exposed*(1-frost)*mix*seaSmooth(Math.min(X-304,943-X,S+48,1040-S)/32);
+   r*=1-.37*moss;g*=1-.17*moss;bl*=1-.47*moss;
+   const path=1-seaSmooth((road+.007*patch-1.75)/2.05);
+   r+=edge*(50+81*mix+grit*.2+path*(98-81*mix)-r);
+   g+=edge*(73+67*mix+grit*.2+path*(44-67*mix)-g);
+   bl+=edge*(33+31*mix+grit*.2+path*(45-31*mix)-bl)
+  }
+  if(X>1582&&X<2221&&S>1040&&S<2128){
+   const edge=seaSmooth(Math.min(X-1582,2221-X,S-1040,2128-S)/32);
+   const scrub=seaSmooth(.44+.0106*patch+.22*sin(X*.099+S*.061)+.16*cos(S*.073));
+   const bank=1-seaSmooth((Y-.006*(S-1040)+grit*.0024-8.6)/2.8);
+   const stripe=15*sin(Y*1.57+.4*sin(X*.36))+20*cos(Y*.39)+.32*(slate&255);
+   r+=edge*((1-exposed)*((228-69*scrub)*(1-bank)+104*bank+grit*.28)+exposed*(139+stripe)-r);
+   g+=edge*((1-exposed)*((180-43*scrub)*(1-bank)+112*bank+grit*.28)+exposed*(63+stripe)-g);
+   bl+=edge*((1-exposed)*((104-44*scrub)*(1-bank)+48*bank+grit*.28)+exposed*(28+stripe)-bl)
+  }
+  if(X>1582&&X<2221&&S>1040&&S<2128){
+   const track=(1-exposed)*(1-seaSmooth((Math.abs(S-1444-.37*(X-1605)-13*sin((X-1605)*.044))-1.4)/1.9));
+   r+=track*(171-r);g+=track*(114-g);bl+=track*(60-bl)
+  }
   if(X>304&&X<1582&&S>1040&&S<2128){
    const edge=seaSmooth(Math.min(X-304,1582-X,S-1040,2128-S)/48);
    const band=X+32*sin(S*.017)+.2*patch,warm=seaSmooth((band-376)/328),sand=seaSmooth((band-808)/258);
-   const river=1-seaSmooth((Math.abs(X-437-42*sin(.014*S)-11*cos(.041*S))-2.3)/1.7);
    const dry=Math.abs(S-1430-.39*(X-930)-34*sin(.021*X)-9*(sin(S*.016)+.46*cos(X*.039+S*.026)));
    const shadow=.76+.24*seaSmooth((dry-2)/8);
    const relief=patch*.29+grit*.176+(d<48?8*sand*sin(X*4.2+S*2.8+2*sin(S*.74))*(1-seaSmooth((d-12)/36)):0);
    const ice=Math.max(frost,(1-warm)*seaSmooth((patch-13)/69));
    const rock=(slate&255)*.31+10*sin(Y*2.2);
-   const soil=(1-river)*(1-ice),flat=soil*(1-exposed),crag=soil*exposed;
-   r+=edge*(shadow*(flat*(138+36*warm+65*sand+relief)+crag*(74+82*warm+rock)+(1-river)*ice*217+river*57)-r);
-   g+=edge*(shadow*(flat*(159-24*warm+54*sand+relief)+crag*(90-9*warm+rock)+(1-river)*ice*235+river*118)-g);
-   bl+=edge*(shadow*(flat*(172-89*warm+32*sand+relief)+crag*(100-56*warm+rock)+(1-river)*ice*245+river*135)-bl)
+   const soil=1-ice,flat=soil*(1-exposed),crag=soil*exposed;
+   r+=edge*(shadow*(flat*(138+36*warm+65*sand+relief)+crag*(74+82*warm+rock)+ice*217)-r);
+   g+=edge*(shadow*(flat*(159-24*warm+54*sand+relief)+crag*(90-9*warm+rock)+ice*235)-g);
+   bl+=edge*(shadow*(flat*(172-89*warm+32*sand+relief)+crag*(100-56*warm+rock)+ice*245)-bl)
+  }
+  if(X>1490&&X<1638&&S>1040&&S<2128){
+   const f=(1-seaSmooth((Math.abs(X-1572+10*sin(S*.036)+5*cos(X*.081+S*.066))-8)/72))*seaSmooth(Math.min(S-1040,2128-S)/38);
+   const dust=patch*.32+grit*.19,stone=.27*(slate&255)+16*cos(Y*1.34);
+   r+=f*((226+dust)*(1-exposed)+(138+stone)*exposed-r);
+   g+=f*((170+dust)*(1-exposed)+(62+stone)*exposed-g);
+   bl+=f*((92+dust)*(1-exposed)+(32+stone)*exposed-bl)
+  }
+  if(X>369&&X<938&&Math.abs(S-1040)<82){
+   const snow=seaSmooth((Y-45+.1*patch+8*sin(X*.051+S*.04))/68)*(1-.65*exposed);
+   const f=(1-seaSmooth((Math.abs(S-1040+5*sin(X*.08))-8)/69))*seaSmooth(Math.min(X-369,938-X)/98);
+   r+=f*((122-23*exposed)*(1-snow)+215*snow+grit*.21-r);
+   g+=f*((120-13*exposed)*(1-snow)+230*snow+grit*.21-g);
+   bl+=f*((80+35*exposed)*(1-snow)+236*snow+grit*.21-bl)
   }
   r*=light;g*=light;bl*=light
  }else if(tw===2048){
@@ -247,12 +291,7 @@ function rasterTri(b,i,j,k){
  let grain=(fine-94)*.21*clamp(1.37-d*.065,0,1);
  // Smooth the road edge between coarse samples.
  trail=((r*(1-px)+(m&255)*px)*(1-py)+((a&255)*(1-px)+(e&255)*px)*py)/255;
- if(type===4||type===3){
- let wave=sin(tx*.57+ty*.91+now*1.1)+sin(tx*1.07+ty*1.6+now*.7);
- let crest=Math.max(0,wave-.92),sea=type===4;
- r=(sea?29:22)+wave*6+crest*52;g=(sea?82:103)+wave*10+crest*49;bl=(sea?111:107)+wave*11+crest*43;
- lgt+=.43+Math.max(0,grain)*.012;
- }else{
+ {
  let rock=type===2||lgt<.09;
  let soil=rock?textures.slate[cell]:textures.mud[cell],leaf=textures.leaves[cell],grass=textures.grass[cell];
  let mix=rock?1:clamp(trail+(fine-94)*.0028,0,1);

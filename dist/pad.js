@@ -51,6 +51,7 @@ function padMenu(dt,x,y,hit,first){
  const dir=raw&&(raw!==p.dir||p.repeat<=0)?raw:0;
  if(dir)p.repeat=raw===p.dir ? .14 : .38;
  p.dir=raw;
+ if(typeof touchLayout!=='undefined'&&touchLayout.open){if(hit(1))touchLayout.cancel();return}
  if(typeof journeys!=='undefined'&&journeys.open){journeys.pad(dir,hit);return}
  if(mode==='inventory'){
   if(hit(1)||hit(9))satchel.close();

@@ -178,7 +178,16 @@ function markMire(c,full,p){
 function regionName(x,s){
  const a=isleAt(x,s);
  if(a&&reef(a,x,s)>=0)return L(a.en,a.ka);
- const n=sector(x,s);if(n===5)return L('Sector 5 · Arctic Lakes','სექტორი 5 · არქტიკული ტბები');if(n)return L('Sector ','სექტორი ')+n;
+ const n=sector(x,s);
+ if((n===1||n===8)&&typeof wildlands!=='undefined'){
+  for(const site of wildlands.names){
+   const radius=site.id==='twins'?51:site.id==='oasis'?52:site.id==='sunscorch'?82:38;
+   if((site.x-x)**2+(site.s-s)**2<radius*radius)return L(site.en,site.ka)
+  }
+ }
+ if(n===1)return Math.hypot(x-748,s-812)<54?L('Salkhino Keep','სალხინოს ციხე'):L('Elderspire Valleys','ელდერსპაირის ხეობები');
+ if(n===8)return L('Sector 8 · Two Rivers','სექტორი 8 · ორი მდინარე');
+ if(n===5)return L('Sector 5 · Arctic Lakes','სექტორი 5 · არქტიკული ტბები');if(n)return L('Sector ','სექტორი ')+n;
  if(mireDepth(x,s)>0)return L('Tkashmafa’s Mire','ტყაშმაფას ჭაობი');
  if(x<shoreX(s)+8)return L('Black Sea Coast','შავი ზღვის სანაპირო');
  if(s>817)return s<862?L('White Pass','თეთრი უღელტეხილი'):s<905?L('Lake of the Tur','ჯიხვების ტბა'):x< -32?L('Highland Crown','მთის გვირგვინი'):L('Amirani’s vault','ამირანის მღვიმე');
@@ -1015,6 +1024,7 @@ function addRegions(){
  if(typeof indexIce==='function')indexIce();
  buildCrossings();
  makeKingdom();makeCanyon();buildMartviliHomes();makeCoast();riverDetails();riverMarkers();buildWinter();buildCrown();buildPastures();buildMire();plantIsles();
+ if(typeof wildlands!=='undefined')wildlands.build();
  // Bake static architectural materials once, keeping local transforms and
  // separate articulated doors. Avoid a draw call for every stone or candle.
  for(let o of structures){
@@ -1060,6 +1070,7 @@ function resolveBarriers(p,ox,os){
 }
 function renderStructures(indoor=false){
  if(!indoor)drawMire();
+ if(!indoor&&typeof wildlands!=='undefined')wildlands.draw();
  const soft=typeof gpu==='undefined'||!gpu;
  for(let o of structures){if(indoor&&!o.palace&&o.g.name!=='Ksani Royal Palace · interior'&&(U>-.2||viewS>99||Math.abs(viewX+104)>8))continue;
  if(!indoor&&o.outline&&(viewX-o.x)**2+(viewS-o.s)**2>=buildingRange(soft)**2)continue;
@@ -1172,10 +1183,11 @@ function makeMountains(){
   const x=xs[i-1],s=ss[j-1],w=xs[i]-x,h=ss[j]-s;
   if(x<368&&s>=-96&&s<1088)continue;
   const rolling=x<624&&s<1344&&s>=-96;
-  const pitch=rolling||s>=-736&&s< -96&&x<880?8:16;
+  const riverTile=typeof wildlands!=='undefined'&&wildlands.riverTile(x,s,w,h);
+  const pitch=riverTile?4:rolling||s>=-736&&s< -96&&x<880?8:16;
   distant.push({x:x+w/2,s:s+h/2,r:Math.hypot(w,h)/2,w,h,
    mesh:terrainPatch(x,s,w,h,pitch),near:null,
-   detail(){return this.near??=terrainPatch(x,s,w,h,4)}})
+   detail(){if(pitch===4)return this.mesh;return this.near??=terrainPatch(x,s,w,h,4)}})
  }
 }
 const visibleLand=[];
@@ -1291,6 +1303,9 @@ function floorLevel(x,s){
  return s>1419&&s<1969&&typeof snowVillage!=='undefined'?snowVillage.level(x,s,ground):ground
 }
 function terrainLevel(x,s){
+ if(typeof wildlands!=='undefined'&&(x>304&&x<943||x>2000&&x<2040)){
+  const h=wildlands.deck(x,s);if(h!=null)return h
+ }
  if(typeof riverTour!=='undefined'&&x>104&&x<131){
   const y=riverTour.deck(x,s);if(y!=null)return y
  }
@@ -1628,7 +1643,7 @@ function embark(i){
  voyage={i,dir:i?-1:1,s:landings[i].s,side:0,speed:0,pull:0,stroke:0,look:0};
  keys={};player.speed=0;checkpoint();$('hud').classList.toggle('boating',true);
  $('bark').hidden=true;$('toast').textContent='';$('damage').style.opacity=0;
- $('leaveBoat').textContent=L('T · Return to shore','T · ნაპირზე დაბრუნება')
+ $('leaveBoat').textContent=touch?L('Return to shore','ნაპირზე დაბრუნება'):L('T · Return to shore','T · ნაპირზე დაბრუნება')
 }
 function landBoat(finish){
  if(voyage?.tour){riverTour.interact();return}
@@ -1988,7 +2003,7 @@ function seaTransfer(v,dt){
 function rowSea(v,dt){
  const b=v.boat,forward=clamp(+(keys.KeyW||keys.ArrowUp||0)-+(keys.KeyS||keys.ArrowDown||0)+stickY,-1,1);
  const steer=clamp(+(keys.KeyD||keys.ArrowRight||0)-+(keys.KeyA||keys.ArrowLeft||0)+stickX,-1,1);
- const boost=keys.ShiftLeft||keys.ShiftRight;
+ const boost=sprintHeld();
  const thrust=forward*(forward<0?2.85:b.turtle?2*fastRowSpeed:boost?fastRowSpeed:5.3)*(v.crew?1.14:1);
  b.speed+=(thrust-b.speed)*(1-Math.exp(-dt*(forward?1.36:1.95)));
  b.turn+=(steer*1.38-b.turn)*(1-Math.exp(-dt*6));
@@ -2013,7 +2028,7 @@ function rowSea(v,dt){
 }
 function swimSea(v,dt){
  heading+=dt*((keys.KeyC?1:0)-(keys.KeyQ?1:0))*1.98;
- let [x,z]=input(),p=player,pace=keys.ShiftLeft||keys.ShiftRight?3.6:2.32;
+ let [x,z]=input(),p=player,pace=sprintHeld()?3.6:2.32;
  const motion=Math.hypot(x,z);
  p.speed+=(pace*motion-p.speed)*(1-Math.exp(-dt*8));
  v.swim+=((pace>3&&motion?1:0)-v.swim)*(1-Math.exp(-dt*6));
@@ -2433,6 +2448,8 @@ function seaHud(v){
   v.edge>now?L('Turn or reverse to clear the obstacle','მოუხვიე ან გაცურე უკან'):L('W / S   Ride    ·    A / D   Steer    ·    E   Swim','W / S   ცურვა    ·    A / D   მოხვევა    ·    E   ჩამოსვლა');
  if(!v.motion&&!b&&!near)$('hint').textContent=L('E   Call sea turtle    ·    Shift   Butterfly','E   ზღვის კუს მოხმობა    ·    Shift   ბატერფლაი')+(home?L('    ·    Tab   Face boat','    ·    Tab   ნავისკენ გახედვა'):'');
  if(touch){
+  $('hint').textContent=v.motion?'':b?.turtle?(v.edge>now?L('Turn or reverse to clear the obstacle','მოუხვიე ან გაცურე უკან'):''):
+   b?L('Slide up to row faster','სწრაფად მოსასმელად აწიე ჯოისტიკი'):L('Slide up to swim faster','ასაჩქარებლად აწიე ჯოისტიკი');
   $('boatAction').textContent=!b&&!near?L('Turtle','კუ'):b?(land?L('Land','ნაპირი'):L('Dive','ჩახტომა')):L('Board','ასვლა');
   $('jumpAction').textContent=L('Dive','ჩახტომა');
   $('hud').classList.toggle('swimming',!b)

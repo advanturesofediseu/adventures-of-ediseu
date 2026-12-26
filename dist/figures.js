@@ -486,7 +486,7 @@ const walkerBuild={
 function onFoot(a){
  return !a.mounted&&a.mountBlend==null&&!a.traverse&&!a.flight&&!a.eagle&&!a.atSea&&!a.launch&&!a.dive&&
   !a.attack&&!a.dodge&&!a.guard&&!a.row&&!a.fireTask&&!a.revel&&a.dance==null&&a.song==null&&
-  !a.seat&&!a.petBear&&!a.petFox&&!a.petPenguin&&!a.fishing&&!a.reeling
+  !a.seat&&!a.petBear&&!a.petFox&&!a.petCat&&!a.catMeal?.kneel&&!a.petPenguin&&!a.fishing&&!a.reeling
 }
 // Stride length grows with speed. Blend the pose separately so steps keep
 // their cadence while the runner shifts weight into the first push-off.
@@ -1377,6 +1377,10 @@ function animateFigure(a,dt){
   r.head.rotation.y-=.09*a.listenBeat;
   r.torso.rotation.x+=.044*a.listenBeat
  }
+ if(a.petCat){
+  const f=a.petCat.cat;
+  crouchForPet(r,a,strokeMix(a.petCat.stroke),f.y+.53*villageCats.designs[f.id][5])
+ }
  if(a.petPenguin)crouchForPenguin(r,a);
  if(a.fishing||a.reeling)anglerPose(r,a.fishing||a.reeling);
  if(a.eagle)carriedPose(r,a.eagle);
@@ -1441,6 +1445,7 @@ function animateFigure(a,dt){
  root.rotation.set(pitch,pi+a.angle,a.fall*1.48+roll,'YXZ');
  root.scale.setScalar(scale);root.updateMatrixWorld();
  if(a.petBear)strokeBear(r,a.petBear);
+ if(a.petCat)villageCats.stroke(r,a.petCat);
  if(a.petFox)strokeFox(r,a.petFox);
  if(a.petPenguin)strokePenguin(r,a.petPenguin);
  if(a.fishing||a.reeling)drawFishingRod(r,a.fishing||a.reeling);

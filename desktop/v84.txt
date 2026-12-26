@@ -1,0 +1,4 @@
+Touch controls
+Slide the left stick up to the runner to sprint, gallop or fly faster. Drag on the right to look around. Pull back or lift your thumb to stop sprinting.
+Tap Eagle to call your eagle and Land to come down. Nearby villagers now have a Tap to talk prompt with their name. River landings and winter objectives use the same space.
+Also corrected carried children’s clearance at the polar hearth.

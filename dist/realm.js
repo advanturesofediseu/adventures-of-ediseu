@@ -103,10 +103,23 @@ function terraceHeight(x,s,y){
  return y+(surface-y)*influence*cave*bridge*seaSmooth((bank-7)/3.6)
 }
 function altitude(x,s,ungraded=false){
+ const y=regionalHeight(x,s,ungraded);
+ if(x>320&&x<565&&s>932&&s<=2128&&typeof wildlands!=='undefined')return wildlands.meltGrade(x,s,y);
+ return x>99&&x<602&&s>10&&s<780&&typeof wildlands!=='undefined'?wildlands.passGrade(x,s,y):y
+}
+function regionalHeight(x,s,ungraded=false){
  const y=originalAltitude(x,s,ungraded);
+ if(typeof wildlands!=='undefined'){
+  if(x>580&&x<838&&s>980&&s<1104){
+   const base=s>1040&&typeof easternPass!=='undefined'?easternPass.grade(x,s,y):s<1040?wildlands.grade(x,s,y,false):y;
+   return wildlands.runOff(x,s,base)
+  }
+  if(wildlands.inValley(x,s))return wildlands.grade(x,s,y,false);
+  if(wildlands.inGold(x,s))return wildlands.grade(x,s,y,true)
+ }
  if(x>304&&x<1582&&s>1040&&s<2128&&typeof easternPass!=='undefined')return easternPass.grade(x,s,y);
  const bed=s>961&&s<1112&&x>64&&x<162&&typeof headwaters!=='undefined'?headwaters.grade(x,s,y):y
- return s>300&&s<1018&&x>46&&x<152&&typeof riverTour!=='undefined'?riverTour.grade(x,s,bed):bed
+ return s>=-52&&s<1018&&x>46&&x<152&&typeof riverTour!=='undefined'?riverTour.grade(x,s,bed):bed
 }
 function originalAltitude(x,s,ungraded=false){
  if(x< -448||x>304||s>1040)return newHeight(x,s);
@@ -190,7 +203,9 @@ async function initRealm(){
  };
  await yieldStage(15);makeLand();for(let key of Object.keys(art))delete art[key];await yieldStage(35);
  // Retain the previous release’s placement seed independently of texture resolution.
- seed=2141995312;createScenery();pubBoard();addRegions();snowVillage.build();await yieldStage(50);landscape3();
+ seed=2141995312;createScenery();pubBoard();addRegions();snowVillage.build();
+ if(typeof villageCats!=='undefined')villageCats.build();
+ await yieldStage(50);landscape3();
  // Reuse these same trees for the first walk through the woods.
  for(const j of [0,1,2,10]){
   await yieldStage(55+Math.round(j*.6));
@@ -236,14 +251,15 @@ function makeLand(){
  if(fort>.8){path=.84;leaves=0;type=2}
  if(sea>10&&sea<76){leaves=Math.max(leaves,.84)}
  if(canyon>.6&&bank<8)type=3;
- if(type===3&&s>=300&&s<=984&&typeof riverTour!=='undefined')type=2;
+ if(type===3&&s>=-52&&s<=984&&typeof riverTour!=='undefined')type=2;
  // The raised snow shelf and vertical cliff have their own water surfaces.
  if(s>984&&s<1076&&x>65&&x<161&&(type===3||type===2))type=0;
- if(s>680&&!type){
+ if(s>605&&!type){
   let coverage=clamp(winterMix(x,s)+.24*w-.05,0,1);
-  if(coverage>.03&&s>684){type=1;leaves=coverage;light=clamp(.85+.105*w+.036*rng()-(Math.abs(u-1.14)<.18?.1:0),.48,.97)}
+  if(coverage>.03){type=1;leaves=coverage;light=clamp(.85+.105*w+.036*(s>684?rng():.5)-(Math.abs(u-1.14)<.18?.1:0),.48,.97)}
  }
  if(x>304||s>1040){let k=seaSmooth(Math.max(x-304,s-1040)/36);path*=1-k;if(type!==1)leaves*=1-k;if(k>.48&&sea>9&&type!==1)type=0}
+ if(x>100&&x<368&&s>65&&s<688&&typeof wildlands!=='undefined')path=Math.max(path,clamp((3.5-wildlands.track(x,s)-w)*1.13,0,1));
  terrain[n++]=(path*255)|((leaves*255)<<8)|((light*255)<<16)|(type<<24)
  }}
 }
@@ -268,6 +284,7 @@ function createScenery(){
   return
  }
  if((j<=2||j>=6)&&x>80&&x<201&&s>260&&s<507&&martviliLots.some(a=>Math.abs(s-a.s)<a.w/2+1.35&&Math.abs(x-a.x)<a.d/2+3.15))return;
+ if((j<=2||j>=6)&&x>99&&typeof wildlands!=='undefined'&&wildlands.track(x,s)<6.7)return;
  if(!winter&&s>689&&(winterRoad(x,s)<5.3||s>717&&j!==3&&j!==4))return;
  if(j<=2&&(Math.abs(x-157)<12&&Math.abs(s-430)<23||Math.abs(s-338)<40&&x<shoreX(s)+39)||j>=6&&j<=8&&(x<shoreX(s)+8||Math.abs(x-157)<8&&Math.abs(s-430)<20))return;
  // Open water, a narrow walking route and a clearing under the sun wheels.
@@ -598,6 +615,14 @@ function horizon(yaw){
  frame.data.set(ctx.getImageData(0,0,W,H).data);
 }
 let stillKey='',staticColor,staticDepth;
+// Render outside the software terrain cache so the river and animals keep
+// moving even while the player holds the camera still.
+function drawMovingScenery(indoor){
+ if(indoor)return;
+ if(typeof riverTour!=='undefined')riverTour.water();
+ if(typeof wildlands!=='undefined')wildlands.water();
+ if(typeof villageCats!=='undefined')villageCats.draw()
+}
 function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  U=cos(yaw);V=sin(yaw);
  viewX=x-zoom*V+shoulder*U;viewS=s-zoom*U-shoulder*V;
@@ -623,7 +648,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
    (((cam.fog>>8&255)*v+(200-82*nightMix)*mireMix)<<8)|
    (((cam.fog>>16&255)*v+(153-58*nightMix)*mireMix)<<16)
  }
- if(typeof gpu!=='undefined'&&gpu){gpu.begin(yaw);if(!indoor||U<-.2&&viewS<=99&&Math.abs(viewX+104)<8&&x< -94&&x> -114){drawMountains();drawVillage(zoom,shoulder)}renderStructures(indoor);if(!indoor&&typeof riverTour!=="undefined")riverTour.water();drawMartviliResidents();return}
+ if(typeof gpu!=='undefined'&&gpu){gpu.begin(yaw);if(!indoor||U<-.2&&viewS<=99&&Math.abs(viewX+104)<8&&x< -94&&x> -114){drawMountains();drawVillage(zoom,shoulder)}renderStructures(indoor);drawMovingScenery(indoor);drawMartviliResidents();return}
  // Reuse the static valley between curtain updates on software rendering.
  const skyRate=auroraStrength()?8:.45;
  let cacheable=mode==='play'?(!shower&&!player.speed&&!combat):!(typeof descent!=='undefined'&&descent);
@@ -640,7 +665,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  }
  stillKey=view
  }
- setHaze(true);if(!indoor&&typeof riverTour!=="undefined")riverTour.water();drawMartviliResidents()
+ setHaze(true);drawMovingScenery(indoor);drawMartviliResidents()
 }
 function characterPass(cast,dt,show=null){
  const cameraHeight=cam.y;
@@ -726,12 +751,24 @@ function paintWorld(dt){
  p.anglingPan=(p.anglingPan||0)+((p.fishing||p.reeling?1:0)-(p.anglingPan||0))*(1-Math.exp(-dt*6));
  if(p.anglingPan<.001)p.anglingPan=0;
  shoulder+=.95*p.anglingPan;height+=.45*p.anglingPan;
- if(p.petPenguin){
+ if(p.petPenguin||p.petCat){
   // Look past the cloak at hand height, without changing the player's heading.
-  const w=strokeMix(p.petPenguin.stroke),a=-p.angle-heading-.98;
+  const w=strokeMix((p.petCat||p.petPenguin).stroke),a=-p.angle-heading-.98;
   cameraYaw+=Math.atan2(sin(a),cos(a))*w;
   shoulder+=(.39-shoulder)*w;
   height+=(1.32-height)*w;zoom+=(3.18-zoom)*w
+ }
+ // Widen over one shoulder while Saba feeds the cat. Leave mouse look
+ // live and release the framing as soon as Ediseu walks away.
+ const visit=typeof villageCats!=='undefined'?villageCats.active:null;
+ const wanted=visit?.pan&&!visit.moved&&visit.phase!=='trail'?visit.pan:0;
+ if(wanted||p.catPan){
+  p.catPan=(p.catPan||0)+(wanted-(p.catPan||0))*(1-Math.exp(-dt*5));
+  if(Math.abs(p.catPan)<.002)p.catPan=0;
+  const w=Math.abs(p.catPan);
+  shoulder+=1.1*p.catPan-shoulder*w;
+  cameraYaw-=.53*p.catPan;
+  height+=(1.87-height)*w;zoom+=(3.36-zoom)*w
  }
  if(p.bearView&&!p.eagle){
   const {w,side}=p.bearView;

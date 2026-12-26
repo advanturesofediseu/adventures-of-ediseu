@@ -179,8 +179,8 @@ function innTick(t,dt,draw){
  if(!draw)return;
  paintInn(t,Math.min(.12,now-lastDraw));lastDraw=now;
  $('zone').textContent=ramName();$('task').textContent=L('Gates · Bartender','გეითსი · მედუქნე');
- const label=atExit(t)?L('Leave pub','გასვლა'):atCounter(t)?L('Free beer','უფასო ლუდი'):L('Talk','საუბარი');
- $('boatAction').textContent=label;
+ const label=atExit(t)?L('Leave pub','გასვლა'):atCounter(t)?L('Free beer','უფასო ლუდი'):'';
+ $('boatAction').textContent=t.pour&&!atExit(t)?'':label;
  $('hint').textContent=t.pour?L('Gates is pouring…','გეითსი ლუდს ასხამს…'):atCounter(t)||atExit(t)?(touch?'':'E   ')+label:L('Walk to the bar for a free beer','უფასო ლუდისთვის დახლთან მიდი')
 }
 const oak=ink('soils',642,650,1234,1234,.04,0xaf794c),walnut=paint(0x452615),copper=paint(0xcb8544,.43),ale=paint(0xdd8a17,.36),cream=paint(0xffecbc);

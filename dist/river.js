@@ -26,6 +26,12 @@ const riverTour=(()=>{
  // The surface ends *inside* the bank to avoid bright vertical seams.
  function grade(x,s,y){
   const d=Math.abs(x-center(s)),w=width(s),h=level(s);
+  if(s<306&&d<w+3){
+   // Keep the lower Ksani reach under the same moving surface as the tour.
+   const bed=h-.46+.86*seaSmooth((d-3.35)/2.35);
+   y=mix(bed,y,(d-w)/3);
+   if(s<=300)return y
+  }
   if(s>994){
    const k=seaSmooth((1018-s)/3);
    return mix(y,Math.min(y,h-1.25),k*seaSmooth((w-d-1)/4))
@@ -63,7 +69,7 @@ const riverTour=(()=>{
   channels.length=0;
   atlasSize.current=[128,128];textures.current={w:128,h:128,data:new Uint32Array(128*128).fill(0xff90813b)};
   const water=ink('current',0,0,127,127);
-  for(let a=300;a<1021;a+=32){
+  for(let a=-52;a<1021;a+=32){
    const length=Math.min(32,1021-a),g=joint(null,'Highland current');
    grid(g,'Meltwater',water,4,length*2,(u,v)=>{
     const s=a+v*length;
@@ -89,7 +95,7 @@ const riverTour=(()=>{
   }
  }
  function water(){
-  if(viewS< -60||viewS>1380||Math.abs(viewX-100)>415)return;
+  if(viewS< -110||viewS>1380||Math.abs(viewX-100)>415)return;
   for(const a of channels){
    const q=locationOf(a,viewRiver0);
    if(q.s>=-32&&q.s<(gpu?365:203)&&Math.abs(q.x)<Math.max(0,q.s)*W/(2*F)+42)drawTree(a.g)
@@ -242,7 +248,7 @@ const riverTour=(()=>{
   if(voyage.crew&&saba)seaPosition(saba,b);
   if(b.s<=end){
    b.state='landed';b.speed=b.pull=b.timer=0;
-   $('leaveBoat').style.display='';$('leaveBoat').textContent=L('E · Step ashore','E · ნაპირზე გადასვლა')
+   $('leaveBoat').style.display='';$('leaveBoat').textContent=touch?L('Step ashore','ნაპირზე გადასვლა'):L('E · Step ashore','E · ნაპირზე გადასვლა')
   }else oarSound(b,prior,voyage.crew)
  }
  function draw(){

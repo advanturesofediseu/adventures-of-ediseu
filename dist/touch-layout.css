@@ -1,0 +1,83 @@
+/* The safe-area probe is independent of camera cropping and menu visibility. */
+.touch-bounds{position:fixed;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);visibility:hidden;pointer-events:none}
+.touch-placed #touch #actions{display:contents}
+.touch-placed #hud.boating #actions{display:none!important}
+.touch-placed .touch-position{
+ position:absolute!important;left:var(--tx)!important;top:var(--ty)!important;bottom:auto!important;right:auto!important;
+ width:var(--tw)!important;height:var(--th)!important;min-height:0!important;max-width:none!important;
+ font-size:var(--tf)!important;transform:translate(-50%,-50%)!important;touch-action:none
+}
+.touch-placed #hud #bagHud #openBag{width:100%;height:100%;padding:0 .4em;gap:.42em;justify-content:center;white-space:nowrap}
+.touch-placed #elixirTime{position:absolute;bottom:105%;right:0}
+.touch-placed #actions button{pointer-events:auto}
+.touch-placed #hud #actions button:lang(ka){font-size:calc(var(--tf)*.83)!important}
+.touch-placed #hud :is(#tapAction,#gatherNode,#leaveBoat){white-space:normal;padding:.18em .78em;line-height:1.1;overflow-wrap:anywhere}
+.touch-placed #hud.inn #boatAction{width:calc(var(--tw)*1.7)!important;left:clamp(calc(var(--tw)*.85),var(--tx),calc(100% - var(--tw)*.85))!important;min-width:0;border-radius:25%;padding:.2em}
+.touch-placed #hud.atSea #actions button{min-width:0}
+.touch-placed #hud #actions #boatAction{line-height:1.03;overflow-wrap:anywhere}
+.touch-placed #hud #actions #boatAction:lang(ka){line-height:1.16}
+#touchEditor{
+ position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;
+ border:none;padding:0;overflow:hidden;isolation:isolate;touch-action:none;
+ color:#fff1c8;font:600 15px/1.18 Georgia,Kartuli,serif;
+ background:linear-gradient(180deg,#190b02a6,transparent 48%,#13060380),radial-gradient(ellipse,#21160744,#0a0705b0),url(river.webp) center/cover
+}
+#touchEditor::backdrop{background:#100904}
+#touchEditor button{font:inherit;color:inherit;text-shadow:0 1px 3px #120700}
+#touchEditor .touch-sample{
+ display:grid;place-items:center;border:1px solid #e5bd72ab;border-radius:50%;padding:0;
+ background:#190e06b8;box-shadow:inset 0 0 7px #1408008f,0 1px 4px #0e060646;
+ cursor:grab;font-weight:600
+}
+#touchEditor .touch-sample:lang(ka){font-size:calc(.83*var(--tf))!important}
+#touchEditor .touch-sample[data-slot=KeyJ]{background:#7b160cd1}
+#touchEditor :is([data-slot=tapAction],[data-slot=gatherNode],[data-slot=bagHud]){border-radius:2px;white-space:pre-wrap}
+#touchEditor [data-slot=stick]{background:#120b0570}
+#touchEditor [data-slot=stick] i{display:block;width:45%;aspect-ratio:1;border:1px solid #efddbc;border-radius:50%;background:#f6df9b66}
+.sample-runner{position:absolute;top:-62%;left:50%;width:42%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;display:grid;place-items:center;border-radius:50%;background:#241708a8;border:1px solid #e5bd72ab}
+.sample-runner svg{width:76%;height:76%}
+.sample-runner:after{content:"";position:absolute;top:125%;width:28%;height:28%;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(-45deg)}
+#touchEditor [aria-pressed=true]{
+ z-index:1;border-color:#ffe39d;outline:1px solid #f9c165;outline-offset:4px;
+ box-shadow:0 0 17px #ffb03988,inset 0 0 12px #b67a2666;color:#fffced
+}
+#touchEditor [aria-pressed=true] .sample-runner{color:#ffe6a2;border-color:#fbd785}
+#touchEditor .layout-tools{
+ position:absolute;z-index:2;inset:0 0 auto;padding:calc(6px + env(safe-area-inset-top)) max(3%,env(safe-area-inset-right)) 9px max(3%,env(safe-area-inset-left));
+ text-shadow:0 2px 2px #140601;background:linear-gradient(#100904ed,#1f0e06c4 66%,transparent);
+ transition:opacity .12s;pointer-events:none
+}
+#touchEditor.moving .layout-tools{opacity:.22}
+#touchEditor .layout-tools.lower{top:auto;bottom:0;padding-block:8px calc(6px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#1f0e06cd 25%,#110802f5)}
+#touchEditor .layout-tools :is(input,button){pointer-events:auto}
+.layout-tools header,.layout-size,.layout-size label{display:flex;align-items:center;justify-content:center}
+#touchEditor .layout-tools header{position:relative;justify-content:space-between;width:100%;margin:0 auto}
+.layout-tools h2{
+ margin:0;letter-spacing:.075em;font:800 clamp(18px,3vw,32px)/1.1 Cinzel,Kartuli,Georgia;
+ text-align:center;color:#ffe5a8;text-transform:uppercase
+}
+.layout-tools h2:after,.layout-tools h2:before{content:'◆';display:inline-block;font-size:.4em;color:#eab556;vertical-align:middle;margin:0 1.2em}
+#touchEditor .layout-tools button{
+ border:1px solid #b48949;color:#f1daaa;background:#1b0f09b5;min-height:36px;
+ font-size:clamp(12px,1.7vw,17px);padding:.38em 1em
+}
+#touchEditor header button{min-width:12%;font-variant:small-caps;letter-spacing:.055em}
+#touchEditor button[data-act=save]{background:linear-gradient(#8c4421,#60220f);border-color:#ffda8c;color:#fff2d4}
+#touchEditor .layout-tools button:active{background:#985324}
+.layout-size{gap:clamp(5px,1.4vw,19px);margin-top:3px;flex-wrap:wrap}
+.layout-size label{gap:.6em;font-size:clamp(13px,1.8vw,17px)}
+.layout-size input{width:clamp(94px,22vw,310px);accent-color:#f1bf64;height:34px;margin:0;touch-action:none;cursor:ew-resize}
+.layout-size output{color:#ffda89;font-variant-numeric:tabular-nums;min-width:3em}
+#touchEditor .layout-tools button.layout-name{border:none;padding-inline:.4em;color:#ffe8b2;background:transparent;min-width:6em}
+#touchEditor .layout-name:after{content:" ◆";color:#cca25e;font-size:.65em;vertical-align:middle}
+#touchEditor .layout-tools [data-act=flip]{font-size:21px;padding:.05em .45em}
+#touchEditor .layout-tools p{font-weight:400;margin:3px 0;text-align:center;color:#eed6ae;font-size:clamp(12px,1.6vw,16px)}
+@media(max-width:540px){
+ #touchEditor .layout-tools button{padding:.3em .65em}
+ .layout-tools h2{font-size:16px}.layout-tools h2:after,.layout-tools h2:before{display:none}
+ .layout-size{gap:4px}.layout-size label{gap:4px}.layout-size input{width:24vw}
+}
+@media(max-height:355px){
+ #touchEditor .layout-tools{padding-top:env(safe-area-inset-top)}
+ #touchEditor .layout-tools p{margin:1px 0}
+}

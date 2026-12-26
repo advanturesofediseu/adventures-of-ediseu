@@ -1,41 +1,190 @@
-// The illustrated sheet is sampled in the northern mountains, steppe, desert and sea.
-// Keep the game's zoom-independent typesetting, routes, player and markers.
+// The map is drawn from the player's original sheet. Only the illustration
+// is sampled. The surrounding panel and coordinate display are live UI.
 const easternPass=(()=>{
- let page,source,sea;
+ // Two camps in each dry sector, on surveyed terraces. The tent symbols,
+ // scenery and cat homes all use these same coordinates.
+ const camps=[
+  {x:518,s:1359,y:39.08},{x:847,s:1732,y:26.82},
+  {x:1023,s:1478,y:9.22},{x:1458,s:1544,y:13.54}
+ ];
+ const source=new Image();
+ source.onload=()=>{if(typeof wideAtlas!=='undefined'&&wideAtlas&&mode==='map')drawMap(true)};
+ source.src='atlas.webp';
+ // Paint the illustrated layer once. All live pins remain in world space.
+ // Source coordinates below include the frame of the original atlas.
+ let parchment;
+ function chart(){
+  if(parchment)return parchment;
+  const sheet=document.createElement('canvas');
+  sheet.width=source.naturalWidth;sheet.height=source.naturalHeight;
+  const c=sheet.getContext('2d');
+  c.drawImage(source,0,0);
+  let seed=1189;
+  const rand=()=>(seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296;
+  c.lineJoin=c.lineCap='round';
+  // Interpolate across the survey rules without reading back the canvas,
+  // including when the atlas loads from the desktop installer. Skip type.
+  function lift(x,y,n,vertical){
+   c.save();c.imageSmoothingEnabled=false;
+   if(vertical){
+    c.drawImage(source,x-1,y,1,n,x,y,6,n);
+    for(let j=0;j<6;j++){c.globalAlpha=(j+1)/7;c.drawImage(source,x+6,y,1,n,x+j,y,1,n)}
+   }else{
+    c.drawImage(source,x,y-1,n,1,x,y,n,6);
+    for(let j=0;j<6;j++){c.globalAlpha=(j+1)/7;c.drawImage(source,x,y+6,n,1,x,y+j,n,1)}
+   }
+   c.restore()
+  }
+  lift(466,221,756,true);lift(466,1008,218,true);
+  lift(762,221,808,true);lift(762,1060,167,true);lift(1061,221,500,true);
+  lift(1358,221,500,true);lift(466,721,595,false);
+  function line(d,ink,w=.9,fill){
+   const p=new Path2D(d);
+   if(fill){c.fillStyle=fill;c.fill(p)}
+   c.lineWidth=w;c.strokeStyle=ink;c.stroke(p)
+  }
+  function wash(x,y,w,h,color){
+   c.save();c.translate(x,y);c.scale(w,h);
+   const f=c.createRadialGradient(0,0,0,0,0,1);
+   f.addColorStop(0,color);f.addColorStop(1,color.slice(0,7)+'00');
+   c.fillStyle=f;c.fillRect(-1,-1,2,2);c.restore()
+  }
+  function icon(x,y,size,fn){
+   c.save();c.translate(x,y);c.scale(size,size);fn();c.restore()
+  }
+  function fir(){
+   line('M0 0V-4','#3c3d2b',1.1);
+   line('M0 -15L-3 -8L-1 -9L-4 -4L-2 -5L-5 -2L0 -1L5 -2L2 -5L4 -4L1 -9L3 -8Z','#323b2e',.65,'#536044');
+   line('M0 -14L-2 -9L0 -10L-3 -5L0 -7L-3 -3L0 -4','#e0eae4',.95)
+  }
+  function peak(){
+   line('M-30 7L-19 0L-17 -5L-11 -9L-7 -16L-5 -15L0 -24L7 -14L10 -13L15 -5L27 4L30 8','#465058',.91,'#bfcbd1');
+   line('M0 -23L5 -11L4 -7L11 -3L17 4L24 6L14 -5L8 -13Z','#596673',.63,'#77868e');
+   line('M-23 4L-12 -7L-7 -15L-5 -14L0 -23L1 -17L8 -11L3 -12L1 -9L-1 -15L-6 -6L-8 -8Z','#71808a',.46,'#f1f6f8');
+   line('M-2 -11L-5 -6L-4 -4L-11 3M4 -5L8 -2L11 3M-17 5L-11 0L-8 0','#53626b',.71);
+   for(let j=0;j<6;j++)line('M'+(3+j*1.6)+' '+(-16+j*2.3)+'l5 8','#565d66',.48)
+  }
+  // Drifts and forest fingers follow a broken contour below Highland Crown.
+  for(let j=0;j<60;j++){
+   const x=481+rand()*243,y=882+10*sin(x*.062)+14*rand();
+   if(Math.abs(x-673)<17)continue;
+   wash(x,y,16+rand()*25,13+rand()*17,j%3?'#c5d3ca5b':'#6978616b');
+   if(j%2===0)icon(x,y+9,.55+rand()*.46,fir)
+  }
+  for(let j=0;j<9;j++)wash(458+rand()*24,694+rand()*91,27,14,'#e4f5ff36');
+  for(const [x,y,z] of [[755,675,.65],[782,719,1.23],[818,737,.86],[851,748,1.01],[883,751,.68],[758,837,.91],[769,907,.69]]){
+   wash(x,y,36*z,16*z,'#d0dce7b1');icon(x,y,z,peak);wash(x,y+7,31*z,8*z,'#cdd6d8bd')
+  }
+  for(let j=0;j<21;j++)icon(778+rand()*48,882+rand()*50,.58+rand()*.34,fir);
+  function stream(d,w){
+   line(d,'#394849',w+1.7);line(d,'#588b8d',w);line(d,'#9cc4b9',.87)
+  }
+  for(const a of camps)icon(765+(a.x-304)*596/1278,724-(a.s-1040)*506/1088,.96,()=>{
+   wash(0,2,14,5,'#5b361f55');
+   for(const i of [-1,1])icon(i*5,i*2,i>0?.82:.61,()=>{
+    line('M-9 3L-8 -1L0 -9L8 -1L9 3L0 6Z','#462e1b',1.2,'#f1d092');
+    line('M-3 4L0 -3L3 4Z','#52321a',1,'#563a28');
+    line('M0 -9L8 -1L9 3L4 4Z','#673e25',.75,'#ad6234')
+   })
+  });
+  if(typeof wildlands!=='undefined'){
+   const inlet=wildlands.melt;
+   let channel='';
+   for(let s=inlet.lo;s<inlet.hi;s+=6){
+    const x=765+(wildlands.riverXAt(inlet,s)-304)*299/639;
+    channel+=(channel?'L':'M')+x+' '+(724+(1040-s)*506/1088)
+   }
+   stream(channel,2.6)
+  }
+  stream('M1540 521C1560 503 1573 519 1595 510',2.9);
+  stream('M918 702Q939 711 937 725T949 770Q933 781 944 793',3.5);
+  icon(947,766,1,()=>{
+   line('M-18 6L-14 -10L-7 -13L10 -11L14 1L19 8L8 5L-9 4Z','#404032',.93,'#766951');
+   line('M-16 4L-11 -7L-12 1M-1 -9L1 6M9 -9L13 4','#332e28',1.1);
+   for(const i of [-1,1])icon(i*5,0,1,()=>{
+    line('M-3 -11Q2 -6 -2 6L-5 9Q0 12 5 8Q2 7 3 -11Z','#456c73',.86,'#a2d8dd');
+    line('M-1 -10Q1 -2 -3 7M1 -10L2 2M-4 9L0 7L4 9','#f4ffff',1.36)
+   });
+   wash(0,9,20,6,'#e3f5efd9')
+  });
+  if(typeof wildlands!=='undefined')for(const a of wildlands.passes){
+   let trail='';
+   for(let x=a.x0;x<=a.x1;x+=3){
+    const y=724+(1040-wildlands.lane(a,x))*506/1088;
+    trail+=(trail?'L':'M')+(765+(x-304)*299/639)+' '+y
+   }
+   line(trail,'#513820ac',3.2);line(trail,'#d9b678',1.86)
+  }
+  function bridge(){
+   line('M-11 1L9 -3L11 2L-10 6Z','#473821',1,'#b69663');
+   for(let i=-8;i<11;i+=3)line('M'+i+' '+(1-.19*i)+'l1 4','#59442c',.81);
+   line('M-10 -2L9 -6M-10 -4L-9 4M9 -8L10 1','#563e29',1.2)
+  }
+  const road='M852 940Q876 952 913 958Q961 963 979 947T974 886';
+  line(road,'#705438',3);line(road,'#c6ac78',1.9);icon(944,957,.95,bridge);
+  function hut(){
+   line('M-6 -4L5 -4L5 1L-1 3L-6 1Z','#514128',.8,'#c7af78');
+   line('M-8 -4L-3 -10L4 -11L8 -5L-1 -2Z','#4d3924',.8,'#a16e3e');
+   line('M-8 -4L-3 -10L-1 -2Z','#624c30',.68,'#e5bd77');
+   line('M-4 1V-2M1 -3L4 -4','#523525',1.34)
+  }
+  for(const x of [882,978])for(const [u,v] of [[-6,-6],[7,-4],[0,3]])icon(x+u,948+v,.85,hut);
+  function ruin(){
+   for(const [x,h] of [[-8,11],[-2,6],[5,16]]){
+    line('M'+x+' 0v-'+h+'l5 -2v'+h+'Z','#3c3d2b',.92,'#a49773');
+    line('M'+(x+4)+' -2v-'+(h-2),'#6f644e',1.35)
+   }
+   line('M-10 1L-6 -2L-2 0L6 -4L11 -1','#535d35',2)
+  }
+  icon(1024,997,.98,ruin);icon(1006,925,.83,ruin);
+  // Keep the open desert legible between the dunes and the mesa.
+  for(let j=0;j<19;j++)wash(1357+rand()*18,260+rand()*367,12+rand()*11,22,'#c07f322d');
+  function palm(){
+   line('M0 1Q-2 -4 0 -10','#5a4323',1.23);
+   for(let i=-2;i<=2;i++)line('M0 -9Q'+(i*2)+' -15 '+(i*3.2)+' '+(-13+i*i*1.28),'#505a2d',1.76)
+  }
+  for(const [x,y] of [[1388,359],[1383,372],[1371,382],[1421,534],[1464,535],[1492,598],[1431,599],[1510,580],[1478,612]])icon(x,y,.8+rand()*.45,palm);
+  icon(1372,532,1,()=>{
+   line('M-9 0L1 -5L11 -2L4 3Z','#693c23',.88,'#af6739');
+   line('M-4 -1L-3 -24L0 -21L3 -26L4 -2L0 0Z','#582f23',.97,'#da9458');
+   line('M0 -21L3 -26L4 -2L0 0Z','#683921',.6,'#8b482e');
+   line('M6 3L14 1L12 6Z','#6e4020',.84,'#b37442')
+  });
+  icon(1565,479,1,()=>{
+   for(let j=-3;j<=3;j++)line('M'+(j*2.4)+' 0l2 -1','#f3da9f',1.75);
+   for(const i of [-1,1])icon(i*14,i*5,.93,()=>{
+    line('M-7 2L-1 -8L7 1L2 4Z','#714524',1,'#eed498');
+    line('M-1 -8L2 4L7 1Z','#713c22',.7,'#995431');
+    line('M-2 6L1 9M1 6L-2 9','#653e22',1);
+    line('M-1 7Q-4 5 0 2L1 7Z','#a44720',1,'#ffca63')
+   })
+  });
+  // Match the waypoint spelling of Salkhino using the same engraved o as Crown.
+  wash(983,862,11,10,"#281f12e0");
+  c.drawImage(source,644,783,14,15,976,855,14,15);
+  return parchment=sheet
+ }
+
  function atlas(c){
-  if(!source){
-   source=new Image();
-   source.onload=()=>{if(mode==='map'&&wideAtlas)drawMap(true)};
-   source.src='atlas.webp'
-  }
-  if(!source.naturalWidth)return;
-  if(!page){
-   page=document.createElement('canvas');page.width=1356;page.height=540;
-   const pen=page.getContext('2d');
-   pen.drawImage(source,21,12,1356,540,0,0,1356,540);
-   sea=document.createElement('canvas');sea.width=400;sea.height=542;
-   const water=sea.getContext('2d');
-   water.drawImage(source,21,554,400,542,0,0,400,542);
-   // Cover baked lettering with neighbouring water. Island names and
-   // waypoints are translated and drawn at screen resolution by wideMap.
-   for(const [x,y,w,h,from] of [[200,682,158,34,735],[40,849,170,34,897],[157,1070,205,26,918],[361,824,60,33,792]]){
-    water.drawImage(source,x,from,w,h,x-21,y-554,w,h)
-   }
-   // Feather the printed numerals into the local paper, so only the
-   // original game labels remain when the player zooms or pans.
-   for(const [x,y,dx,dy] of [[559,257,-57,0],[877,258,58,-2],[1197,269,56,0]]){
-    const layer=document.createElement('canvas');layer.width=82;layer.height=96;
-    const q=layer.getContext('2d'),fade=q.createRadialGradient(41,48,27,41,48,41);
-    q.drawImage(page,x-41+dx,y-48+dy,82,96,0,0,82,96);
-    q.globalCompositeOperation='destination-in';q.translate(41,48);q.scale(1,1.2);q.translate(-41,-48);
-    fade.addColorStop(0,'black');fade.addColorStop(1,'transparent');
-    q.fillStyle=fade;q.fillRect(0,0,82,96);pen.drawImage(layer,x-41,y-48)
+  if(!source.naturalWidth)return false;
+  c.save();c.translate(-1136,2128);c.scale(3996/1862,-2176/1012);
+  c.imageSmoothingEnabled=true;
+  c.drawImage(chart(),95,218,1862,1016,0,0,1862,1016);
+  if(opts.ka){
+   c.textAlign='center';c.textBaseline='middle';c.font='bold 23px Kartuli';
+   for(const [x,y,width,text] of [
+    [335,858,151,islands[2].ka],[194,1014,180,islands[1].ka],[316,1220,187,islands[0].ka],
+    [595,789,212,'მთის გვირგვინი'],[527,992,231,'ტყაშმაფას ჭაობი'],[671,1044,210,'მარტვილის კანიონი'],
+    [576,1187,189,'ქსნის ციხე'],[969,860,184,'სალხინოს ციხე'],[919,973,263,'ელდერსპაირის ხეობები']
+   ]){
+    const cy=Math.min(1211,y)-218;
+    c.fillStyle='#111e1c';c.fillRect(x-95-width/2,cy-17,width,y===1220?40:34);
+    c.fillStyle='#f8dfa5';c.fillText(text,x-95,cy,width-9)
    }
   }
-  c.save();c.translate(-1136,2128);c.scale(1,-1);
-  c.drawImage(page,0,0,2718,1088);
-  c.drawImage(sea,0,1088,801,1088);c.restore();
-  if(typeof polarBears!=='undefined')polarBearMarkers(c,true,null)
+  c.restore();
+  if(typeof polarBears!=='undefined')polarBearMarkers(c,true,null);
+  return true
  }
  // Fade relief to zero on the original shared edge samples.
  function grade(x,s,y){
@@ -52,7 +201,12 @@ const easternPass=(()=>{
   const shelf=seaSmooth((x-325)/134)*(1-seaSmooth((x-639)/425));
   const ridges=(1-Math.abs(sin(.047*x+.018*s+bend)))**2;
   const relief=(1-sand)*(30*shelf+10*ridges)+bench*(1-.23*sand)+sand*(12*dune+2*cos(.042*x-.09*s));
-  return y+blend*(relief*seaSmooth(braid/58)*(.27+.73*seaSmooth(ravine/26))-3*(1-seaSmooth(braid/10))-4*(1-seaSmooth(ravine/13)))
+  const h=y+blend*(relief*seaSmooth(braid/58)*(.27+.73*seaSmooth(ravine/26))-3*(1-seaSmooth(braid/10))-4*(1-seaSmooth(ravine/13)));
+  if(s>1325&&s<1766)for(const a of camps){
+   const r=(a.x-x)**2+(a.s-s)**2;
+   if(r<900)return h+(a.y-h)*(1-seaSmooth((Math.sqrt(r)-11)/19))
+  }
+  return h
  }
  const dens=Array.from({length:25},(_,i)=>({i,x:943+(i%5+.5)*127.8,s:1040+(Math.floor(i/5)+.5)*217.6,next:0,t:2}));
  let clock=0,rig,detail;
@@ -101,6 +255,10 @@ const easternPass=(()=>{
   for(let i=0;i<4;i++)oval3(rock,'Scree',paint(i%2?0x988470:0x746353),.6*sin(i*4),.03,.69*cos(i*3),.34,.27+.14*sin(7*i),.38,6,4);
   return [bakeScenery(tuft),bakeScenery(rock)]
  }
+ function byTent(x,s){
+  for(let i=0;i<camps.length;i++)if((camps[i].x-x)**2+(camps[i].s-s)**2<125)return true;
+  return false
+ }
  function draw(){
   if(viewS<990||viewX<250||viewX>1640||viewS>2180)return;
   detail??=plants();
@@ -110,6 +268,8 @@ const easternPass=(()=>{
    if(x<308||s<1044||s>2124||x>1578||x>944&&n<.85)continue;
    const d=Math.hypot(x-viewX,s-viewS);
    if(d>39||(x-viewX)*V+(s-viewS)*U< -2)continue;
+   if(x<550&&typeof wildlands!=='undefined'&&wildlands.shore(x,s,false)<2)continue;
+   if(byTent(x,s))continue;
    const mesh=detail[+(n>.54||x<439)];
    mesh.position.set(x,floorLevel(x,s),-s);mesh.rotation.y=n*7;
    mesh.scale.setScalar((.96+.45*n)*seaSmooth((39-d)/10));mesh.updateMatrixWorld();drawTree(mesh)
@@ -128,5 +288,5 @@ const easternPass=(()=>{
    body.updateMatrixWorld();drawTree(body)
   }
  }
- return {atlas,grade,draw,tick,dens}
+ return {atlas,grade,draw,tick,dens,camps}
 })();

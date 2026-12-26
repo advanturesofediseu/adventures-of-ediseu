@@ -1,7 +1,10 @@
 // Navigation through the shared landscape, with safe coast and canyon traversal.
 let navRoute=[],navKey='',navCells=null;
 function navTarget(){return combat?objective():waypoint||objective()}
-function waypointName(w){const n=sector(w.x,w.s),a=isleAt(w.x,w.s);if(n)return L('Sector ','სექტორი ')+n;if(a)return L(a.en,a.ka);let match=landmarks.filter(a=>distance(a,w)<3).sort((a,b)=>distance(a,w)-distance(b,w))[0];return match?L(match.en,match.ka):L('Custom waypoint','მონიშნული ადგილი')}
+function waypointName(w){
+ if(typeof wildlands!=='undefined')for(const a of wildlands.names)if(distance(a,w)<3)return L(a.en,a.ka);
+ if(typeof wildlands!=='undefined')for(const a of wildlands.passes)if(distance(a.pin,w)<3)return L(a.pin.en,a.pin.ka);
+ const n=sector(w.x,w.s),a=isleAt(w.x,w.s);if(n)return L('Sector ','სექტორი ')+n;if(a)return L(a.en,a.ka);let match=landmarks.filter(a=>distance(a,w)<3).sort((a,b)=>distance(a,w)-distance(b,w))[0];return match?L(match.en,match.ka):L('Custom waypoint','მონიშნული ადგილი')}
 function pathRoute(from,to){
  // Preserve the fine road grid in the campaign. Route across water and
  // open fields by bearings, joining the roads at a pass or landing.
@@ -13,6 +16,11 @@ function pathRoute(from,to){
   if(far(land)||land.x<shoreX(land.s)+12)return [from,to];
   const dock={x:jettyX+5,s:343};
   return wet(from)?[from,...pathRoute(dock,to)]:[...pathRoute(from,dock),to]
+ }
+ if(typeof wildlands!=='undefined'&&from.s<=1040&&to.s<=1040&&from.x<304&&to.x===304&&
+    wildlands.passes.some(a=>distance(to,a.pin)<1))return wildlands.passRoute(from,to);
+ if(typeof wildlands!=='undefined'&&from.s<=1040&&to.s<=1040&&far(from)!==far(to)){
+  return far(from)?wildlands.passRoute(to,from).reverse():wildlands.passRoute(from,to)
  }
  if(far(from)||far(to)){
   if(far(from)&&far(to))return [from,to];

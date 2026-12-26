@@ -16,11 +16,12 @@ function winterRoad(x,s){
  return Math.sqrt(d)
 }
 function winterMix(x,s){
- if(s<=653||x>=515)return 0;
+ if(s<=605||x>=515)return 0;
  const polar=s>991?polarMix(x,s):0;
  if(s>=1280||polar===1)return polar;
- const flurries=9*sin(x*.044+s*.018)+4*cos(x*.182-s*.091);
- return Math.max(polar,seaSmooth((s-673+flurries)/71)*seaSmooth((x-shoreX(s)-16)/61)
+ const coast=seaSmooth((-x-105)/95);
+ const flurries=14*sin(x*.044+s*.018)+6*cos(x*.182-s*.091)+coast*(21+14*sin(x*.084+s*.028));
+ return Math.max(polar,seaSmooth((s-658+flurries)/99)*seaSmooth((x-shoreX(s)-16+46*seaSmooth((s-836+flurries)/181))/61)
   *(1-seaSmooth(Math.max((x-248)/267,(s-1020)/260))))
 }
 // Both renderers use the same snow and exposed stone weights. Wind scours
@@ -245,7 +246,7 @@ function beginLeap(p,dx,ds,auto=false,obstaclesOnly=false){
  if(combat||rideTransition||p.mounted||p.traverse||p.dodge>0||p.attack>.08||p.s<730)return false;
  let n=Math.hypot(dx,ds);
  if(n<.1){dx=sin(heading);ds=cos(heading)}else{dx/=n;ds/=n}
- let y=ediseuHeight(p),run=auto||keys.ShiftLeft||keys.ShiftRight||p.speed>3.5;
+ let y=ediseuHeight(p),run=auto||sprintHeld()||p.speed>3.5;
  let x=p.x,s=p.s,b=p.roof,reach=run?4.75:3.43,ob=obstaclesNear(x,s,reach+3),left=!b;
  function launch(kind,d,to,h,time,arc,edge){
   let tx=x+d*dx,ts=s+d*ds;
@@ -312,7 +313,7 @@ function traverseTick(p,dt){
 const torsoClearance=1.4;
 function runningCrossing(p,dx,ds){
  const speed=Math.hypot(dx,ds);
- if(!speed||p.roof||p.stamina<=2||!(keys.ShiftLeft||keys.ShiftRight||p.speed>3.5))return null;
+ if(!speed||p.roof||p.stamina<=2||!(sprintHeld()||p.speed>3.5))return null;
  dx/=speed;ds/=speed;
  const obs=obstaclesNear(p.x,p.s,6),base=floorLevel(p.x,p.s);
  if(!obs.length)return null;
@@ -471,10 +472,12 @@ function winterTrigger(){
  return false
 }
 function winterHint(){
- const p=player,o=winterGoal(),use=touch?L('Talk','საუბარი'):'T',jump=touch?L('Dodge','არიდება'):'Space';
- if(o&&!p.roof&&inReachOfSignal())return use+' · '+L(...winterTasks[p.winter]);
- if(p.s>730&&!p.mounted&&roofs.some(b=>Math.abs(p.x-b.x)<b.w*.5+5&&Math.abs(p.s-b.s)<b.d*.5+5))
+ const p=player,o=winterGoal(),jump=touch?L('Dodge','არიდება'):'Space';
+ if(o&&!p.roof&&inReachOfSignal())return touch?'':'T · '+L(...winterTasks[p.winter]);
+ if(p.s>730&&!p.mounted&&roofs.some(b=>Math.abs(p.x-b.x)<b.w*.5+5&&Math.abs(p.s-b.s)<b.d*.5+5)){
+  if(touch)return L('Slide up to the runner to free-run','სირბილისთვის აწიე ჯოისტიკი მორბენლის ნიშნამდე');
   return jump+L(' · Climb / leap    ·    Hold run to free-run',' · აცოცება / ნახტომი    ·    გეჭიროს სირბილი');
+ }
  if(p.x< -138&&p.x> -157&&p.s>779&&p.s<790&&!p.runner)return L('North of the gate · Run west across five rooftops','კარიბჭის ჩრდილოეთით · გადაურბინე ხუთ სახურავს დასავლეთით');
  if(winterActive()&&p.winter<5)return L('Signal fires','კოცონები')+'  '+(p.winter>=4?2:p.winter>=2?1:0)+' / 2';
  return ''
@@ -671,9 +674,14 @@ function frostAdvance(){
  if(n===7)player.hp=100;
  story(25+n)
 }
-function crownAction(){
+function availableCrownGoal(){
  const goal=crownGoal(),p=player;
- if(!goal||combat||p.traverse||p.roof||rideTransition||p.crown===6||distance(p,goal)>4.6||!freeLine(p,goal,.16))return false;
+ if(!goal||combat||p.traverse||p.roof||rideTransition||p.crown===6||distance(p,goal)>4.6||!freeLine(p,goal,.16))return null;
+ return goal
+}
+function crownAction(){
+ const goal=availableCrownGoal(),p=player;
+ if(!goal)return false;
  if(p.crown===4&&p.mounted){announce(L('Dismount to greet the queen','ჩამოქვეითდი დედოფალთან შესახვედრად'));return true}
  if(waitForSaba(goal)){p.rally.signal=true;return true}
  frostAdvance();return true
@@ -694,7 +702,7 @@ function frostHint(){
   if(interlocutor())return ''
  }
  if(combat&&enemies[0]?.frost)return L('Roll as the ice flashes · Guard the club','ყინულის ნათებისას გადაგორდი · მოიგერიე დარტყმა');
- if(distance(p,o)<4.6&&p.crown!==6)return p.crown===4&&p.mounted?L('E · Dismount','E · ჩამოქვეითება'):(touch?L('Talk','საუბარი'):'T')+' · '+L(frostChapters[p.crown][2],frostChapters[p.crown][3]);
+ if(distance(p,o)<4.6&&p.crown!==6)return p.crown===4&&p.mounted?L('E · Dismount','E · ჩამოქვეითება'):touch?'':'T · '+L(frostChapters[p.crown][2],frostChapters[p.crown][3]);
  return L('The Frozen Kingdom','გაყინული სამეფო')+'   ·   '+(p.crown+1)+' / 8   ·   '+L(frostChapters[p.crown][0],frostChapters[p.crown][1])
 }
 function iceBeast(){
