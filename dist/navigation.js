@@ -114,9 +114,10 @@ function mapCaption(){
  $('clearPin').disabled=!waypoint;let a=waypoint&&landmarks.find(a=>distance(a,waypoint)<3);$('landmarkSelect').value=a?a.id:'';
 }
 
-// Both maps use the same path and world coordinates. The radar's outer
-// transform rotates the path, the marker and the terrain together.
+// Keep the route in world space. Only the stroke and guidance symbols
+// need to compensate for the compass scale.
 function drawPinRoute(c,full,p){
+ const unit=full?1:radarUnit();
  recalcRoute(false);
  const next=routePoint()||waypoint;
  let first=navRoute.indexOf(next);
@@ -125,8 +126,8 @@ function drawPinRoute(c,full,p){
  c.lineCap='round';c.lineJoin='round';
  c.beginPath();c.moveTo(p.x,p.s);
  for(const o of points)c.lineTo(o.x,o.s);
- c.strokeStyle='#271a0e';c.lineWidth=full?7.4/atlasView.zoom:2.55;c.stroke();
- c.strokeStyle='#ffd36c';c.lineWidth=full?3.8/atlasView.zoom:1.31;c.stroke();
+ c.strokeStyle='#271a0e';c.lineWidth=full?7.4/atlasView.zoom:2.55*unit;c.stroke();
+ c.strokeStyle='#ffd36c';c.lineWidth=full?3.8/atlasView.zoom:1.31*unit;c.stroke();
  if(!full){
   const dx=next.x-p.x,ds=next.s-p.s;
   const angle=Math.atan2(dx,ds),gap=distance(waypoint,p);
@@ -136,13 +137,14 @@ function drawPinRoute(c,full,p){
    const length=points.reduce((sum,o,i)=>sum+distance(o,i?points[i-1]:p),0);
    $('task').textContent=waypointName(waypoint)+'  ·  '+Math.ceil(length)+L(' m',' მ')+'  ·  '+label
   }
-  if(gap<44){
-   c.beginPath();c.arc(waypoint.x,waypoint.s,2.35,0,2*pi);
-   c.fillStyle='#ac3016';c.fill();c.strokeStyle='#ffde89';c.lineWidth=.81;c.stroke()
+  if(gap<44*unit){
+   c.beginPath();c.arc(waypoint.x,waypoint.s,2.35*unit,0,2*pi);
+   c.fillStyle='#ac3016';c.fill();c.strokeStyle='#ffde89';c.lineWidth=.81*unit;c.stroke()
   }
-  if(gap>6){
-   const reach=Math.min(43,Math.max(8,Math.hypot(dx,ds)));
-   c.translate(p.x+sin(angle)*reach,p.s+cos(angle)*reach);c.rotate(-angle);
+  // Don't cover the player or the destination with a duplicate turn arrow.
+  const reach=Math.min(43*unit,Math.hypot(dx,ds));
+  if(reach>9*unit&&(gap>=44*unit||distance(next,waypoint)>6*unit)){
+   c.translate(p.x+sin(angle)*reach,p.s+cos(angle)*reach);c.rotate(-angle);c.scale(unit,unit);
    c.beginPath();c.moveTo(0,3);c.lineTo(-2.9,-2.3);c.lineTo(0,-1.3);c.lineTo(2.9,-2.3);c.closePath();
    c.fillStyle='#ffe289';c.fill();c.lineWidth=.64;c.strokeStyle='#2e1707';c.stroke()
   }

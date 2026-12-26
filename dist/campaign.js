@@ -1855,6 +1855,12 @@ function coastDrawing(c){
   c.closePath();c.fillStyle='#395734';c.fill();c.lineWidth=5;c.strokeStyle='#d3b978';c.stroke()
  }
 }
+// North stays up, with the same heading convention and arrow on both maps.
+function atlasArrow(c,p,scale){
+ c.save();c.translate(p.x,p.s);c.rotate(-heading);c.scale(scale,scale);
+ c.beginPath();c.moveTo(0,34);c.lineTo(-21,-22);c.lineTo(0,-13);c.lineTo(21,-22);c.closePath();
+ c.fillStyle='#fff1c3';c.fill();c.strokeStyle='#46281b';c.lineWidth=5;c.stroke();c.restore()
+}
 function wideMap(c,w,h,p){
  const z=atlasScale(),cx=atlasView.x,cs=atlasView.s;
  c.clearRect(0,0,w,h);c.fillStyle='#0d1c21';c.fillRect(0,0,w,h);
@@ -1880,7 +1886,7 @@ function wideMap(c,w,h,p){
  const goal=waypoint||objective();
  if(goal){c.beginPath();c.arc(goal.x,goal.s,19/atlasView.zoom,0,7);c.fillStyle='#b6461f';c.fill();c.lineWidth=5/atlasView.zoom;c.strokeStyle='#ffd594';c.stroke()}
  if(typeof kuprePin==='function')kuprePin(c,p,17/atlasView.zoom);
- c.translate(p.x,p.s);c.rotate(-heading);c.scale(1/atlasView.zoom,1/atlasView.zoom);c.beginPath();c.moveTo(0,34);c.lineTo(-21,-22);c.lineTo(0,-13);c.lineTo(21,-22);c.closePath();c.fillStyle='#fff1c3';c.fill();c.strokeStyle='#46281b';c.lineWidth=5;c.stroke();c.restore()
+ atlasArrow(c,p,1/atlasView.zoom);c.restore()
 }
 function mapTerrain(c,full,p){
  let start=full?-48:p.s-80,end=full?1040:p.s+80;
@@ -1912,19 +1918,25 @@ function mapTerrain(c,full,p){
   c.fillStyle='#bf9860';c.fillRect(jettyX-7,341.5,14,3)
  }
 }
+// Fit roughly 310 m across the brass ring. Keep the original marker sizes
+// in screen pixels and use the close-range sketch only while art is missing.
+const sketchScale=3.08,compassScale=.94;
+function radarUnit(){return typeof easternPass!=='undefined'&&easternPass.chartReady?sketchScale/compassScale:1}
 function drawMap(full){
- let canvas=$(full?'atlas':'radar'),c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,p=player,z=full?atlasScale():3.08;
+ const unit=full?1:radarUnit(),z=full?atlasScale():sketchScale/unit;
+ const canvas=$(full?'atlas':'radar'),c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,p=player;
  if(full&&wideAtlas)return wideMap(c,w,h,p);
  c.clearRect(0,0,w,h);c.save();c.translate(w/2,h/2);
  let circle=(x,y,r,color,edge,l=1)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=color;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=l;c.stroke()}};
  if(full){c.fillStyle='#132021';c.fillRect(-w/2,-h/2,w,h)}
- else{circle(0,0,156,'#201a12','#17110a',10);circle(0,0,154,'#13201af2','#d3ac6b',4);circle(0,0,146,'transparent','#806236',2);c.clip();c.rotate(-heading)}
+ else{circle(0,0,156,'#201a12','#17110a',10);circle(0,0,154,'#13201af2','#d3ac6b',4);circle(0,0,146,'transparent','#806236',2);c.clip()}
  let ox=full?atlasView.x:p.x,os=full?atlasView.s:p.s;
  c.scale(z,-z);c.translate(-ox,-os);
- if(full||!document.createElement)mapTerrain(c,full,p);
+ if(!full&&typeof easternPass!=='undefined'&&easternPass.atlas(c,p,146/z)){
+  if(typeof polarBears!=='undefined')polarBearMarkers(c,true,p)
+ }else if(full||!document.createElement)mapTerrain(c,full,p);
  else{
-  // Keep a margin around the compass. A single filtered blit handles every
-  // sub-pixel camera turn or step until the player crosses that margin.
+  // Cache the procedural fallback if the illustration is unavailable.
   const tile=radarTile??=document.createElement('canvas');
   if(!tile.anchor||distance(p,tile.anchor)>24){
    tile.anchor={x:Math.round(p.x/8)*8,s:Math.round(p.s/8)*8};
@@ -1941,34 +1953,37 @@ function drawMap(full){
   const group=i===0?folk:i===1?visitors:crownPeople;
   for(let j=0;j<group.length;j++){
    const f=group[j];
-   if((f.x-p.x)**2+(f.s-p.s)**2<2209&&(i!==1||present(f)))circle(f.x,f.s,1.09,f.royal?'#ffbd41':'#dbceb4','#2a180d',.3)
+   if((f.x-p.x)**2+(f.s-p.s)**2<2209&&(i!==1||present(f)))circle(f.x,f.s,1.09*unit,f.royal?'#ffbd41':'#dbceb4','#2a180d',.35*unit)
   }
  }
- if(full||p.s>622)for(let [i,o] of snowFires.entries())circle(o.x,o.s,full?3:1.45,p.winter>=[2,4,5][i]?'#ff9428':'#45382b','#ebd088',.5)
+ if(full||p.s>622)for(let [i,o] of snowFires.entries())circle(o.x,o.s,full?3:1.45*unit,p.winter>=[2,4,5][i]?'#ff9428':'#45382b','#ebd088',.5*unit)
  if(full)huntMap(circle);
- for(let y of yards)if(full||distance(player,y)<42)circle(y.x,y.s,full?3.3:1.5,'#e1b77b','#3c2716',1);
- for(const b of fleet)if(b!==offshore?.boat&&(full||distance(b,p)<48||!offshore?.boat&&offshore?.lastBoat===b)){
-  const ratio=full?1:Math.min(1,43/distance(b,p));
-  c.save();c.translate(p.x+(b.x-p.x)*ratio,p.s+(b.s-p.s)*ratio);c.rotate(-b.yaw);
+ for(let y of yards)if(full||distance(player,y)<42*unit)circle(y.x,y.s,full?3.3:1.5*unit,'#e1b77b','#3c2716',unit);
+ for(const b of fleet)if(b!==offshore?.boat&&(full||distance(b,p)<48*unit||!offshore?.boat&&offshore?.lastBoat===b)){
+  const ratio=full?1:Math.min(1,43*unit/distance(b,p));
+  c.save();c.translate(p.x+(b.x-p.x)*ratio,p.s+(b.s-p.s)*ratio);c.rotate(-b.yaw);c.scale(unit,unit);
   c.beginPath();c.moveTo(0,3.4);c.lineTo(1.4,1);c.lineTo(1,-2.8);c.lineTo(-1,-2.8);c.lineTo(-1.4,1);c.closePath();
   c.fillStyle='#ffe1a4';c.fill();c.strokeStyle='#492e15';c.lineWidth=.47;c.stroke();c.restore()
  }
  if(full||p.s>727){
   c.fillStyle='#9e301e';c.fillRect(-194,792,42,2.4);
-  circle(-152,793,full?2.6:1.2,'#fad378','#642816',.5)
+  circle(-152,793,full?2.6:1.2*unit,'#fad378','#642816',.5*unit)
  }
- for(let [i,o] of stones.entries()){let k=full?3.2:1.4;c.fillStyle=found.includes(i)?'#625f52':'#e5faff';c.fillRect(o.x-.53*k,o.s-2.4*k,1.06*k,4.8*k);c.fillRect(o.x-1.7*k,o.s+.48*k,3.4*k,k)}
- for(let a of enemies)if(a.hp>0)circle(a.x,a.s,2,'#d44419');
+ for(let [i,o] of stones.entries()){let k=full?3.2:1.4*unit;c.fillStyle=found.includes(i)?'#625f52':'#e5faff';c.fillRect(o.x-.53*k,o.s-2.4*k,1.06*k,4.8*k);c.fillRect(o.x-1.7*k,o.s+.48*k,3.4*k,k)}
+ for(let a of enemies)if(a.hp>0)circle(a.x,a.s,2*unit,'#d44419');
  if(waypoint&&!combat)drawPinRoute(c,full,p);
  let o=waypoint&&!combat?null:objective();if(o){
- let factor=full?1:Math.min(1,42/distance(p,o));c.save();c.translate(p.x+(o.x-p.x)*factor,p.s+(o.s-p.s)*factor);c.rotate(.785);if(full)c.scale(3/atlasView.zoom,3/atlasView.zoom);c.fillStyle='#ed6021';c.fillRect(-2,-2,4,4);c.strokeStyle='#ffe898';c.lineWidth=.56;c.strokeRect(-2,-2,4,4);c.restore()
+ let factor=full?1:Math.min(1,42*unit/distance(p,o));c.save();c.translate(p.x+(o.x-p.x)*factor,p.s+(o.s-p.s)*factor);c.rotate(.785);const iconScale=full?3/atlasView.zoom:unit;c.scale(iconScale,iconScale);c.fillStyle='#ed6021';c.fillRect(-2,-2,4,4);c.strokeStyle='#ffe898';c.lineWidth=.56;c.strokeRect(-2,-2,4,4);c.restore()
  }
  if(full)for(let a of landmarks){circle(a.x,a.s,5,'#ddb274','#322716',1.4);circle(a.x,a.s,1.8,'#342519')}
- if(!full&&distance(p,pubDoor)<46)circle(pubDoor.x,pubDoor.s,1.75,'#ffc64d','#442209',.65);
+ if(!full&&distance(p,pubDoor)<46*unit)circle(pubDoor.x,pubDoor.s,1.75*unit,'#ffc64d','#442209',.65*unit);
  if(full&&waypoint){circle(waypoint.x,waypoint.s,8/atlasView.zoom,'#952a1e','#f4d9a6',1.7/atlasView.zoom);circle(waypoint.x,waypoint.s,2.9/atlasView.zoom,'#fff1d6')}
- if(saba&&(!offshore?.crew||offshore.buddy))circle(saba.x,saba.s,1.2,'#8db47a','#121d11',.5);
- if(typeof kuprePin==='function')kuprePin(c,p,full?5/atlasView.zoom:1.86,!full);
- c.translate(p.x,p.s);c.rotate(-heading);if(full)c.scale(2.3/atlasView.zoom,2.3/atlasView.zoom);c.fillStyle='#ffefd0';c.strokeStyle='#481d0b';c.lineWidth=.51;c.beginPath();c.moveTo(0,4.4);c.lineTo(-2.68,-2.9);c.lineTo(0,-1.8);c.lineTo(2.68,-2.9);c.closePath();c.fill();c.stroke();
+ if(saba&&(!offshore?.crew||offshore.buddy))circle(saba.x,saba.s,1.2*unit,'#8db47a','#121d11',.5*unit);
+ if(typeof kuprePin==='function')kuprePin(c,p,full?5/atlasView.zoom:1.86*unit,full?0:38*unit);
+ if(!full)atlasArrow(c,p,.59/z);
+ else{
+ c.translate(p.x,p.s);c.rotate(-heading);c.scale(2.3/atlasView.zoom,2.3/atlasView.zoom);c.fillStyle='#ffefd0';c.strokeStyle='#481d0b';c.lineWidth=.51;c.beginPath();c.moveTo(0,4.4);c.lineTo(-2.68,-2.9);c.lineTo(0,-1.8);c.lineTo(2.68,-2.9);c.closePath();c.fill();c.stroke();
+ }
  c.restore();
  if(full){
  c.fillStyle='#f0d094';c.font='600 18px Cinzel,Kartuli';c.textAlign='center';
@@ -1983,7 +1998,11 @@ function drawMap(full){
   }
   c.fillText(name,px,py)
  }c.shadowBlur=0;
- }else{c.fillStyle='#e2c187';c.font='bold 21px Georgia';c.textAlign='center';c.fillText('N',165-130*sin(heading),172-130*cos(heading))}
+ }else{
+  c.save();c.font='bold 20px Georgia';c.textAlign='center';c.lineWidth=5;
+  c.strokeStyle='#291909';c.strokeText('N',w/2,h/2-124);
+  c.fillStyle='#ffe1a2';c.fillText('N',w/2,h/2-124);c.restore()
+ }
 }
 // Fixed game datum, independent of viewport, zoom, map pin or the player's device.
 // Inverse for placing content: s=(latitude-42)*111320, x=(longitude-42)*82727.

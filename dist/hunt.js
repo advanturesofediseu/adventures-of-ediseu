@@ -335,9 +335,9 @@ function kupreHud(p){
  const label=L('◆ Kupre · ','◆ კუპრე · ')+task+' · '+Math.round(distance(p,q))+L(' m',' მ');
  if(el.textContent!==label)el.textContent=label
 }
-function kuprePin(c,p,size,radar=false){
+function kuprePin(c,p,size,limit=0){
  const q=kupreTarget(p);if(!q)return;
- const f=radar?Math.min(1,38/(distance(p,q)||1)):1;
+ const f=limit?Math.min(1,limit/(distance(p,q)||1)):1;
  c.save();c.translate(p.x+(q.x-p.x)*f,p.s+(q.s-p.s)*f);c.rotate(pi/4);
  c.fillStyle='#93e5ac';c.strokeStyle='#102d22';c.lineWidth=size*.31;
  c.fillRect(-size,-size,2*size,2*size);c.strokeRect(-size,-size,2*size,2*size);c.restore()

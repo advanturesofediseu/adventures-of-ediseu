@@ -1,0 +1,3 @@
+Illustrated minimap
+The compass now follows your exact position on the same illustrated terrain as the world map. North stays at the top. Your arrow turns with your view, and the gold route stays aligned as you travel.
+Open the world map to set a destination. Zooming and dragging it leaves the minimap centred on you.

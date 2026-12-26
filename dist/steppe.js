@@ -165,11 +165,22 @@ const easternPass=(()=>{
   return parchment=sheet
  }
 
- function atlas(c){
+ // One survey for both maps. Crop the cached illustration in source pixels
+ // before drawing the compass, preserving fractional positions at the rim.
+ function atlas(c,focus=null,radius=0){
   if(!source.naturalWidth)return false;
-  c.save();c.translate(-1136,2128);c.scale(3996/1862,-2176/1012);
+  const sx=3996/1862,sy=2176/1012;
+  let left=0,top=0,right=1862,bottom=1016;
+  if(focus){
+   left=Math.max(0,Math.floor((focus.x+1136-radius)/sx)-1);
+   top=Math.max(0,Math.floor((2128-focus.s-radius)/sy)-1);
+   right=Math.min(right,Math.ceil((focus.x+1136+radius)/sx)+1);
+   bottom=Math.min(bottom,Math.ceil((2128-focus.s+radius)/sy)+1)
+  }
+  c.save();c.translate(-1136,2128);c.scale(sx,-sy);
   c.imageSmoothingEnabled=true;
-  c.drawImage(chart(),95,218,1862,1016,0,0,1862,1016);
+  const width=right-left,height=bottom-top;
+  if(width>0&&height>0)c.drawImage(chart(),95+left,218+top,width,height,left,top,width,height);
   if(opts.ka){
    c.textAlign='center';c.textBaseline='middle';c.font='bold 23px Kartuli';
    for(const [x,y,width,text] of [
@@ -178,12 +189,13 @@ const easternPass=(()=>{
     [576,1187,189,'ქსნის ციხე'],[969,860,184,'სალხინოს ციხე'],[919,973,263,'ელდერსპაირის ხეობები']
    ]){
     const cy=Math.min(1211,y)-218;
+    if(cy+23<top||cy-17>bottom||x-95+width/2<left||x-95-width/2>right)continue;
     c.fillStyle='#111e1c';c.fillRect(x-95-width/2,cy-17,width,y===1220?40:34);
     c.fillStyle='#f8dfa5';c.fillText(text,x-95,cy,width-9)
    }
   }
   c.restore();
-  if(typeof polarBears!=='undefined')polarBearMarkers(c,true,null);
+  if(!focus&&typeof polarBears!=='undefined')polarBearMarkers(c,true,null);
   return true
  }
  // Fade relief to zero on the original shared edge samples.
@@ -288,5 +300,5 @@ const easternPass=(()=>{
    body.updateMatrixWorld();drawTree(body)
   }
  }
- return {atlas,grade,draw,tick,dens,camps}
+ return {get chartReady(){return source.naturalWidth>0},atlas,grade,draw,tick,dens,camps}
 })();
