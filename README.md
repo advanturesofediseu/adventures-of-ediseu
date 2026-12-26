@@ -2,7 +2,7 @@
 
 An open-world adventure through the forests, coast and mountains of mythical Georgia. Explore Ksani Fortress, ride with Saba, and travel north to the frozen lakes.
 
-[Download for Windows x64](https://github.com/advanturesofediseu/adventures-of-ediseu/releases/latest) · [Play the web game](https://adventures-of-ediseu.adeptmoat32.chatgpt.site)
+[Download for Windows x64 and Android](https://github.com/advanturesofediseu/adventures-of-ediseu/releases/latest) · [Play the web game](https://adventures-of-ediseu.adeptmoat32.chatgpt.site)
 
 ![Ediseu and the mountain fortress](dist/cover.webp)
 
@@ -23,6 +23,7 @@ Open [the game](http://127.0.0.1:8000/) in a WebGL-capable browser. On Windows y
 | --- | --- |
 | `dist/` | Playable browser game, JavaScript, 3D models, textures, fonts and audio |
 | `model-parts/` | Original King and Saba models split for transfer |
+| `android/` | Offline Android app, launcher activity and public certificate fingerprint |
 | `desktop/` | Windows launcher, local saves, custom icon and installer sources |
 | `tests/` | Game and updater checks |
 | `tools/` | Asset utilities and release signing |
@@ -32,6 +33,8 @@ Open [the game](http://127.0.0.1:8000/) in a WebGL-capable browser. On Windows y
 Run these checks with a current Node.js installation.
 
 ```sh
+node tests/minimap.cjs
+node tests/touch.cjs
 node tests/release.cjs
 node tests/pc-saves.cjs
 node tests/update59.cjs
@@ -43,8 +46,25 @@ node tests/offline.cjs
 node tests/packaged-files.cjs
 ```
 
-## Windows releases
+## Windows and Android releases
 
-This source snapshot contains the v66 PC game and launcher 66.0.0. See [the production audit](PRODUCTION-AUDIT.md) for measurements, known costs and the release checklist. Launch with `--offline` to bypass all launcher network checks. The Windows runtime and installer binaries are separate downloads. Use the PC export command in the release instructions to publish each full installer on GitHub. See [desktop release instructions](desktop/RELEASE.md) for packaging prerequisites.
+Choose the x64 Setup EXE for Windows or the signed APK for Android from [the latest release](https://github.com/advanturesofediseu/adventures-of-ediseu/releases/latest). Both contain the game and can play offline.
 
-Keep the private release key outside this repository. Only the public verification key belongs in source control. The launcher checks GitHub Releases and uses the signed website feed when GitHub is unavailable. Publishing this repository does not deploy the game or change the update feed.
+- **Windows** keeps saves under Documents. The launcher checks GitHub and falls back to the signed website feed. Use `--offline` to skip network checks.
+- **Android** needs Android 8 or later, a recent Android System WebView and WebGL 2 support. Open the APK on your phone to install it. Saves stay in that app on the device. For an update, install the new APK over the current app. Uninstalling the app or clearing its storage deletes local saves.
+
+### Building and publishing
+
+Restore the models first. Follow the [desktop release instructions](desktop/RELEASE.md) for the Windows toolchain and signed game feed. The normal PC export now builds, checks and publishes both packages, their SHA-256 checksums and the Windows update manifest together. The release tag stays `pc-vMAJOR.MINOR.PATCH` for installed launchers. See the [production audit](PRODUCTION-AUDIT.md) for the performance checklist.
+
+For Android, install JDK 17 or 21, Android SDK Platform 36 and Build Tools 36.0.0. Set `ANDROID_HOME` to the SDK directory. Point `EDISEU_ANDROID_KEYSTORE` at the original private PKCS#12 keystore (alias `ediseu`) and `EDISEU_ANDROID_PASSWORD_FILE` at its separate passphrase file. Keep both files and the PC signing key outside the repository. Only the Android public certificate fingerprint is tracked here.
+
+```sh
+# Build and check just the Android package locally
+python tools/export-android.py
+
+# Build and publish both packages
+python tools/export-pc.py path/to/electron-v45.8.2-win32-x64.zip
+```
+
+Use `--windows-only` on the combined export for a deliberate Windows-only release. A missing Android signing key stops the normal paired export. Android updates must keep the same package ID, local origin and signing certificate. The version code is `major * 10000 + minor * 100 + patch` and must increase for each new build.
