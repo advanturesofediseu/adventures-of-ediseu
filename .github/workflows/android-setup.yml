@@ -128,6 +128,8 @@ jobs:
           PY
               then break; fi
               if [ "$attempt" = 4 ]; then
+                adb exec-out screencap -p > title.png
+                adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
                 adb logcat -d -s chromium WebViewFactory AndroidRuntime | tail -40
                 exit 1
               fi
@@ -135,3 +137,11 @@ jobs:
             done
             echo "Passed $phase"
           done
+
+      - name: Capture a failed title screen from the disposable emulator
+        if: failure() && hashFiles('title.png') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Android-title
+          path: title.png
+          retention-days: 1
