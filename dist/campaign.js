@@ -60,24 +60,8 @@ function restTick(dt,p){
 }
 
 let lastSavedOptions='';
-// Match the second recording to the first (-15.7 vs -12.9 LUFS) at playback.
-const ambientTracks=[
- {src:'audio/reed.mp3',gain:1},
- {src:'audio/ossetian-tunes.mp3',gain:.60*10**(-2.8/20)}
-];
-let ambientIndex=0;
-function queueAmbient(player){
- let errors=0;
- function next(){
-  ambientIndex=(ambientIndex+1)%ambientTracks.length;
-  player.src=ambientTracks[ambientIndex].src;
-  soundMix();
-  if(!document.hidden)player.play().catch(()=>{})
- }
- player.onended=next;
- player.onplaying=()=>{errors=0};
- player.onerror=()=>{if(++errors<ambientTracks.length)next()}
-}
+// Preserve the 60% mix and the original loudness trim for Ossetian Tunes.
+const ambientGain=.60*10**(-2.8/20);
 function persistOptions(){
  const key=JSON.stringify(opts);
  if(key!==lastSavedOptions&&storage.set('options',opts))lastSavedOptions=key
@@ -100,7 +84,7 @@ function soundMix(){
   else if(opts.music){
    if(name==='drums')level=battle?.36:0;
    if(name==='royal')level=hall?.29:0;
-   if(name==='reed')level=(hall?0:battle?.07:.25)*ambientTracks[ambientIndex].gain;
+   if(name==='ossetian-tunes')level=(hall?0:battle?.07:.25)*ambientGain;
   }
   if(concert?.started&&name!=='wind')level*=.08;
   if(mode==='story')level*=.46;
@@ -114,10 +98,9 @@ function soundMix(){
 function listen(){
  if(!begun){begun=true;
  if(window.AudioContext){ac=new AudioContext();mix=ac.createGain();mix.connect(ac.destination)}
- for(const k of ['reed','wind','drums','royal']){
-  const a=library[k]=new Audio(k==='reed'?ambientTracks[ambientIndex].src:'audio/'+k+'.mp3');
-  a.loop=k!=='reed';
-  if(k==='reed')queueAmbient(a);
+ for(const k of ['ossetian-tunes','wind','drums','royal']){
+  const a=library[k]=new Audio('audio/'+k+'.mp3');
+  a.loop=true;
   a.volume=0;a.play().catch(()=>{})
  }
  soundMix()}

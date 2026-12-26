@@ -37,32 +37,54 @@ const tracks={},musicCtx={document:{hidden:false},mode:'title',library:tracks,am
  storage:{set(){writes++;return true}},$:()=>({classList:{toggle(){}}}),quietEffects(){},stopAmbient(){},
  Audio:class{constructor(src){this.src=src;this.plays=0} play(){this.plays++;return Promise.resolve()}}};
 vm.runInNewContext(fragment(code,'let lastSavedOptions=','function silence()'),musicCtx);
-musicCtx.listen();assert.equal(tracks.reed.loop,false);
-for(const id of ['wind','drums','royal'])assert.equal(tracks[id].loop,true);
-assert.equal(tracks.reed.src,'audio/reed.mp3');assert.equal(tracks.reed.volume,.25);
+musicCtx.listen();
+const ambient=tracks['ossetian-tunes'],gain=.6*10**(-2.8/20);
+assert.deepEqual(Object.keys(tracks),['ossetian-tunes','wind','drums','royal']);
+for(const [name,track] of Object.entries(tracks)){
+ assert.equal(track.src,'audio/'+name+'.mp3');
+ assert.equal(track.loop,true);
+}
+assert.equal(ambient.volume,.25*gain);
+assert(!ambient.onended&&!ambient.onerror);
 musicCtx.combat=true;
 for(const m of ['panel','pause','title']){
- musicCtx.mode=m;musicCtx.soundMix();assert.equal(tracks.drums.volume,0);assert.equal(tracks.reed.volume,.25)
+ musicCtx.mode=m;musicCtx.soundMix();assert.equal(tracks.drums.volume,0);assert.equal(ambient.volume,.25*gain)
 }
 assert.equal(writes,1);
-musicCtx.mode='story';musicCtx.sceneID=2;musicCtx.combat=false;musicCtx.soundMix();
-assert(tracks.reed.volume>0&&tracks.reed.volume<.25);
+musicCtx.mode='play';musicCtx.soundMix();
+assert.equal(ambient.volume,.07*gain);assert.equal(tracks.drums.volume,.36);
+musicCtx.combat=false;musicCtx.soundMix();
+assert.equal(ambient.volume,.25*gain);
+musicCtx.concert={started:true};musicCtx.soundMix();
+assert.equal(ambient.volume,.25*gain*.08);
+musicCtx.concert=null;musicCtx.mode='story';musicCtx.sceneID=2;musicCtx.soundMix();
+assert.equal(ambient.volume,.25*gain*.46);
+musicCtx.sceneID=11;musicCtx.soundMix();
+assert.equal(ambient.volume,0);assert.equal(tracks.royal.volume,.29*.46);
 musicCtx.mode='panel';musicCtx.opts.music=false;musicCtx.soundMix();
-assert.equal(tracks.reed.volume,0);assert(tracks.wind.volume>0);
+assert.equal(ambient.volume,0);assert(tracks.wind.volume>0);
 musicCtx.opts.sound=false;musicCtx.soundMix();assert.equal(tracks.wind.volume,0);
-assert.equal(tracks.reed.plays,1);
-tracks.reed.onended();
-assert.equal(tracks.reed.src,'audio/ossetian-tunes.mp3');
-assert.equal(tracks.reed.volume,0);
-musicCtx.opts.sound=musicCtx.opts.music=true;musicCtx.soundMix();
-assert(Math.abs(tracks.reed.volume-.10867)<.0001);
-assert.equal(tracks.reed.plays,2);
-tracks.reed.onended();
-assert.equal(tracks.reed.src,'audio/reed.mp3');assert.equal(tracks.reed.volume,.25);
-assert.equal(tracks.reed.plays,3);
-musicCtx.document.hidden=true;tracks.reed.onended();
-assert.equal(tracks.reed.plays,3);
-musicCtx.document.hidden=false;tracks.reed.onerror();
-assert.equal(tracks.reed.src,'audio/reed.mp3');assert.equal(tracks.reed.plays,4);
-tracks.reed.onerror();assert.equal(tracks.reed.plays,4);
-console.info('Two-track rotation, gain, mute, combat, dialogue, hidden tab and bounded fallback passed');
+musicCtx.opts.sound=musicCtx.opts.music=true;musicCtx.soundMix();musicCtx.listen();
+assert.equal(ambient.volume,.25*gain);assert.equal(ambient.plays,1);
+console.info('Ossetian Tunes loops alone in menus and exploration, with combat, dialogue, hall, flute and mute levels preserved');
+
+// The original Siege mode has its own audio initialization and settings.
+const players=[],events={};
+const siege={ac:null,background:null,mix:null,window:{},opts:{music:true,sound:true},
+ document:{hidden:false,addEventListener(k,fn){events[k]=fn}},$:musicCtx.$,storage:{set(){}},
+ Audio:class{
+  constructor(src){this.src=src;this.paused=true;players.push(this)}
+  play(){this.paused=false;return Promise.resolve()}
+  pause(){this.paused=true}
+ }};
+vm.runInNewContext(fragment(fs.readFileSync('main.js','utf8'),'function listen()','function fullscreen()'),siege);
+siege.listen();siege.listen();
+const song=players[0];
+assert.equal(players.length,1);assert.equal(song.src,ambient.src);
+assert(song.loop&&!song.paused);assert.equal(song.volume,ambient.volume);
+siege.opts.music=false;siege.refreshSound();assert(song.paused);
+siege.opts.music=true;siege.refreshSound();assert(!song.paused);
+siege.document.hidden=true;events.visibilitychange();assert(song.paused);
+siege.document.hidden=false;events.visibilitychange();assert(!song.paused);
+siege.opts.sound=false;siege.refreshSound();assert(song.paused);
+console.info('Siege background loop, visibility, duplicate prevention and mute passed');
