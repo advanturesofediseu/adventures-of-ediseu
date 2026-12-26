@@ -103,6 +103,13 @@ jobs:
             grep -E "(topResumedActivity|mResumedActivity).*$app/.GameActivity" activity.txt
             adb logcat -d -b crash > crash.txt
             if grep -q "$app" crash.txt; then tail -50 crash.txt; exit 1; fi
+            # A fresh Android 15 emulator can display its own full-screen tutorial
+            # over the title. Only acknowledge that window on this 960 x 540 AVD.
+            adb shell dumpsys window > windows.txt
+            if grep -E 'mCurrentFocus=.*ImmersiveModeConfirmation' windows.txt; then
+              adb shell input tap 767 285
+              sleep 2
+            fi
             # The title menu is a canvas, so Android's accessibility tree can be empty.
             # Check the center of the framebuffer, excluding system bars and borders.
             for attempt in 1 2 3 4; do
