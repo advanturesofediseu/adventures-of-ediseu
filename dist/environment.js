@@ -115,17 +115,29 @@ function tickEnvironment(dt,p){
 }
 // Pack a dozen nearby canopy projections. One uniform block, no shadow pass.
 const desertOccluders=new Float32Array(12*4);
+const canopyRank=new Float32Array(12);
 function canopyShadows(x,s){
  const t=globalThis.desertVillage;
  if(!t||Math.abs(x-724)>256||Math.abs(s-1580)>486)return 0;
  let n=0;
  for(const p of t.shadows){
-  if((p.x-x)**2+(p.s-s)**2>29**2)continue;
-  desertOccluders[n++]=p.x;desertOccluders[n++]=-p.s;
-  desertOccluders[n++]=p.h;desertOccluders[n++]=p.r;
-  if(n>=48)break
+  const d=(p.x-x)**2+(p.s-s)**2;
+  if(d>29**2)continue;
+  // The old first-come order gave palms all twelve slots at the bazaar.
+  const rank=d-.8*p.r*p.r;
+  if(n===12&&rank>=canopyRank[11])continue;
+  let i=Math.min(n,11);
+  while(i>0&&rank<canopyRank[i-1]){
+   canopyRank[i]=canopyRank[i-1];
+   desertOccluders.copyWithin(i*4,i*4-4,i*4);
+   --i
+  }
+  canopyRank[i]=rank;
+  desertOccluders[4*i]=p.x;desertOccluders[4*i+1]=-p.s;
+  desertOccluders[4*i+2]=p.h;desertOccluders[4*i+3]=p.r;
+  if(n<12)n++
  }
- return n/4
+ return n
 }
 function drawCaravans(){
  const t=globalThis.desertVillage;

@@ -1097,7 +1097,8 @@ function renderStructures(indoor=false){
  for(let o of structures){if(o.desert&&((o.x-viewX)**2+(o.s-viewS)**2>(o.r+(soft?65:133))**2))continue;if(indoor&&!o.palace&&o.g.name!=='Ksani Royal Palace · interior'&&(U>-.2||viewS>99||Math.abs(viewX+104)>8))continue;
  if(!indoor&&o.outline&&(viewX-o.x)**2+(viewS-o.s)**2>=buildingRange(soft)**2)continue;
  let q=locationOf(o,viewRegions0);if(q.s< -o.r||q.s>((typeof gpu==='undefined'||!gpu)?185:341)+o.r||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+o.r)continue;
- const low=o.mosini?(viewX-o.x)**2+(viewS-o.s)**2>(soft?18:72)**2:q.s>(soft&&opts.adaptive&&typeof scale3!=="undefined"&&scale3<.56?25:soft?38:99);
+ // Distance, rather than camera depth, keeps the close models stable on turns.
+ const low=o.lod?(viewX-o.x)**2+(viewS-o.s)**2>o.lod[soft?0:1]**2:o.mosini?(viewX-o.x)**2+(viewS-o.s)**2>(soft?18:72)**2:q.s>(soft&&opts.adaptive&&typeof scale3!=="undefined"&&scale3<.56?25:soft?38:99);
  if(o.desert&&o.g.userData.trunkRadius&&player&&!player.eagle&&q.s<11&&Math.abs(q.x)<3){
   const previous=stageFade;
   stageFade=palmOcclusion(o,viewX,viewS,player);

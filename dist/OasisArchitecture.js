@@ -5,9 +5,10 @@ function oasisArchitecture(api){
  const {adobe,ochre,clay,indigo,wood,linen,gold,sand,frond,leaf,bar,box,flag,
   rug,palm,goods,solid,cover,local,lamp,shadows,H,cx,cs,put}=api;
  const {sin,cos,PI,hypot}=Math;
- const chalk=paint(0xf1dcbc),shadow=paint(0x352333),cedar=paint(0x855339),
+ const {surface,dye,sag,tie,pair,finish}=OasisCraft;
+ const chalk=dye(0xffedc9,'oasisPlaster'),shadow=paint(0x352333),cedar=dye(0x9a6241,'oasisWood'),
   reed=paint(0xbd8e50),brass=paint(0xe6ae47,.4);
- const cloth=[linen,clay,gold,indigo,paint(0x778766),paint(0x9d3840),paint(0x397572)].map(m=>({...m,windCloth:true}));
+ const cloth=[linen,clay,gold,indigo,paint(0x778766),paint(0x9d3840),paint(0x397572)].map(m=>({...surface(m,'oasisCloth'),windCloth:true}));
  const [cream,rust,sun,blue,,red,teal]=cloth,accent={...cream,dye:1},border={...rust,dye:2};
  const styles=['tent_sloped_wing','tent_chieftain_pavilion','tent_bazaar_canopy','tent_round_yurt',
   'tent_twin_peak','tent_triangle_tarp','tent_weaver','tent_traveler_bivouac','tent_apothecary','tent_patchwork',
@@ -41,31 +42,31 @@ function oasisArchitecture(api){
   if(!prototypes.has(p.id)){
    const g=joint(null,p.style);
    if(p.id<10)tent(g,p.id);else home(g,p.id);
-   prototypes.set(p.id,bakeScenery(g))
+   prototypes.set(p.id,pair(g))
   }
-  const b=prototypes.get(p.id).clone();
+  const parts=prototypes.get(p.id),b=parts.near.clone(),far=parts.far.clone();
   // GPU batches by geometry identity. Duplicate only dyed panels, once
   // per swatch. All timber, stone, ropes and trim share their buffers.
-  for(const part of b.children){
+  for(const obj of [b,far])for(const part of obj.children){
    const m=part.userData.ink;if(!m.dye)continue;
    const dye=m.dye===1?p.color:p.trim,key=part.geometry.id+'_'+dye;
    if(!dyes.has(key))dyes.set(key,part.geometry.clone());
    part.geometry=dyes.get(key);part.userData.ink=cloth[dye]
   }
-  b.scale.setScalar(p.scale);put(b,p.x,p.s,p.a,p.base,13)
+  b.scale.setScalar(p.scale);put(b,p.x,p.s,p.a,p.base,p.id===2?4.65:8.6,far,p.id===2?[11,19]:[15,30])
  }
  const rodAt=(g,x,z,h,r=.074,bottom=-.37,lean=0)=>bar(g,[x,bottom,z],[x+lean,h,z],r);
- const ball=(g,m,x,y,z,w,h,d)=>oval3(g,'Detail',m,x,y,z,w,h,d,8,4);
+ const ball=(g,m,x,y,z,w,h,d)=>oval3(g,'Detail',m,x,y,z,w,h,d,w>.2?12:8,w>.2?6:4);
  const hoop=(g,m,h,r,w)=>form(g,'Binding',m,[[h+w,r,r],[h,r,r]],20);
  function drape(g,m,x,y,z,w,h){
-  grid(g,'Pleated hanging',m,10,4,(u,v)=>[x+w*(u-.5),y-h*v-.12*sin(u*PI),z+.072*cos(u*6*PI)+.09*v*v])
+  grid(g,'Pleated hanging',m,18,6,(u,v)=>[x+w*(u-.5),y-h*v-.12*sag(u)-.052*v*sin(6*PI*u)**2,z+.061*cos(u*6*PI)*(.7+.3*v)+.09*v*v])
  }
  function ridge(g,m,width,z0,z1,eave,peak){
-  grid(g,'Saddle roof',m,8,7,(u,v)=>[width*(u-.5),eave+peak*(1-Math.abs(2*u-1))-.24*sin(v*PI)-.16*sin(2*u*PI)**2,z0+(z1-z0)*v])
+  grid(g,'Saddle roof',m,16,10,(u,v)=>[width*(u-.5),eave+peak*(1-Math.abs(2*u-1))-.29*sag(v)-.18*sag((u*2)%1),z0+(z1-z0)*v])
  }
  function porch(g,x,y,z,w,d,m){
   const yt=y-.45;
-  grid(g,'Shade',m,8,4,(u,v)=>[x+w*(u-.5),y-.45*v-.18*sin(u*PI)-.1*sin(v*PI),z+d*v]);
+  grid(g,'Shade',m,14,8,(u,v)=>[x+w*(u-.5),y-.45*v-.18*sag(u)-.12*sag(v),z+d*v]);
   for(const k of [-1,1])rodAt(g,x+k*w*.49,z+d,yt+.13);
   bar(g,[x-w/2,yt,z+d],[x+w/2,yt,z+d]);drape(g,border,x,yt,z+d,w,.19)
  }
@@ -77,14 +78,19 @@ function oasisArchitecture(api){
   if(id===2){
    for(let i=0;i<9;i++){
     const m=i%2?border:accent;
-    grid(g,'Market stripe',m,2,8,(u,v)=>{
-     const k=(i+u)/9;return [(k-.5)*5.56,3.39-.31*sin(PI*k)-.27*sin(PI*v),4.78*v-2.39]
-    });
-    grid(g,'Valance',m,4,1,(u,v)=>[(i+u-4.5)*5.56/9,3.39-.31*sin(PI*(i+u)/9)-v*(.21+.22*sin(u*PI)),2.39])
+    const edge=u=>3.39-.36*sag((i+u)/9)-.035*sag(u);
+    grid(g,'Market stripe',m,4,10,(u,v)=>[
+     (i+u-4.5)*5.56/9,edge(u)-.32*sag(v)+.021*sin(3*PI*v)*sin(PI*u),4.78*v-2.39]);
+    const hem=u=>.21+.223*sin(u*PI);
+    grid(g,'Valance',m,8,3,(u,v)=>[(i+u-4.5)*5.56/9,edge(u)-v*hem(u),2.39+.049*sag(u)*v]);
+    grid(g,'Gold piping',sun,8,1,(u,v)=>[(i+u-4.5)*5.56/9,edge(u)-hem(u)+.035*v,2.405+.049*sag(u)]);
+    const x=(i-4)*5.56/9,h=edge(.5)-hem(.5);
+    rod(g,'Tassel',linen,[x,h,2.44],[x,h-.098,2.44],.011,.031,6)
    }
    for(const j of [-1,1]){
     for(const k of [-1,1])rodAt(g,j*2.68,k*2.31,3.55,.087);
     bar(g,[j*2.68,3.38,-2.34],[j*2.68,3.38,2.34]);
+    tie(g,[j*2.68,3.34,-2.31],[j*3.05,.08,-3.08],linen,wood);
     const t=joint(g,'Kilim',j*2.62,0,-.67);t.rotation.y=j*PI/2;
     drape(t,border,0,3.29,0,2.48,2.42);
     for(let k=-1;k<=1;k++)box(t,'Medallion',gold,k*.71,1.92,.12,.45,.45,.041).rotation.z=PI/4
@@ -92,17 +98,19 @@ function oasisArchitecture(api){
    box(g,'Counter',wood,0,.49,.42,4.52,1.17,1.16);drape(g,accent,0,1.073,1.06,4.5,.74);
    for(let i=-2;i<=2;i++){
     const x=i*.85;
-    form(g,'Spice bowl',reed,[[1.31,.39,.39,.44,x],[1.05,.21,.21,.44,x]],9);
-    ball(g,i%2?gold:clay,x,1.31,.44,.378,.18,.378);
+    form(g,'Spice bowl',reed,[[1.29,.339,.339,.44,x],[1.326,.361,.361,.44,x],[1.324,.4,.4,.44,x],
+     [1.276,.392,.392,.44,x],[1.137,.294,.294,.44,x],[1.07,.19,.19,.44,x]],16);
+    ball(g,i===1?gold:clay,x,1.277,.44,.363,i%2?.214:.058,.363);
     box(g,'Embroidery',linen,x,.66,1.23,.24,.24,.03).rotation.z=PI/4
    }
+   OasisCraft.wares(g,wood,reed,clay,linen,blue,rust,gold);
    return
   }
   if(id===0){
-   grid(g,'Swept wing',accent,10,7,(u,v)=>[7.57*(u-.5),.42+v*(3.18+.75*(u-.5))-.46*sin(PI*v)-.37*sin(u*PI),v*6.6-3.3]);
+   grid(g,'Swept wing',accent,16,10,(u,v)=>[7.57*(u-.5),.42+v*(3.18+.75*(u-.5))-.46*sag(v)-.37*sag(u),v*6.6-3.3]);
    for(const j of [-1,1]){
     const h=3.6+j*.375;rodAt(g,j*3.75,3.24,h+.21,.098);
-    bar(g,[j*3.78,h,3.28],[j*4.77,-.19,4.13],.025,linen);
+    tie(g,[j*3.78,h,3.28],[j*4.77,.072,4.13],linen,wood);
     bar(g,[j*3.76,.42,-3.3],[j*3.76,h,3.3],.123,reed);
     grid(g,'Side curtain',border,8,4,(u,v)=>[j*(3.77-.13*sin(11*u)),(.42+u*(h-.42)-.44*sin(PI*u))*(1-v*(1-.74*u)),6.6*u-3.3])
    }
@@ -132,14 +140,14 @@ function oasisArchitecture(api){
    }
    for(const k of [-1,1])rodAt(g,k*1.47,2.91,2.44,.102)
   }else if(id===4){
-   for(let i=0;i<16;i++)grid(g,'Caravan stripe',i%4<2?blue:i%2?cream:accent,1,8,(a,v)=>{
-    const u=(i+a)/16;return [(u-.5)*9.34,2.22+(2.67-1.19*Math.abs(cos(2*PI*u)))*(1-Math.abs(v*2-1))-.17*sin(2*v*PI)**2,6*v-3]
+   for(let i=0;i<16;i++)grid(g,'Caravan stripe',i%4<2?blue:i%2?cream:accent,3,12,(a,v)=>{
+    const u=(i+a)/16;return [(u-.5)*9.34,2.22+(2.67-1.19*Math.abs(cos(2*PI*u)))*(1-Math.abs(v*2-1))-.21*sag((2*v)%1)-.046*sag(a),6*v-3]
    });
    for(const k of [-1,1]){
     rodAt(g,k*2.335,0,5.19,.119);
     for(const j of [-1,1]){
      rodAt(g,4.63*k,2.95*j,2.3);
-     bar(g,[4.63*k,2.15,2.95*j],[5.51*k,.18,3.62*j],.023,linen);
+     tie(g,[4.63*k,2.15,2.95*j],[5.51*k,.18,3.62*j],linen,wood);
      ball(g,ochre,5.51*k,.08,3.62*j,.41,.31,.32)
     }
     drape(g,blue,k*3.1,2.2,2.94,3.16,1.97)
@@ -178,22 +186,42 @@ function oasisArchitecture(api){
    for(let i=0;i<4;i++)drape(g,i%2?rust:cream,(i-1.5)*1.76,2.45+.12*i,-2.96,1.76,2.68);
    drape(g,accent,-2.6,2.36,2.93,1.9,2.15);drape(g,border,2.63,2.71,2.97,1.76,1.28)
   }
+  if(id===6)grid(g,'Gable',accent,14,3,(u,v)=>[6.7*(u-.5),2.89+(.78*(1-Math.abs(2*u-1))-.18*sag((2*u)%1))*(1-v)-.06*v,-3.092]);
+  for(const k of [-1,1]){
+   if(id===3||id===8)tie(g,[k*3.24,2.28,-1.28],[k*4.11,.09,-1.83],linen,wood);
+   if(id===6||id===9)tie(g,[k*3.31,id===6?2.86:2.7,-3],[k*4.11,.08,-3.68],linen,wood);
+   if(id===7)tie(g,[k*1.47,1.47,2.7],[k*3.19,.06,3.01],linen,wood)
+  }
   rug(g,.21,.09,id===7?3.26:4.3,3.92);
   if(id!==7)for(const k of [-1,1])ball(g,k>0?clay:indigo,k*1.46,.28,-.62,.59,.22,.4)
  }
  function doorway(g,z,h=0,x=0){
   const d=joint(g,'Recessed door',x,h,z);
+  // A continuous chamfered archivolt and curved plank tops sit
+  // behind the reveal. The full entry still respects the original collider.
   for(let i=-3;i<=3;i++){
-   const r=Math.sqrt(1-i*i/12);
-   box(d,'Plank',i%2?wood:cedar,i*.216,.98+.33*r,0,.212,2.17+.66*r,.16)
+   grid(d,'Plank',i%2?wood:cedar,4,2,(u,v)=>{
+    const px=(i+u-.5)*.219;
+    return [px,2+Math.sqrt(Math.max(0,.77**2-px*px))-(2.18+Math.sqrt(Math.max(0,.77**2-px*px)))*v,.092]
+   })
   }
   for(const k of [-1,1]){
    box(d,'Reveal',adobe,k*.91,.96,.13,.33,2.16,.44);
-   box(d,'Hinge',shadow,0,1.06+k*.53,.106,1.55,.087,.041)
+   box(d,'Footing',ochre,k*.91,.15,.13,.45,.46,.51);
+   box(d,'Impost',chalk,k*.91,1.978,.142,.435,.178,.51);
+   box(d,'Hinge',shadow,0,1.06+k*.53,.119,1.55,.087,.041);
+   for(let i=-2;i<=2;i++)ball(d,brass,.325*i,1.06+k*.53,.145,.02,.02,.014)
   }
-  for(let i=0;i<=9;i++){
-   const a=i*PI/9;
-   box(d,'Arch',i===4?chalk:adobe,.91*cos(a),2+.88*sin(a),.13,.36,.36,.44).rotation.z=a
+  const profile=[[.738,.062],[.738,.28],[.752,.328],[.792,.364],[1.032,.364],[1.081,.33],[1.099,.27],[1.099,-.17]];
+  grid(d,'Archivolt',adobe,24,profile.length-1,(u,v,i,j)=>{
+   const [r,z]=profile[j];return [-r*cos(PI*u),2+r*sin(PI*u),z]
+  },true);
+  for(let i=1;i<12;i++){
+   const cap=i===6;
+   grid(d,'Mortar',cap?chalk:ochre,cap?4:1,1,(u,v)=>{
+    const t=(i/12+(u-.5)*(cap?.078:.004))*PI,r=cap?.731+.402*v:.778+.266*v;
+    return [r*cos(t),2+r*sin(t),cap?.385:.368]
+   })
   }
   ball(d,brass,.44,1.2,.178,.075,.084,.05)
  }
@@ -204,7 +232,20 @@ function oasisArchitecture(api){
    box(g,'Coping',m,x,y+h+.17,z+j*d*.435,w*.93,.39,.32);
    if(j<0||!stair)box(g,'Coping',m,x+j*w*.436,y+h+.17,z,.34,.39,d*.85)
   }
-  for(let i=-2;i<=2;i++)bar(g,[i*w*.17+x,y+h-.37,z+d*.38],[i*w*.17+x,y+h-.37,z+d*.55],.103)
+  // Weathered ochre dado and a limewash reveal just under the eaves.
+  // Inset the relief at each end so the hand-rounded corners remain bare.
+  if(y===0){
+   for(const k of [-1,1]){
+    const width=w*.94,f=z+k*d*.494;
+    box(g,'Dado',ochre,x,.175,f,width,.427,.126);
+    box(g,'Plinth trim',chalk,x,.422,f,width,.059,.113);
+    if(w>4)box(g,'Painted frieze',surface(clay,'oasisCloth'),x,h-.655,z+k*d*.475,width*.98,.196,.083)
+   }
+  }
+  for(let i=-2;i<=2;i++)for(const k of [-1,1]){
+   const dx=x+i*w*.171,dy=y+h-.342+.021*cos(i*5+w);
+   bar(g,[dx,dy,z+k*d*.38],[dx,dy,z+k*(d*.5+.29+.062*sin(i*4+d))],.121,i%2?cedar:wood)
+  }
  }
  function oven(g){
   oval3(g,'Tannour',clay,2.15,.78,3.44,1.22,1.31,1.3,12,7);
@@ -292,10 +333,15 @@ function oasisArchitecture(api){
    form(g,'Whitewashed dome',chalk,[[5.97,.015,.015],[5.84,.91,.91],[5.44,1.69,1.69],[4.73,2.32,2.32],[3.9,2.62,2.62],[3.38,2.65,2.65]],20);
    hoop(g,ochre,3.84,2.73,.17);
    for(const k of [-1,1]){
-    ball(g,shadow,k*2.16,2.23,3.056,.49,.78,.094);
+    // An arched niche ends at a sill, with a recessed slatted shutter.
+    grid(g,'Niche',shadow,14,2,(u,v)=>[k*2.16+.492*(2*u-1),1.74+(1-v)*(.786+.47*Math.sqrt(4*u*(1-u))),3.071]);
+    for(let i=-2;i<=2;i++){
+     const h=2.51+.452*Math.sqrt(1-(i*.355)**2);
+     box(g,'Louver',cedar,k*2.16+i*.173,(h+2.413)/2,3.108,.136,h-2.413,.058)
+    }
     box(g,'Sill',ochre,k*2.16,1.67,3.12,1.13,.19,.42)
    }
-   drape(g,accent,0,3.73,3.42,3.29,.35)
+   drape(g,accent,0,3.73,3.21,3.29,.35)
   }else if(id===14){
    for(const k of [-1,1])for(const j of [-1,1])rodAt(g,2.52*k,2.16*j,5.87,.11,3.42);
    for(let i=-3;i<=3;i++){
@@ -316,9 +362,12 @@ function oasisArchitecture(api){
   }else if(id===16){oven(g);porch(g,-1.53,3.2,3.04,3.47,1.84,accent)}
  }
  function pavilion(g){
-  form(g,'Lower canopy',red,[[6.1,3.91,3.21],[5.03,5.01,4.15],[4.31,8.39,6.34],[4.16,8.37,6.31]],32);
+  form(g,'Lower canopy',red,[[6.1,3.91,3.21],[5.51,4.42,3.67],[5.03,5.01,4.15],[4.69,6.22,4.97],
+   [4.49,7.38,5.81],[4.31,8.39,6.34],[4.16,8.37,6.31]],64,(p,t,j)=>{p[1]-=j<6?.15*sin(8*t)**2:0});
+  form(g,'Coffer',blue,[[5.92,.001,.001],[5.92,3.97,3.38]],32);
   form(g,'Lantern drum',blue,[[6.55,3.73,3.14],[5.86,3.96,3.39]],28);
-  form(g,'Crown',red,[[9.38,.16,.16],[7.16,2.38,2.09],[6.51,4.37,3.72],[6.26,4.31,3.71]],32);
+  form(g,'Crown',red,[[9.38,.16,.16],[8.46,.891,.778],[7.69,1.65,1.5],[7.16,2.38,2.09],
+   [6.74,3.423,2.921],[6.51,4.37,3.72],[6.26,4.31,3.71]],48);
   form(g,'Finial',brass,[[10.48,.014,.014],[9.67,.19,.19],[9.42,.11,.11],[9.19,.36,.36]],10);
   for(const [y,w,d] of [[4.14,8.41,6.41],[6.24,4.41,3.77]]){
    form(g,'Gold braid',sun,[[y+.18,w,d],[y,w,d]],32);
@@ -385,7 +434,7 @@ function oasisArchitecture(api){
    const o=at(u,z),m=windowInk(o,p.base+y*k,6),g=joint(null,'Oasis window');
    box(g,'Cool glass',m,u,y,z,w,h,.081);
    lattice(g,u,y,z+.059,w+.11,h+.08,4);
-   const b=bakeScenery(g);b.scale.setScalar(k);put(b,x,s,a,p.base)
+   const b=finish(g);b.scale.setScalar(k);put(b,x,s,a,p.base)
   }
   model(p);sites.push(p);
   shadows.push({x,s,h:height[id]*k,r:k*(id===2?3.04:id===7?2.74:4.14)});
@@ -439,18 +488,22 @@ function oasisArchitecture(api){
      const f=at(2.15,3.26);atmosphereLights.registerCampfire({...f,y:p.base+4.53*k},{sector:6,always:true,smokeOnly:true})
     }
     light(id===16?-1.36:1.37,split?.44:3.45,1.94);
+    if(id===12)pane(2.16,2.105,3.13,.78,.68);
     if(id===18)pane(0,5.24,2.68,.17,1.08);
-    else pane(id===11?-1.89:-2.19,1.98,split?.024:3.114,id===12?.53:.74,id===12?.77:1.03)
+    else if(id===12)pane(-2.16,2.105,3.13,.78,.68);
+    else pane(id===11?-1.89:-2.19,1.98,split?.024:3.114,.74,1.03)
    }
    // Anchor the two high corners in the facade. A single leaning post
    // carries the third, low corner across the alley.
    if(id===11||id===12||id===10||id===14||id===18){
     const sail=joint(null,styles[5]),sign=p.color%2?1:-1;
-    const high=id===18?3.74:id===11?3.89:3.47,front=id===18?2.84:3.04;
-    grid(sail,'Triangle',cloth[p.trim],8,6,(u,v)=>[
-     5.81*(u-.5)*(1-v)+sign*2.12*v,high-.71*v-.27*sin(v*PI)-.17*sin(u*PI)*(1-v),front+3.01*v]);
+    const high=id===18?3.74:id===11?3.61:3.22,front=id===18?2.84:id===11?4.04:3.51;
+    if(id!==18&&id!==11)for(const k of [-1,1])bar(sail,[k*2.89,3.12,2.94],[k*2.89,high,front+.09],.059);
+    if(id===11)for(const k of [-1,1])bar(sail,[k*2.89,3.82,3.84],[k*2.89,high,front+.03],.049);
+    grid(sail,'Triangle',cloth[p.trim],12,9,(u,v)=>[
+     5.81*(u-.5)*(1-v)+sign*2.12*v,high-.71*v-.34*sag(v)-.19*sag(u)*(1-v),front+3.01*v]);
     rodAt(sail,sign*2.43,front+3.01,high-.58,.088,-.44,-sign*.31);
-    const g=bakeScenery(sail);g.scale.setScalar(k);put(g,x,s,a,p.base);
+    const g=finish(sail);g.scale.setScalar(k);put(g,x,s,a,p.base);
     const q=at(sign*.68,4.16);
     sites.push({...p,...q,id:5,style:styles[5],type:'awning',shelterPoint:cover(q,'awning')});
     shadows.push({...q,r:1.87*k,h:(high-.46)*k})

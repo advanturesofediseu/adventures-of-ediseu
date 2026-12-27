@@ -1,6 +1,6 @@
 // Triangle rasterizer shared by the entire campaign, including browsers without GPU acceleration.
 // Camera basis uses the simulation's +s = -Z convention. Depth is reciprocal camera distance.
-let mapW,mapH,mapData,mapRepeat;
+let mapW,mapH,mapData,mapRepeat,marketShade,marketSun,craftSurface;
 let verts=new Float32Array(0),matRead,ambientR,ambientG,ambientB,gloss,alphaCut,litActor;
 
 const hiddenAtDistance=new Set(['Ear fold','Purse stud','Thumb','Gold pendant','Fingertip','Finger','Saddle rivet','Whiskers','Stud','Rein','Stirrup leather','Strap buckle','Woven strand','Beard clasp','Beard tassel']);
@@ -64,14 +64,18 @@ function drawGeometry(object,actor,hurt){
  matRead=textures[info.source];alphaCut=!!info.cut;
  let w=mapW=matRead.w,h=mapH=matRead.h;
  mapData=matRead.data;mapRepeat=!!matRead.repeat;
+ craftSurface=mapRepeat&&info.source.startsWith('oasis');
  vistaPass=info.source==='vista';vistaFade=object.userData.blend||0;
- litActor=actor;gloss=info.shine;mountainPass=info.source==='mountain';landPass=mountainPass||info.source==='ground'||typeof info.source==='string'&&info.source.startsWith('atoll');waterPass=info.source==='current'?5:info.source==='polarWater'?4:info.source==='ocean'?1:info.source==='falling'?2:info.source==='mire'?3:0;cull=enclosed.has(object.name);
+ litActor=actor;gloss=info.shine;mountainPass=info.source==='mountain';landPass=mountainPass||info.source==='ground'||typeof info.source==='string'&&info.source.startsWith('atoll');waterPass=info.spring?6:info.source==='current'?5:info.source==='polarWater'?4:info.source==='ocean'?1:info.source==='falling'?2:info.source==='mire'?3:0;cull=enclosed.has(object.name);
  let tint=info.tint,k=actor?.974:info.source==='ground'||mountainPass?1:.93;
  k*=cpuExposure;
  ambientR=(tint>>16)/255*k*(1-darkness*(actor?.24:.45)+hurt*.92);
  ambientG=(tint>>8&255)/255*k*(1-darkness*(actor?.136:.29));
  ambientB=(tint&255)/255*k*(1.02+darkness*(actor?.1:.013));
  const env=globalThis.weatherManager,dir=env?.light;
+ marketShade=(actor||mountainPass||craftSurface)&&Math.abs(viewX-724)<274&&Math.abs(viewS-1580)<490?
+  globalThis.desertVillage?.shadowTile:null;
+ marketSun=env?.keyPower??1;
  if(env){
   const c=env.sky,day=env.keyPower,wet=landPass?1-env.rain*.18:1;
   ambientR*=wet*(.44+.43*c[3]+.22*c[0]*day);ambientG*=wet*(.44+.43*c[4]+.22*c[1]*day);ambientB*=wet*(.44+.43*c[5]+.22*c[2]*day);
@@ -114,6 +118,8 @@ function drawGeometry(object,actor,hurt){
  }
  if(info.cut)value=.79+.29*Math.abs(sun);
  if(info.source==='solar')value=1.25;
+ if(info.source==='oasisCloth')value+=.19*Math.max(0,-sun);
+ if(craftSurface)value*=1.04;
  if(attrs.occlusion)value*=1-attrs.occlusion.array[n];
  b[d+5]=value
  }
@@ -184,6 +190,12 @@ function rasterTri(b,i,j,k){
  v*=clamp((87-d)/67,0,1);
  let foam=Math.max(0,v-.87)*clamp((48-d)*.035,0,1);
  r=30+v*7+foam*58;g=80+v*10+foam*59;bl=97+v*13+foam*62}
+ }else if(waterPass===6){
+  const side=(col-W*.5)*d/F,X=viewX+d*V+side*U-724,S=viewS+d*U-side*V-1580;
+  const bank=seaSmooth((X*X+1.8225*S*S-30)/70);
+  const f=sin(X*4-S*8+now*1.5+2*sin(X+now*.61))+cos(S*11+now*1.96-sin(5*X));
+  const wave=f*6+47*seaSmooth((f-1.26)/.74);
+  r=16+62*bank+wave;g=93+84*bank+wave;bl=117+47*bank+wave
  }else if(waterPass===5||tw===2048&&c>>>24===3){
   const lateral=(col-W*.5)*d/F,X=viewX+d*V+lateral*U,S=viewS+d*U-lateral*V;
   const u=waterPass===5?tx/128-.5:(X-riverX(S))/12;
@@ -278,7 +290,14 @@ function rasterTri(b,i,j,k){
    const soil=1-ice,flat=soil*(1-exposed),crag=soil*exposed;
    r+=edge*(shadow*(flat*(138+36*warm+65*sand+relief)+crag*(74+82*warm+rock)+ice*217)-r);
    g+=edge*(shadow*(flat*(159-24*warm+54*sand+relief)+crag*(90-9*warm+rock)+ice*235)-g);
-   bl+=edge*(shadow*(flat*(172-89*warm+32*sand+relief)+crag*(100-56*warm+rock)+ice*245)-bl)
+   bl+=edge*(shadow*(flat*(172-89*warm+32*sand+relief)+crag*(100-56*warm+rock)+ice*245)-bl);
+   if(d<61&&textures.oasisSand){
+    const delta=((X-724)/181)**2+((S-1580)/411)**2;
+    const w=flat*seaSmooth((1.16-delta)*4)*(1-seaSmooth((d-33)/28));
+    const c=textures.oasisSand.data[((X*82.58)&255)+(((-S*82.58)&255)<<8)];
+    const grain=(c&255)-241+((c>>>24)-124)*.075;
+    r+=w*(.46*(237-r)+grain);g+=w*(.46*(187-g)+grain);bl+=w*(.46*(120-bl)+grain)
+   }
   }
   if(X>1490&&X<1638&&S>1040&&S<2128){
    const f=(1-seaSmooth((Math.abs(X-1572+10*sin(S*.036)+5*cos(X*.081+S*.066))-8)/72))*seaSmooth(Math.min(S-1040,2128-S)/38);
@@ -330,6 +349,18 @@ else if(litActor&&tw!==1){
  bl=(bl*(1-px)+(m>>16&255)*px)*(1-py)+((a>>16&255)*(1-px)+(e>>16&255)*px)*py;
  }
  let shade=seaSurface||waterPass===3?1.07:l+q*la+t*lb;
+ if(craftSurface&&d<18)shade*=1+((c>>>24)-134)*.00069*(1-d/18)*marketSun;
+ if(marketShade&&d<40){
+  const side=(col-W*.5)*d/F;
+  const x=(viewX-724+d*V+side*U)*2+512,y=(viewS-1580+d*U-side*V)*2+896;
+  const height=cam.y+(cam.hz-h)*d/F;
+  if(x>=0&&x<1023&&y>=0&&y<1791&&height<31.5){
+   const i=(x|0)+(y|0)*1024,u=x-(x|0),v=y-(y|0);
+   const occlusion=(1-v)*(marketShade[i]*(1-u)+marketShade[i+1]*u)+
+     v*(marketShade[i+1024]*(1-u)+marketShade[i+1025]*u);
+   shade*=1-occlusion*(.001+.003*marketSun)*clamp(31.5-height,0,1)*clamp((40-d)*.1,0,1)
+  }
+ }
  if(!seaSurface&&roomMix)shade*=.86+.21*clamp(1-d/11,0,1);
 
  if(mireMix&&tw===2048){r*=1-.46*mireMix;g*=1-.19*mireMix;bl*=1-.35*mireMix}

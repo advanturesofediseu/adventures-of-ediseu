@@ -10,6 +10,16 @@ const OasisResidents=(()=>{
   ash:0xa6a19a,brass:0xe6b558,copper:0xc97c46,silver:0xd7dee6,date:0x75372a};
  const M={};
  for(const k in colors)M[k]=paint(colors[k],/silver|brass|copper/.test(k)?.62:.017);
+ // Reuse the town's woven, hand-dyed cloth on all four body families.
+ for(const k of ['linen','flax','white','sand','saffron','clay','coral','indigo','night','lake','sage','olive','teal','red','reed'])
+  M[k]=OasisCraft.surface(M[k],'oasisCloth');
+ M.wood=OasisCraft.surface(M.wood,'oasisWood');
+ const shapes={
+  baseMale:{shoulder:1,waist:.746,jaw:1,cheek:1,hand:1,foot:1},
+  baseFemale:{shoulder:.975,waist:.713,jaw:.915,cheek:1.012,hand:.938,foot:.944},
+  baseBoy:{shoulder:.978,waist:.827,jaw:.878,cheek:1.068,hand:.938,foot:.957},
+  baseGirl:{shoulder:.962,waist:.806,jaw:.852,cheek:1.075,hand:.915,foot:.924}
+ };
  // job, in-world role, age, face, outer fabric, trim, headwear, hem, instrument
  const cast=[
  ['carrier','Oasis Water-Carrier',33,7,'linen','teal','band',.24,'yoke'],
@@ -56,10 +66,11 @@ const OasisResidents=(()=>{
   const group=['men','women','boys','girls'][i/10|0],female=i%20>=10,child=i>=20;
   const height=child?.93+(age-3)*.058-(female?.025:0):(female?1.62:1.76)+sin(i*4.3)*.07;
   const young=child?(17-age)/14:0;
-  return {job,role,age,portrait,cloth,trim,hat,hem,tool,group,female,child,young,height,
+  const base=['baseMale','baseFemale','baseBoy','baseGirl'][i/10|0];
+  return {base,job,role,age,portrait,cloth,trim,hat,hem,tool,group,female,child,young,height,
    scale:height/(1.835-.1*young),build:job==='smith'?1.17:job==='elder'?.92:child?.87+.06*young:female?.91:1}
  });
- const ball=(g,m,x,y,z,w,h=w,d=w,n=8)=>oval3(g,'Detail',m,x,y,z,w,h,d,n,5);
+ const ball=(g,m,x,y,z,w,h=w,d=w,n=8)=>oval3(g,'Detail',m,x,y,z,w,h,d,n===8&&w>.04?12:n,n>7?6:4);
  const stick=(g,m,a,b,w=.015,r=w)=>rod(g,'Binding',m,a,b,w,r,6);
  const panel=(g,m,x,y,z,w,h,d)=>block3(g,'Panel',m,x,y,z,w,h,d);
  const lathe=(g,m,rows,n=12)=>form(g,'Turned',m,rows,n);
@@ -77,6 +88,7 @@ const OasisResidents=(()=>{
  // Bake only rigid subparts. No moving pivot is merged into its parent.
  function fixed(parent,make){
   const tmp=joint(null,'Cut pieces');make(tmp);
+  tmp.traverse(o=>{if(o.isMesh)OasisCraft.tile(o)});
   if(tmp.children.length)parent.add(bakeScenery(tmp))
  }
  function face(g,a,flesh){
@@ -85,9 +97,15 @@ const OasisResidents=(()=>{
   // The portrait occupies the forward half of a tapered skull. Child faces
   // have rounded cheeks, a shorter jaw and sculpted brows, eyes and nose.
   const mat=a.child?flesh:ink('ksani-cast',id%4*384+2,(id>>2)*448+2,id%4*384+381,(id>>2)*448+445,.02,0xffecd4);
-  const rows=[[.298,.005,.007],[.274,.067,.081],[.228,.086,.1],[.185,.089,.102],[.161,.089,.099],[.135,.086,.101],[.111,.083,.097],[.087,.075,.095],[.063,.05,.075,.019],[.05,.016,.045,.033]];
-  form(g,'Face',mat,rows,20,(p,b)=>{
+  const shape=shapes[a.base];
+  const rows=[[.298,.005,.007],[.274,.067,.081],[.228,.086,.1],[.185,.089,.102],[.161,.089,.099],[.143,.089,.1],[.13,.087,.101],[.111,.083,.097],[.098,.08,.096],[.081,.07,.094,.003],[.063,.05,.075,.019],[.051,.029,.046,.044],[.047,.01,.015,.058]];
+  form(g,'Face',mat,rows,28,(p,b)=>{
    const q=Math.max(0,cos(b)),x=p[0],y=p[1],absA=abs(b)/(PI*.5);
+   p[0]*=y<.114?shape.jaw:y<.19?shape.cheek:1;
+   // Cheek plane, eye socket, brow ridge, muzzle and nose bridge.
+   const profile=(x0,y0,w,h)=>Math.exp(-(((abs(x)-x0)/w)**2+((y-y0)/h)**2));
+   p[2]+=q*(.007*profile(.047,.137,.025,.021)-.005*profile(.032,.165,.017,.015)
+    +.006*profile(.037,.187,.028,.013)+.005*profile(0,.096,.032,.02));
    p[2]+=q*.023*Math.exp(-((x/.017)**2+((y-.14)/.03)**2));
    p[3]=.5+.5*Math.sign(b)*(absA<=1?.76*absA:.76+.24*(absA-1));p[4]=1-y/.3
   });
@@ -118,22 +136,33 @@ const OasisResidents=(()=>{
    if(hat!=='band')lathe(g,m,[[.333,.002,.002],[.31,.093,.105],[.27,.119,.133],[.219,.114,.135]],14);
    wrap(g,m,.25,.111,.13,.044,.071);
    if(hat==='turban'||hat==='wrap'){
-    wrap(g,m,.285,.13,.153,.042,-.22);wrap(g,m,.317,.123,.144,.044,.16);
+    for(let i=0;i<4;i++){
+     const dir=i%2?1:-1,y=.248+i*.022;
+     form(g,'Turban folds',m,[[y+.024,.114,.137],[y+.017,.128,.15],[y,.131,.153],[y-.014,.122,.148]],22,
+      (p,b)=>{p[1]+=.023*dir*sin(b+.5*i)+.005*cos(3*b)})
+    }
     wrap(g,a.job==='elder'?M.indigo:M.linen,.29,.132,.154,.011,-.22)
    }
    if(['hood','shawl','veil','kerchief','wrap'].includes(hat)){
-    form(g,'Headcloth',m,[[.276,.109,.134],[.211,.123,.14],[.124,.131,.15],[.044,.153,.161],[-.086,.212,.176,-.04]],14,(p,b)=>{p[2]+=.008*sin(b*12)},hat==='hood'?.69:.94,2*PI-(hat==='hood'?.69:.94))
+    form(g,'Headcloth',m,[[.276,.109,.134],[.211,.123,.14],[.124,.131,.15],[.044,.153,.161],[-.086,.212,.176,-.04]],26,(p,b,i)=>{p[2]+=(.004+i*.002)*sin(b*7);p[1]+=.006*i*cos(b*3)},hat==='hood'?.69:.94,2*PI-(hat==='hood'?.69:.94))
    }
    if(hat==='kerchief'||hat==='band')ball(g,m,.064,.22,-.101,.051,.031,.043)
   }
   if(a.job==='guard')lathe(g,t,[[.147,.094,.13],[.068,.11,.128],[-.02,.142,.156]]);
   if(a.job==='vendor')for(let i=-3;i<=3;i++)bead(g,M.brass,.086*sin(i*.34),.218+.005*i,.135*cos(i*.34),.011);
-  if(a.job==='elder')for(let i=-3;i<=3;i++)
-   ball(g,i%2?M.ash:M.linen,.02*i,.045+.015*abs(i),.083-.003*i*i,.023,.108-.017*abs(i),.03)
+  if(a.job==='elder'){
+   const silver=paint(0xb8a99a);
+   form(g,'Grey beard',silver,[[.154,.09,.058,.014],[.121,.089,.077,.011],[.094,.083,.101,.008],
+    [.061,.079,.097,.018],[.02,.068,.079,.029],[-.028,.05,.048,.068],[-.061,.012,.019,.095]],24,
+    (p,t,i)=>{p[2]+=.005*sin(t*9+.43*i);p[1]+=.002*i*cos(t*7)},-1.77,1.77);
+   for(const k of [-1,1])ball(g,M.ash,.031*k,.114,.104,.038,.012,.016,10).rotation.z=-.35*k
+  }
  }
  function jug(g,m,x,y,z,r){
   const p=joint(g,'Coiled clay',x,y,z);p.scale.setScalar(r);
-  lathe(p,m,[[1,.22,.22],[.87,.23,.23],[.72,.18,.18],[.48,.5,.5],[.06,.54,.54],[-.55,.39,.39],[-.76,.19,.19],[-.77,.01,.01]],10);
+  lathe(p,OasisCraft.surface(m,'oasisClay'),[[.92,.156,.156],[1,.17,.17],[1.01,.238,.238],[.952,.259,.259],[.896,.228,.228],
+   [.784,.19,.19],[.684,.218,.218],[.48,.465,.465],[.29,.538,.538],[.06,.54,.54],[-.32,.489,.489],[-.55,.39,.39],[-.76,.19,.19],[-.77,.01,.01]],16);
+  lathe(p,M.braid,[[.925,.158,.158],[.918,.002,.002]],16);
   band(p,M.flax,.38,.53,.53,.095);
   for(const k of [-1,1])loop(p,m,k*.42,.55,0,.19,.32,.053)
  }
@@ -145,19 +174,28 @@ const OasisResidents=(()=>{
  }
  function clothes(g,a,w){
   const j=a.job,c=M[a.cloth],m=M[a.trim],hem=-a.hem;
-  const skirt=a.hem>.44,waist=w*.72,belt=waist+.029;
-  const dye=ink('ksani-cast',932,1350,1108,1783,.017,colors[a.cloth]);
-  function fold(p,t,i,u){p[0]*=1+.029*sin(t*14);p[2]*=1+.025*sin(14*t);p[3]=u}
-  form(g,'Linen',dye,[[.499,.087,.09],[.474,w*.82,.114],[.405,w,.145],[.326,w*.95,.149],[.109,waist,.122],[.02,belt,.147],[-.064,.19,.149]],14,fold);
+  const skirt=a.hem>.44,waist=w*shapes[a.base].waist,belt=waist+.029;
+  function fold(p,t,i,u){
+   const ripple=sin(t*7+.32*i)+.38*cos(t*4-.24*i);
+   p[0]*=1+.029*ripple;p[2]*=1+.032*ripple;p[3]=u
+  }
+  form(g,'Linen',c,[[.499,.087,.09],[.482,w*.65,.101],[.463,w*.882,.123],[.427,w*.985,.138],[.39,w,.149],
+   [.312,w*.935,.153,.006],[.229,w*.856,.14,.005],[.159,waist+.014,.134],[.109,waist,.122],[.02,belt,.147],[-.064,.19,.149]],24,fold);
   const skirtW=skirt?.318:.244,skirtD=skirt?.278:.205;
-  form(g,'Split tunic',c,[[.045,belt,.148],[-.099,.223,.183],[hem+.04,skirtW,skirtD],[hem,skirtW,skirtD]],16,fold);
+  form(g,'Split tunic',c,[[.045,belt,.148],[-.099,.223,.183],[hem*.66,.172+skirtW*.33,.112+skirtD*.47],[hem+.04,skirtW,skirtD],[hem,skirtW,skirtD]],24,fold);
   const hemM=j==='dyer'||j==='vendor'?m:j==='elder'?M.brass:m;
   band(g,hemM,hem+.052,skirtW+.007,skirtD+.008,j==='dyer'||j==='vendor'?.13:.039);
   band(g,j==='dates'?M.hide:m,.135,belt,.153,.096);
+  for(const k of [-1,1])form(g,'Folded sash',m,[[.119,belt+.009,.16],[.098,belt+.014,.165],[.067,belt+.01,.164]],22,
+   (p,t)=>{p[1]+=.026*sin(t+.62*k)*k});
+  if(!['smith','weaver','helper','baker','potter','stable'].includes(j)){
+   ball(g,m,-belt*.72,.094,.129,.046,.043,.034);
+   grid(g,'Sash ends',m,6,6,(u,v)=>[-belt*.72+.092*(u-.5)-v*.038,.095-.219*v+.018*sin(4*u),.144+.052*v+.016*sin(7*u+v)])
+  }
   band(g,j==='stick'?M.reed:M.hide,.093,belt+.005,.157,.018);
   band(g,m,.505,.104,.103,.046);
   if(['merchant','chase','seer'].includes(j))
-   form(g,'Split vest',m,[[.487,.14,.12],[.424,w+.018,.159],[.32,w+.014,.165],[.116,belt+.025,.148]],16,fold,.32,2*PI-.32);
+   form(g,'Split vest',m,[[.487,.14,.12],[.424,w+.018,.159],[.32,w+.014,.165],[.116,belt+.025,.148]],24,fold,.32,2*PI-.32);
   if(['guard','keeper','rider','scout','seer','herbalist','healer','bow','handler','dance'].includes(j)){
    const len=j==='keeper'?.64:j==='dance'?.26:j==='bow'?.36:.42;
    form(g,'Cape',m,[[.48,.19,.145],[.384,w+.068,.206],[.171,w+.076,.182,-.075],[-len,w+.111,.176,-.169]],16,fold,1.4,2*PI-1.4);
@@ -262,7 +300,7 @@ const OasisResidents=(()=>{
  const handsFree=new Set(['satchel','sling','mail','hen','shawl','beads','pouches','knife','ribbon','splash']);
  function rig(a,far=false){
   const body=joint(null,a.role),root=joint(body,'Pelvis'),torso=joint(root,'Spine',0,.056,0),head=joint(torso,'Gaze',0,.488,0);
-  const w=.217*a.build,L=.4-.07*a.young,j=a.job,m=M[a.trim],dyed=M[a.cloth];
+  const shape=shapes[a.base],w=.217*a.build*shape.shoulder,L=.4-.07*a.young,j=a.job,m=M[a.trim],dyed=M[a.cloth];
   const skin=paint([0xb26f50,0xc27f59,0xd09570,0xaf6f4d,0xbd7955][a.index%5]);
   const arms=[],legs=[],r={body,root,torso,head,arms,legs,L,far,w};
   body.scale.setScalar(a.scale);head.scale.setScalar(1+.29*a.young);
@@ -281,20 +319,43 @@ const OasisResidents=(()=>{
    const bare=a.age<=7,rolled=bare||['potter','skip','builder','dyer','hauler'].includes(j);
    const short=['smith','carrier','baker','potter','builder','dyer','hauler','chase','herbalist'].includes(j);
    const pants=j==='dates'?m:j==='rider'||j==='scout'?M.flax:M.sand;
-   lathe(hip,pants,[[.04,.107,.123],[-.18,.103,.107],[-L,.082,.082]],far?5:9);
-   lathe(knee,rolled?skin:M.flax,[[.027,.08,.084],[-.12,.078,.081],[-L-.028,.044,.053]],far?5:8);
-   ball(ankle,bare?skin:M.hide,0,-.064,.049,.072,.061,.136,far?5:8);
-   lathe(shoulder,short?skin:dyed,[[.065,.023,.03],[.012,.093,.091],[-.162,.075,.08],[-.32,.064,.066]],far?5:9);
-   lathe(elbow,short||a.child?skin:dyed,[[.028,.067,.07],[-.093,.071,.072],[-.284,.04,.042]],far?5:9);
-   if(!far){
+   // The elbow, wrist, ankle and IK targets stay at their old pivots.
+   if(far){
+    lathe(hip,pants,[[.04,.107,.123],[-.18,.103,.107],[-L,.082,.082]],6);
+    lathe(knee,rolled?skin:M.flax,[[.027,.08,.084],[-.12,.078,.081],[-L-.028,.044,.053]],6);
+    ball(ankle,bare?skin:M.hide,0,-.064,.049,.072,.061,.136,6);
+    lathe(shoulder,short?skin:dyed,[[.065,.023,.03],[.012,.093,.091],[-.162,.075,.08],[-.32,.064,.066]],6);
+    lathe(elbow,short||a.child?skin:dyed,[[.028,.067,.07],[-.093,.071,.072],[-.304,.041,.042]],6)
+   }else{
+    lathe(hip,pants,[[.048,.078,.103],[0,.109,.126],[-L*.38,.108,.115],[-L*.68,.094,.102],[-L+.034,.084,.088],[-L-.024,.078,.082]],14);
+    lathe(knee,rolled?skin:M.flax,[[.034,.073,.079],[0,.081,.083],[-.087,.08,.085,-.009],[-L*.48,.069,.074,-.012],
+     [-L*.82,.048,.055,-.005],[-L-.028,.044,.053]],14);
+    const shoe=bare?skin:M.hide;
+    fixed(ankle,g=>{
+     const f=shape.foot;
+     form(g,'Instep',shoe,[[.012,.043,.047],[0,.055,.063],[-.038,.063,.086,.02],[-.059,.069,.119,.042],
+      [-.077,.072,.138,.054],[-.104,.07,.14,.056],[-.122,.058,.115,.049],[-.124,.001,.001,.05]],16,
+      (p,t)=>{p[0]*=f*(.935+.085*cos(t));p[2]*=f});
+     if(!bare)lathe(g,M.date,[[-.094,.073,.142,.054],[-.108,.073,.141,.054],[-.123,.061,.127,.054]],16)
+    });
+    lathe(shoulder,short?skin:dyed,[[.081,.017,.024],[.072,.052,.057],[.048,.079,.081],[.012,.093,.091],[-.063,.087,.089],
+     [-.142,.079,.081,.006],[-.236,.067,.071],[-.316,.061,.065,-.003]],14);
+    lathe(elbow,short||a.child?skin:dyed,[[.029,.058,.063],[.003,.069,.072],[-.05,.073,.077],[-.112,.065,.07],
+     [-.192,.051,.058],[-.272,.038,.043],[-.295,.037,.042]],14);
     if(short&&j!=='carrier'&&j!=='hauler')band(shoulder,dyed,.027,.096,.098,.174);
     if(rolled&&j!=='dates')band(knee,pants,.03,.091,.092,.085);
     if(j==='builder'||j==='hauler')for(let i=0;i<3;i++)band(knee,M.linen,.036-i*.046,.086,.092,.032);
     if(j==='dyer')band(elbow,M.indigo,-.064,.07,.078,.125);
     if(j==='vendor'||j==='fan')for(let i=0;i<3;i++)band(elbow,M.copper,-.19-i*.032,.059,.061,.018);
     else if(!short&&a.age>6)band(elbow,m,-.193,.057,.066,.033);
-    ball(hand,skin,0,-.014,.009,.041,.072,.05);
-    ball(hand,skin,-.033*k,-.014,.033,.016,.032,.019,6);
+    // Deltoid and forearm volumes taper to a separate palm, thumb and
+    // grouped fingertips, with the held object still centred on the grip.
+    fixed(hand,g=>{
+     const h=shape.hand;
+     lathe(g,skin,[[.028,.031*h,.038],[.001,.039*h,.046,.005],[-.033,.039*h,.051,.009],[-.059,.027*h,.042,.009]],12);
+     ball(g,skin,-.037*k,-.018,.039,.018,.037,.021,8).rotation.z=-k*.45;
+     for(let i=0;i<4;i++)ball(g,skin,-.007*k,-.059+.004*abs(i-1),.041-i*.021,.023*h,.032-.003*abs(i-1),.0125,7).rotation.z=-k*.34
+    });
     if(!bare)band(ankle,M.hide,-.043,.062,.072,.044)
    }
   }
@@ -322,6 +383,9 @@ const OasisResidents=(()=>{
     grid(base,'Silk',i%3?M.saffron:M.clay,2,2,(u,v)=>[(u-.5)*.202,v*.009-.021*sin(u*pi),-.17*v]);r.train.push(base)
    }
   }
+  // Rigid baked groups already carry local UVs. Only visit the loose
+  // limb panels once, when their near rig is first allocated.
+  body.traverse(o=>{if(o.isMesh&&o.geometry.userData.grid)OasisCraft.tile(o)});
   return r
  }
  // Solve two links in the vertical plane of the destination. Counter-rotate

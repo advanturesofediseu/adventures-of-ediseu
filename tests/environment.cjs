@@ -17,7 +17,7 @@ Object.assign(ctx.document,{createElement:element,getElementById(id){
 Object.assign(ctx,{clearTimeout(){},setTimeout(){}})
 const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure','steppe','valleys','feline','cats','river-animals','river']
 vm.createContext(ctx)
-for(const f of files.concat(['weather','AudioWeatherEngine','WorldAtmosphereLights','NPCWeatherReactionSystem','OasisResidents','OasisArchitecture','OasisLife','Sector6DesertVillage','environment']))vm.runInContext(read(f),ctx,{filename:f+'.js'})
+for(const f of files.concat(['weather','AudioWeatherEngine','WorldAtmosphereLights','NPCWeatherReactionSystem','OasisCraft','OasisResidents','OasisArchitecture','OasisLife','Sector6DesertVillage','environment']))vm.runInContext(read(f),ctx,{filename:f+'.js'})
 vm.runInContext(read('campaign').split("$('leaveBoat').onclick")[0],ctx)
 vm.runInContext(`
 world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions();snowVillage.build();buildEnvironment()
@@ -41,7 +41,56 @@ const inspectMesh=n=>{
  assert.ok(m&&m.source&&Number.isFinite(m.tint),n.parent.name+' '+n.name+' '+JSON.stringify(m))
  assert.ok(n.geometry.attributes.position.array.every(Number.isFinite),n.parent.name)
 }
-for(const o of structures)if(o.desert)o.g.traverse(inspectMesh)
+const maps=['oasisPlaster','oasisCloth','oasisWood','oasisSand','oasisClay']
+const old=maps.map(k=>textures[k])
+OasisCraft.load()
+for(const [i,k] of maps.entries()){
+ const map=textures[k]
+ assert.equal(map,old[i],'map rebuilt '+k)
+ assert.ok(map.repeat&&map.w===256&&map.h===256&&map.data.length===65536)
+ const heights=new Set(),pigments=new Set()
+ for(const pixel of map.data){heights.add(pixel>>>24);pigments.add(pixel&0xffffff)}
+ assert.ok(heights.size>32&&pigments.size>32,k)
+}
+const observed=new Set(),materials=new Set(),batches=new Set()
+let nearBudget=0,farBudget=0
+for(const o of structures)if(o.desert){
+ function verify(root){
+  let tris=0
+  root.traverse(m=>{
+   if(!m.isMesh)return
+   const g=m.geometry
+   tris+=g.index.count/3
+   if(observed.has(g))return
+   observed.add(g);inspectMesh(m)
+   for(const a of Object.values(g.attributes))assert.ok(a.array.every(Number.isFinite),root.name)
+   assert.ok(g.index.array.every(i=>i<g.attributes.position.count),root.name)
+   const name=m.userData.ink.source
+   if(maps.includes(name)){
+    materials.add(name)
+    assert.ok(g.attributes.occlusion.array.every(v=>v>=0&&v<=.55))
+    assert.ok(g.attributes.uv.array.some(v=>v!==0))
+   }
+  })
+  return tris
+ }
+ const triangles=verify(o.g)
+ if(o.far){
+  nearBudget+=triangles;farBudget+=verify(o.far)
+  assert.ok(o.lod[0]<=o.lod[1]&&o.g.matrixWorld.equals(o.far.matrixWorld))
+ }
+ if(o.g.name==='tent_bazaar_canopy')batches.add(o.g.children.find(m=>m.userData.ink.source==='oasisWood').geometry)
+}
+assert.equal(batches.size,1,'stalls must reuse timber geometry')
+assert.equal(materials.size,5)
+assert.ok(farBudget<nearBudget*.4)
+assert.ok(village.shadowTile.some(v=>v>97))
+assert.equal(canopyShadows(724,1580),12)
+const spot=village.market[3]
+canopyShadows(spot.x,spot.s)
+assert.ok(Math.hypot(desertOccluders[0]-spot.x,-desertOccluders[1]-spot.s)<1)
+assert.equal(new Set(village.people.map(a=>a.base)).size,4)
+console.info('Craft surfaces, shared geometry, shade, all actor presets and far triangle budget',nearBudget,farBudget)
 const solids=barriers.filter(o=>o.obb);
 for(const a of village.buildings){
  assert.ok(clearPoint(a.shelterPoint.x,a.shelterPoint.s,.39,solids,true),'blocked doorway '+JSON.stringify(a))

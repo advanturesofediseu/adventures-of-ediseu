@@ -63,8 +63,8 @@ const OasisLife=(()=>{
   function shade(p){
    const g=joint(null,'Caravan awning');
    for(const k of [-1,1])for(const l of [-1,1])stick(g,M.wood,[1.44*k,-.39,1.37*l],[1.44*k,2.61+.16*k,1.37*l],.054);
-   grid(g,'Hide shade',{...M.clay,windCloth:true},6,4,(x,y)=>[3*x-1.5,2.61+.32*(x-.5)-.21*sin(x*PI),2.84*y-1.42]);
-   put(bakeScenery(g),p.x,p.s,p.a);
+   grid(g,'Hide shade',{...M.clay,windCloth:true},12,8,(x,y)=>[3*x-1.5,2.61+.32*(x-.5)-.23*OasisCraft.sag(x)-.14*OasisCraft.sag(y),2.84*y-1.42]);
+   put(OasisCraft.finish(g),p.x,p.s,p.a);
    v.shadows.push({x:p.x,s:p.s,h:2.53,r:1.72});
    return cover(p,'awning')
   }
@@ -120,14 +120,14 @@ const OasisLife=(()=>{
   }
   for(const [key,reach] of Object.entries(stations)){
    const pos=at(schedule[key].post,0,reach),g=joint(null,key+' workshop');
-   station(key,g);put(bakeScenery(g),pos.x,pos.s,pos.a);
+   station(key,g);put(OasisCraft.finish(g),pos.x,pos.s,pos.a);
    if(['baker','smith','dyer','builder','weaver','potter'].includes(key))solid(pos,key==='builder'?1.68:key==='weaver'?1.38:.74,key==='weaver'?.125:key==='baker'?1.4:.53,1.05);
    if(key==='smith'||key==='baker'){
     const fire=key==='smith'?at(pos,-1.45,0):pos;
     if(key==='smith'){
      const pit=joint(null,'Clay forge');
      lathe(pit,M.clay,[[.68,.51,.49],[.51,.44,.43],[-.213,.47,.43]]);
-     put(bakeScenery(pit),fire.x,fire.s,fire.a)
+     put(OasisCraft.finish(pit),fire.x,fire.s,fire.a)
     }
     atmosphereLights.registerCampfire({...fire,y:H(fire.x,fire.s)+(key==='smith'?.78:1.67)},{sector:6,always:true,smokeOnly:key==='baker'})
    }

@@ -161,7 +161,7 @@ function initGPU(){
  flat out float treeFade,lodBlend;
  uniform vec3 eye; uniform vec2 basis,proj; uniform float horizon,shininess,actor,cut,kind;
  uniform vec4 solar,windField;uniform vec3 sunColor,upperSky,lowerSky;uniform float time,clothMotion;
- out vec3 bounce;
+ out vec3 bounce,craftNormal;
  out vec2 texUV; out float dist,light; out vec3 worldPos;
  void main(){
  mat4 model=instanced?instances:singleModel;
@@ -187,7 +187,8 @@ function initGPU(){
  }
  gl_Position=vec4(proj.x*x,(horizon*d+proj.y*v.y),1.00012*d-0.28,d);
  dist=d;texUV=uv;
- vec3 n=normalize(mat3(transform)*norm);
+ vec3 n=mat3(transform)*norm;
+ n*=inversesqrt(max(.000001,dot(n,n)));craftNormal=n;
  float sun=dot(n,solar.xyz),view=n.z*basis.x-n.x*basis.y;
  float rim=max(0.,1.-abs(view)),spec=max(0.,view*.86+n.y*.38-n.x*.32);
  vec3 hemi=mix(lowerSky,upperSky,clamp(.56+.39*n.y,0.,1.));
@@ -200,9 +201,9 @@ function initGPU(){
  const fs=`#version 300 es
  precision highp float;
  uniform vec4 birdShadows[5]; uniform int birdCount;
- in vec3 bounce;
+ in vec3 bounce,craftNormal;
  uniform vec4 solar,windField,hearths[6];uniform vec4 shades[12];uniform int shadeCount;uniform int hearthCount;uniform float clothMotion;uniform float wetness,candle;
- uniform vec4 shadow0,shadow1,bearShadow;uniform sampler2D image,soil,leaf,rock,grass; uniform vec3 tint,fog,eye; uniform float darkness,time,actor,cut,kind,mire;
+ uniform vec4 shadow0,shadow1,bearShadow;uniform sampler2D image,soil,leaf,rock,grass,oasisSand; uniform vec3 tint,fog,eye; uniform float darkness,time,actor,cut,kind,mire;
  flat in float treeFade,lodBlend;
  in vec2 texUV;in float dist,light;in vec3 worldPos;out vec4 color;
  vec3 riverColor(float u){
@@ -305,6 +306,13 @@ function initGPU(){
    earth=mix(earth,mix(vec3(.29,.353,.392),vec3(.61,.316,.173),warm)+vein*.31+.039*sin(worldPos.y*2.2),exposed);
    earth=mix(earth,vec3(.85,.92,.96),frost*(1.-smoothstep(304.,351.,X)));
    earth*=.76+.24*smoothstep(2.,10.,dry);
+   vec2 delta=(worldPos.xz-vec2(724.,-1580.))/vec2(181.,411.);
+   float local=(1.-smoothstep(.91,1.16,dot(delta,delta)))*(1.-exposed);
+   vec4 dunes=texture(oasisSand,worldPos.xz/3.1);
+   vec3 bed=mix(earth,vec3(.93,.735,.472)+grit*.145+mottling*.18,.46);
+   bed*=dunes.rgb*1.066+.07*(dunes.a-.5)*solar.w;
+   float glint=smoothstep(.88,.99,dunes.a)*max(0.,solar.y)*solar.w;
+   earth=mix(earth,bed+vec3(.19,.16,.09)*glint,local);
    c=mix(c,earth,edge);
   }
   if(X>1490.&&X<1638.&&S>1040.&&S<2128.){
@@ -358,6 +366,25 @@ function initGPU(){
  }
  c*=tint*(kind==10.?1.25:((seaSurface||kind==5.)?1.07:light));
  if(kind!=10.)c*=bounce;
+ // Screen-space height derivatives give a tangent-free bump gradient.
+ // One RGBA lookup supplies albedo, relief and the local finish mask.
+ if(kind>=11.){
+  vec3 n=craftNormal;
+  n*=inversesqrt(max(.00001,dot(n,n)));
+  vec3 dp=dFdx(worldPos),dq=dFdy(worldPos),a=cross(dq,n),b=cross(n,dp);
+  float det=dot(dp,a);
+  vec3 grad=sign(det)*(dFdx(sampled.a)*a+dFdy(sampled.a)*b)/max(abs(det),.000001);
+  float relief=(kind==14.?.027:kind==13.?.0021:.006)*(1.-smoothstep(8.,29.,dist));
+  vec3 micro=n-clamp(relief*grad,vec3(-.34),vec3(.34));
+  micro*=inversesqrt(max(.00001,dot(micro,micro)));
+  float ndl=dot(micro,solar.xyz);
+  float roughness=clamp((kind==15.?.67:kind==12.?.81:.90)+.23*(.5-sampled.a),.48,.98);
+  float shine=max(0.,dot(reflect(normalize(worldPos-eye),micro),solar.xyz));
+  c*=1.04+.52*solar.w*(max(0.,ndl)-max(0.,dot(n,solar.xyz)));
+  c+=vec3(1.,.79,.48)*solar.w*max(0.,ndl)*(1.-roughness)*.39*pow(shine,mix(64.,12.,roughness));
+  if(kind==13.)c+=tint*sampled.rgb*vec3(.23,.147,.073)*solar.w*max(0.,-ndl);
+  if(kind==14.)c+=vec3(.17,.15,.097)*smoothstep(.88,.999,sampled.a)*max(0.,ndl)*solar.w;
+ }
  if(kind==0.&&actor<.5&&worldPos.x>507.&&worldPos.x<935.&&worldPos.z< -1130.&&worldPos.z> -2016.){
   vec2 surface=worldPos.xz+worldPos.y*vec2(.55,1.);
   vec3 sandGrain=texture(rock,surface*.206).rgb;
@@ -374,19 +401,23 @@ function initGPU(){
    c+=vec3(.84,.91,.93)*(.17*smoothstep(1.34,2.,waves)+.022*waves);
   }
  }
- if(shadeCount>0&&dist<37.&&(kind==2.||actor>.5||kind==0.)){
-  float shade=0.;
+ if(shadeCount>0&&dist<37.&&(kind==2.||actor>.5||kind==0.||kind>=11.)){
+  float cover=0.,contact=0.;
+  vec2 sunSlope=solar.xz/max(.28,solar.y);
   for(int i=0;i<shadeCount;i++){
-   vec4 o=shades[i];
-   vec2 p=worldPos.xz-o.xy;
-   vec2 offset=solar.xz*o.z/max(.28,solar.y);
-   float d=length(p+offset);
-   float contact=1.-smoothstep(.6,1.28,length(p)/o.w);
-   float pattern=.76+.11*cos(7.*p.x+3.*p.y)+.06*cos(15.*p.y);
-   float a=(1.-smoothstep(.73,1.07,d/o.w))*pattern*solar.w;
-   shade=max(shade,max(.34*contact,a)*(1.-smoothstep(27.6+o.z,29.+o.z,worldPos.y)));
+   vec4 o=shades[i];vec2 p=worldPos.xz-o.xy;
+   float gap=28.+o.z-worldPos.y;
+   float below=smoothstep(-.22,.58,gap);
+   vec2 q=(p+sunSlope*max(0.,gap))/o.w;
+   float occluder=(1.-smoothstep(.52,1.18,dot(q,q)))*below;
+   cover+=occluder;
+   contact=max(contact,below*(1.-smoothstep(.39,1.53,dot(p,p)/(o.w*o.w))));
   }
-  c*=1.-shade*.7*(1.-smoothstep(23.,37.,dist));
+  vec2 p=worldPos.xz+sunSlope*(31.-worldPos.y);
+  float spots=sin(5.1*p.x+2.7*p.y+sin(6.*p.y))+.77*cos(10.7*p.y-3.2*p.x);
+  float shafts=smoothstep(.86,1.69,spots);
+  float shade=(.18*contact+solar.w*min(1.26,cover)*(.46-.31*shafts))*(1.-smoothstep(22.,37.,dist));
+  c*=vec3(1.)-vec3(.93,.99,.90)*min(shade,.72);
  }
  if(kind==1.||kind==2.)c*=1.-wetness*.19;
  if(seaSurface||kind==5.){
@@ -508,19 +539,20 @@ function initGPU(){
     +vec3(1.,.95,.74)*1.3*exp(-.35*b));
  }
  color=vec4(mix(c,fog,mire*.84),1.);}`);
- const u=(name)=>gl.getUniformLocation(p,name), uniforms=Object.fromEntries(['shadeCount','shades[0]','solar','sunColor','upperSky','lowerSky','windField','clothMotion','wetness','hearths[0]','hearthCount','candle','singleModel','instanced','heightMap','planted','mire','rigged','joints[0]','shadow0','shadow1','bearShadow','birdShadows[0]','birdCount','eye','basis','proj','horizon','shininess','actor','cut','kind','image','soil','leaf','rock','grass','tint','fog','darkness','time'].map(k=>[k,u(k)]));
+ const u=(name)=>gl.getUniformLocation(p,name), uniforms=Object.fromEntries(['shadeCount','shades[0]','solar','sunColor','upperSky','lowerSky','windField','clothMotion','wetness','hearths[0]','hearthCount','candle','singleModel','instanced','heightMap','oasisSand','planted','mire','rigged','joints[0]','shadow0','shadow1','bearShadow','birdShadows[0]','birdCount','eye','basis','proj','horizon','shininess','actor','cut','kind','image','soil','leaf','rock','grass','tint','fog','darkness','time'].map(k=>[k,u(k)]));
  const su=Object.fromEntries(['zenith','skyEdge','keyTint','cloudCover','aurora','mire','fog','darkness','time','horizon','yaw','disc','focal','moon','meteor[0]','meteor[1]','meteor[2]','meteorScale','intensity'].map(k=>[k,gl.getUniformLocation(sky,k)]));
  const heights=gl.createTexture();gl.activeTexture(gl.TEXTURE5);
  gl.bindTexture(gl.TEXTURE_2D,heights);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,615,891,0,gl.RED,gl.FLOAT,rootHeights);
  for(const filter of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,filter,gl.NEAREST);
- gl.useProgram(p);gl.uniform1i(uniforms.heightMap,5);gl.activeTexture(gl.TEXTURE0);
+ gl.useProgram(p);gl.uniform1i(uniforms.heightMap,5);gl.uniform1i(uniforms.oasisSand,6);gl.activeTexture(gl.TEXTURE0);
  const texs=new Map(), cache=new WeakMap(), batches=[], ridges=[], records=new WeakMap(), inst=gl.createBuffer();
  // Keep attribute locations valid even if the first frame has no repeated meshes.
  gl.bindBuffer(gl.ARRAY_BUFFER,inst);
  gl.bufferData(gl.ARRAY_BUFFER,64,gl.STREAM_DRAW);
  let serial=0;
- const materials={ground:1,mountain:2,ocean:3,falling:4,mire:5,atoll0:6,atoll1:6,atoll2:6,vista:7,polarWater:8,current:9,solar:10};
+ const materials={ground:1,mountain:2,ocean:3,falling:4,mire:5,atoll0:6,atoll1:6,atoll2:6,vista:7,polarWater:8,current:9,solar:10,
+  oasisPlaster:11,oasisWood:12,oasisCloth:13,oasisSand:14,oasisClay:15};
  const landscape=['mud','leaves','slate','grass'];
  for(let i=0;i<4;i++)gl.uniform1i(uniforms[['soil','leaf','rock','grass'][i]],i+1);
  gl.uniform1i(uniforms.image,0);
@@ -768,6 +800,7 @@ function initGPU(){
  // Texture units 1–5 are reserved for the terrain for this context.
  if(!landBound){
   for(let i=0;i<4;i++){gl.activeTexture(gl.TEXTURE1+i);bindMap(landscape[i],true)}
+  gl.activeTexture(gl.TEXTURE0+6);bindMap(textures.oasisSand?'oasisSand':'mud',true);
   gl.activeTexture(gl.TEXTURE0);landBound=true
  }
  let last='',lastSkin=null;gl.uniform1i(uniforms.rigged,0);
