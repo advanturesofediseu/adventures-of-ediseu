@@ -1,3 +1,18 @@
+/* Show the supplied title artwork as one piece, including its wordmark
+   and Press Start lettering. Never flash the underlying list or HUD. */
+#oathStart {display:none}
+html.at-start body > :not(#oathStart),
+html.at-start body > :not(#oathStart) * {visibility:hidden!important}
+html.at-start #oathStart {
+ display:block;position:fixed;inset:0;width:100%;height:100%;padding:0;margin:0;
+ background:#090503;overflow:hidden;touch-action:manipulation;z-index:2147483647
+}
+#oathStart img {display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+@media (min-aspect-ratio: 8/5) and (max-aspect-ratio: 19/10) {
+ #oathStart img {object-fit:cover}
+}
+#oathStart:focus-visible {outline:none}
+#oathStart:focus-visible img {filter:brightness(1.06)}
 /* One letterboxed 1280 × 720 composition for every Oath screen.
    Keep the decoded plate separate from the animated foreground. */
 #oathScene, #oathGuide { display:none }
@@ -41,28 +56,91 @@ html.oath-ready body:is(.title,.bronze) {background:#060707}
  top:auto; bottom:2%; pointer-events:none; font: bold clamp(15px,2.6vh,28px) Georgia,Kartuli,serif
 }
 
-/* Keep the bronze plate visible behind the native, keyboard-safe save editor. */
-.choosingSave #oath,.choosingSave #oathGuide {visibility:hidden}
+/* Retain native input, focus and scrolling on every save screen. Anchor
+   to the same 16:9 artwork as the canvas, including letterboxed displays. */
+.choosingSave #oath,.choosingSave #oathGuide,.choosingSave #ediseu-updates {visibility:hidden}
 #journeys {
- position:fixed;inset:0;margin:auto auto max(5dvh,16px);padding:0;
- border:none;background:none;color:#fff0ca;text-align:center;
- width:min(96vw,44em);max-height:91dvh;overflow:auto;overscroll-behavior:contain;
- font:bold clamp(16px,2.3vh,26px) Georgia,Kartuli,serif;text-shadow:0 2px 4px #100400
+ --plate:min(56.25vw,100vh);--plate:min(56.25vw,100dvh);
+ --unit:clamp(15px,calc(var(--plate)*.032),32px);
+ position:fixed;inset:0;margin:auto auto max(env(safe-area-inset-bottom),calc(50dvh - var(--plate)*.434));
+ border:0;outline:0;padding:0;background:transparent;
+ width:min(99vw,36em);max-width:none;max-height:94vh;max-height:94dvh;
+ color:#f3e5cc;text-align:center;overflow:auto;overscroll-behavior:contain;
+ font:600 var(--unit)/1.22 Cinzel,Kartuli,Georgia,serif;
+ text-shadow:0 .075em .08em #120704,0 0 .28em #100400;
+ scrollbar-width:thin;scrollbar-color:#83603b transparent;touch-action:pan-y
 }
-#journeys::backdrop {background:linear-gradient(transparent 16%,#14080580 46%,#090403ee)}
-#journeys section {position:static;display:block;height:auto;padding:.55em .3em 1em}
-#journeys h2 {font:inherit;color:#ffda95;font-size:1.52em;text-transform:uppercase;margin:0}
-#journeys p {font-size:.92em;margin:.7em auto 1em;overflow-wrap:anywhere}
+#journeys::backdrop {
+ background:linear-gradient(transparent 14%,#17080340 36%,#12070385 65%,#1007046b);
+}
+#journeys section {
+ position:static;display:flex;flex-direction:column;align-items:center;
+ padding:.7em .5em .55em;width:100%;height:auto;touch-action:pan-y
+}
+#journeys h2 {
+ margin:0;font:inherit;font-size:1.37em;letter-spacing:.09em;text-transform:uppercase;
+ color:#ffe3aa;text-shadow:0 .06em .12em #060200,0 0 .5em #f6aa4b55
+}
+#journeyPrompt {
+ max-width:32em;margin:.55em 0 .82em;font:.97em/1.3 Georgia,Kartuli,serif;
+ color:#ebdfca;letter-spacing:.02em;overflow-wrap:anywhere
+}
 #journeys button,#journeys input {
- display:block;margin:.12em auto;min-height:2.25em;line-height:1.25;
- padding:.38em .6em;width:min(100%,33em);outline:none;color:#e0ceb4;letter-spacing:.035em;
- font:inherit;text-align:center;touch-action:manipulation;overflow-wrap:anywhere
+ display:block;margin:0;min-height:2em;line-height:1.22;
+ padding:.3em .7em;width:min(100%,26em);outline:none;border:none;background:none;
+ font:inherit;letter-spacing:.055em;text-align:center;touch-action:manipulation;
+ color:#cbbba3;text-shadow:inherit;overflow-wrap:anywhere
 }
-#journeys small {display:block;font:normal .76em Georgia,Kartuli,serif;letter-spacing:.045em;padding-top:.15em}
-#journeys button:disabled {opacity:.45;cursor:default}
-#journeys button:enabled:focus,#journeys input:focus {
- color:#ffdf91;text-shadow:0 1px 3px black,0 0 10px #ef993e;
- background:linear-gradient(90deg,transparent,#a05b243d 24%,#a4602b73,#a05b243d 76%,transparent)
+#journeys button {
+ text-transform:uppercase;position:relative;isolation:isolate;
+ transition:color .18s ease,text-shadow .18s ease,transform .18s ease
 }
-#journeys input {width:min(90%,20em);border:none;border-bottom:1px solid #c09863;background:#1408037d;user-select:text;margin-bottom:1em}
-@media(max-height:580px){#journeys {font-size:15px;margin-bottom:2dvh;max-height:96dvh}#journeys button {min-height:2em;padding:.25em}}
+#journeys small {
+ display:block;font:.74em/1.16 Georgia,Kartuli,serif;letter-spacing:.02em;
+ text-transform:none;padding-top:.18em;color:inherit
+}
+#journeys button:disabled {opacity:.42;cursor:default}
+/* Same feathered pool of firelight and scale change as the carousel. */
+#journeys button::before,.journeyName::before {
+ content:"";position:absolute;inset:-.33em 0;pointer-events:none;opacity:0;
+ background:radial-gradient(ellipse closest-side,#ffc97886,#dc803638 53%,transparent 100%);
+ z-index:-1;transition:opacity .2s ease
+}
+#journeys button:enabled:focus,.journeyName:focus-within input {
+ color:#fff1cf;text-shadow:0 .08em .11em #1b0901,0 0 .16em #180901,0 0 .43em #e39340a6
+}
+#journeys button:enabled:focus {transform:scale(1.06)}
+#journeys button:enabled:focus::before,.journeyName:focus-within::before {opacity:1}
+.journeyName {
+ position:relative;isolation:isolate;width:min(100%,21em);margin:0 auto .68em
+}
+#journeys input {
+ width:100%;min-height:1.9em;font:italic 1.08em Georgia,Kartuli,serif;
+ color:#f1dfbd;user-select:text;-webkit-user-select:text;caret-color:#ffd388
+}
+.journeyName::after {
+ content:"";display:block;height:2px;width:88%;margin:auto;
+ background:linear-gradient(90deg,transparent,#b8783566 27%,#e4b86bba 50%,#b8783566 73%,transparent)
+}
+.journeyName:focus-within::after {box-shadow:0 4px 14px -1px #ffbe6588}
+#journeys .slotList button {min-height:2.3em;padding:.18em .65em}
+#journeys .slotList button:last-child {margin-top:.35em}
+@media (min-height:560px) {
+ #journeys section {filter:blur(.55px)}
+}
+@media (max-aspect-ratio:1/1) {
+ #journeys {margin-bottom:10dvh;--unit:clamp(16px,4.4vw,23px)}
+ #journeys::backdrop {background:linear-gradient(transparent 28%,#16090386 50%,#0b0403ec 90%)}
+}
+@media(max-height:550px) {
+ #journeys {margin-bottom:max(2dvh,env(safe-area-inset-bottom));--unit:clamp(14px,3.65dvh,18px)}
+ #journeys::backdrop {background:linear-gradient(transparent,#10060494 38%,#110704d1 80%)}
+ #journeys input {font-size:16px}
+ #journeyPrompt {margin:.32em auto .42em}
+ .journeyName {margin-bottom:.36em}
+ #journeys button {min-height:2.25em}
+ #journeys .slotList button {min-height:2.2em}
+}
+@media(prefers-reduced-motion:reduce){
+ #journeys button,#journeys button::before,.journeyName::before {transition:none}
+}

@@ -69,7 +69,10 @@ function padMenu(dt,x,y,hit,first){
   }else if(hit(0)||hit(9))nextScene();
   return
  }
- if(mode==='title'&&hit(9)&&typeof oathMenu!=='undefined'){if(!oathMenu.reveal())$('menu').querySelector('.sel')?.click();return}
+ if(mode==='title'&&typeof oathMenu!=='undefined'){
+  if(oathMenu.opening){if(hit(0)||hit(9))oathMenu.reveal();return}
+  if(hit(9)){$('menu').querySelector('.sel')?.click();return}
+ }
  if(hit(1)||hit(9)){back();return}
  if(mode==='panel'){
   const a=$('content').querySelectorAll('button');

@@ -8,7 +8,8 @@ vm.runInNewContext(source+`
 const {sin,cos,PI:pi}=Math,clamp=(a,b,c)=>Math.max(b,Math.min(c,a)),textures={},mode='play',gallopSpeed=13.8;
 let player,combat=false,now=0,gpu=true,W=1600,F=900;
 function seaSmooth(x){x=clamp(x,0,1);return x*x*(3-2*x)}
-function locationOf(){return {x:0,s:5}}
+const viewX=0,viewS=-4;
+function locationOf(a){return {x:a.x-viewX,s:a.s-viewS}}
 function floorLevel(){return 0}
 function ediseuHeight(){return 0}
 function personalSteed(){return mount(false)}

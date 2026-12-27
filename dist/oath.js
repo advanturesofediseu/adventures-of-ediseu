@@ -3,7 +3,11 @@ const oathMenu=(()=>{
  const canvas=document.getElementById('oath'), c=canvas.getContext('2d');
  const bg=document.getElementById('oathBg'), logo=document.getElementById('oathLogo'), ui=document.getElementById('oathType');
  const english=['Continue','New Game','Winter Chapter','The Frozen Kingdom','Controls','Graphics','Settings'];
- let buttons=[],labels=[],open=true,motion=1,last=-Infinity,drag=null,swiped=false,ready=false;
+ const start=document.getElementById('oathStart'),page=document.documentElement;
+ // The uploaded title plate is the first paint. It can receive a gesture
+ // before the heavier campaign scripts finish downloading.
+ let opening=!!page?.classList.contains('at-start'),requested=false,decoded=false;
+ let buttons=[],labels=[],open=!opening,motion=1,last=-Infinity,drag=null,swiped=false,ready=false;
  let heading='',message='',kind='title',dirty=true,light,prevPad='',prevStatus='',status;
  const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion:reduce)');
  // Rasterize the selection light once. No full-screen filters or particle pass.
@@ -13,11 +17,31 @@ const oathMenu=(()=>{
   grad.addColorStop(0,color);grad.addColorStop(1,color+'00');
   g.fillStyle=grad;g.fillRect(0,0,128,128);return tile
  }
+ function enter(){
+  if(!opening)return;
+  requested=true;
+  if(buttons.length&&typeof listen==='function')listen();
+  if(!buttons.length||!decoded)return;
+  open=true;opening=requested=false;dirty=true;last=-Infinity;
+  if(ready)draw(performance.now(),current());
+  page.classList.remove('at-start')
+ }
+ if(start&&page){
+  start.onclick=enter;
+  document.addEventListener('keydown',e=>{
+   if(!opening||e.ctrlKey||e.altKey||e.metaKey)return;
+   if(e.code==='Tab')return;
+   e.preventDefault();e.stopImmediatePropagation();
+   if(!e.repeat&&['Enter','NumpadEnter','Space','KeyJ'].includes(e.code))enter()
+  },true)
+ }
  Promise.all([bg,logo,ui].map(image=>image.decode())).then(()=>{
   light=glowMap('#ffc978');
   ready=true;document.documentElement.classList.add('oath-ready');
   document.fonts?.ready.then(()=>{dirty=true})
- }).catch(()=>{ready=false});
+ }).catch(()=>{ready=false}).finally(()=>{
+  decoded=true;if(requested)enter()
+ });
  function bind(nav,index,name='title',title=''){
   kind=name;heading=title;
   buttons=Array.from(nav.querySelectorAll('button'));
@@ -29,13 +53,20 @@ const oathMenu=(()=>{
   });
   status=nav.querySelector?.('#renderStatus');
   message=nav.querySelector?.('p')?.textContent||'';
-  motion=index;open=true;dirty=true;last=-Infinity;drag=null
+  motion=index;open=!opening;dirty=true;last=-Infinity;drag=null;
+  if(requested)enter()
  }
  function reveal(){
+  if(opening){enter();return true}
   if(open)return false;
   open=true;dirty=true;last=-Infinity;return true
  }
- function back(){open=false;dirty=true;last=-Infinity}
+ function back(){
+  open=false;dirty=true;last=-Infinity;
+  if(start&&page){
+   opening=true;requested=false;page.classList.add('at-start')
+  }
+ }
  function current(){return mode==='panel'?panelIndex:selection}
  function step(direction){
   if(reveal())return;
@@ -92,10 +123,14 @@ const oathMenu=(()=>{
   c.drawImage(ui,x-k/2,y-l/2,k,l,dx-k*s/2,dy-l*sy/2,k*s,l*sy)
  }
  function text(label,x,y,size,color,width){
-  c.font='bold '+size+'px Georgia, "Times New Roman", Kartuli, serif';
+  // Match dynamic headings and options to the save menus. Keep small
+  // explanatory lines mixed-case and readable at console resolution.
+  c.font=size>=30?'600 '+size+'px Cinzel, Kartuli, Georgia, serif':
+   size+'px Georgia, "Times New Roman", Kartuli, serif';
+  c.shadowColor='#150900';c.shadowBlur=size>=30?3:1;
   c.textAlign='center';c.textBaseline='middle';
   c.fillStyle='#110600';c.fillText(label,x,y+2,width);
-  c.fillStyle=color;c.fillText(label,x,y,width)
+  c.fillStyle=color;c.fillText(label,x,y,width);c.shadowBlur=0
  }
  function option(i,y,scale,alpha,gold){
   const row=labels[i];
@@ -132,7 +167,7 @@ const oathMenu=(()=>{
   c.globalAlpha=1
  }
  function draw(ms,index){
-  if(!ready||!buttons.length)return;
+  if(opening||!ready||!buttons.length)return;
   const pad=typeof padState==='undefined'?'':padState.style;
   const statusLine=status?.textContent||'';
   const still=reduced?.matches;
@@ -179,5 +214,5 @@ const oathMenu=(()=>{
    text(statusLine,640,608,19,'#dbbd9b',840)
   }
  }
- return {draw,bind,back,reveal}
+ return {draw,bind,back,reveal,get opening(){return opening}}
 })();

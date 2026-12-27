@@ -188,7 +188,8 @@ function drawResident(a,dt,d2){
   }
   let g=m.diadem;g.matrix.fromArray(m.palette,80).premultiply(m.root.matrixWorld);g.updateMatrixWorld(true);drawTree(g,true)
  }
- if(dali&&d<18){
+ // actorRange2 is squared camera distance, also used for character detail.
+ if(dali&&d2<18*18){
   if(!m.aura){m.aura=joint(null,'Sun dust');for(let i=0;i<13;i++)oval3(m.aura,'Amber',paint(0xffcb52),0,0,0,.012,.023,.012,5,4)}
   m.aura.children.forEach((o,i)=>o.position.set(.6*sin(i*2.4+now*.47),(i*.37+now*.38)%2.15,.5*cos(i*2.4+now*.47)));
   m.aura.position.copy(m.root.position);m.aura.updateMatrixWorld();drawTree(m.aura,true)

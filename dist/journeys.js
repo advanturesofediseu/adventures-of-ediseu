@@ -75,7 +75,7 @@ const journeys=(()=>{
  }
  function panel(title,desc,prev=null){
   if(!box){
-   box=document.createElement('dialog');box.id='journeys';box.setAttribute('aria-labelledby','journeyTitle');
+   box=document.createElement('dialog');box.id='journeys';box.setAttribute('aria-labelledby','journeyTitle');box.setAttribute('aria-describedby','journeyPrompt');
    body=node('section','',box);document.body.append(box);
    box.oncancel=e=>{e.preventDefault();back()};
    box.onkeydown=e=>{
@@ -84,8 +84,8 @@ const journeys=(()=>{
     if(e.key==='Enter'){e.preventDefault();if(!e.repeat&&!e.isComposing)accept()}
    }
   }
-  returnTo=prev;body.replaceChildren();
-  node('h2',title).id='journeyTitle';node('p',desc);
+  returnTo=prev;body.replaceChildren();body.className='';
+  node('h2',title).id='journeyTitle';node('p',desc).id='journeyPrompt';
   if(!box.open){document.body.classList.add('choosingSave');box.showModal()}
  }
  function button(name,run){
@@ -94,7 +94,8 @@ const journeys=(()=>{
  }
  function cancel(){return button(label('Back','უკან'),back)}
  function nameField(value){
-  const input=node('input','');input.maxLength=24;input.value=value;
+  const field=node('div','');field.className='journeyName';
+  const input=node('input','',field);input.maxLength=24;input.value=value;
   input.setAttribute('aria-label',label('Save name','შენახვის სახელი'));input.autocomplete='off';
   return ()=>input.value.trim()||value
  }
@@ -121,6 +122,7 @@ const journeys=(()=>{
    load?label('Choose a journey to continue.','აირჩიე თამაში გასაგრძელებლად.'):
    full?label('All four slots are full. Which save should be replaced?','ოთხივე ადგილი სავსეა. რომელი შევცვალო?'):
     label('Choose a slot for this journey.','აირჩიე ადგილი ამ თამაშისთვის.'),prev);
+  body.className='slotList';
   let focus;
   rows.forEach((row,i)=>{
    const el=button((i+1)+'   '+(row?.name||label('Empty','ცარიელი')),()=>{
