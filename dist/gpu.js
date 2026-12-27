@@ -210,6 +210,24 @@ function initGPU(){
  in vec2 texUV;in float dist,light;in vec3 worldPos;out vec4 color;
  vec3 riverColor(float u){
   float x=worldPos.x,s=-worldPos.z;
+  // A slow forest backwater. Project each nearby lantern onto the
+  // rippling water plane without another scene or reflection buffer.
+  if(x>1100.&&x<1340.&&s<1040.){
+   float w=sin(x*4.2+s*10.3+time*.91)+.58*sin(s*18.3-x*5.7+time*1.26);
+   float b=sin(2.2*x+.54*s+.55*w)+.74*sin(6.4*x-.91*s+.43*w);
+   vec3 pool=mix(vec3(.065,.144,.133),vec3(.34,.48,.465),smoothstep(-1.,1.84,b)*.77+.08*w);
+   pool+=vec3(.24,.29,.285)*smoothstep(1.28,1.62,w);
+   for(int i=0;i<hearthCount;i++){
+    vec3 a=hearths[i].xyz;
+    float k=max(.0,eye.y-worldPos.y)/max(.1,eye.y+a.y-2.*worldPos.y);
+    vec2 r=worldPos.xz-mix(eye.xz,a.xz,k);
+    vec2 dir=normalize(a.xz-eye.xz+vec2(.0001));
+    float spill=dot(r,dir);
+    float side=dot(r,vec2(-dir.y,dir.x))+.15*w;
+    pool+=hearths[i].w*vec3(.95,.465,.092)*(.46+.29*w)/(1.+side*side*31.+spill*spill*.27);
+   }
+   return pool;
+  }
   // Carry froth down the channel and west along the two desert feeders.
   float side=max(0.,x-1965.)*smoothstep(1840.,1910.,s)
     +max(0.,x-1995.)*(1.-smoothstep(42.,64.,abs(s-1490.)));
@@ -266,6 +284,15 @@ function initGPU(){
   float frost=clamp(cover+(mottling*.98+.36*grit)*cover*(1.-cover)*4.,0.,1.);
   c=mix(c,vec3(.77,.844,.905)+grit*.096+mottling*.074-vec3(.224,.231,.22)*trail,frost);
   float X=worldPos.x,S=-worldPos.z;
+  if(X>943.&&X<1582.&&S> -48.&&S<1040.){
+   float edge=smoothstep(0.,40.,min(min(X-943.,1582.-X),min(S+48.,1040.-S)));
+   float t=X-1205.;
+   float path=494.+(9.*sin(t*.044)+18.*sin(t*.021))*smoothstep(0.,36.,-t);
+   float road=1.-smoothstep(1.56,3.4,abs(S-path)+max(0.,t)+1.33*mottling);
+   vec3 moss=mix(vec3(.171,.231,.094),vec3(.37,.443,.197),smoothstep(-.38,.35,mottling+grit*.56))+.34*(gr-.35);
+   moss*=.68+.32*smoothstep(8.3,10.,worldPos.y);
+   c=mix(c,mix(moss,vec3(.511,.39,.247)+grit*.53,road),edge*(1.-exposed*.7));
+  }
   if(X>304.&&X<943.&&S> -48.&&S<1040.){
    float edge=smoothstep(0.,32.,min(min(X-304.,943.-X),min(S+48.,1040.-S)));
    float hummock=sin(X*.052+S*.033)+cos(S*.048-X*.017)+3.*mottling;
@@ -513,6 +540,8 @@ function initGPU(){
   haze=mix(haze,1.,veil);
   if(kind==1.)c*=mix(vec3(1.),vec3(.54,.81,.65),mire);
  }
+ float hollow=1.-smoothstep(56.,176.,length(eye.xz-vec2(1220.,-512.)));
+ if(hollow>0.)haze=mix(haze,1.,hollow*.67*smoothstep(19.,137.,radius));
  haze=1.-(1.-haze)*exp(-windField.w*max(0.,dist-1.8));
  color=vec4(mix(clamp(c,0.,1.),fog,haze),opacity);
  }`;

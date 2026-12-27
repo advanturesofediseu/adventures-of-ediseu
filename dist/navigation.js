@@ -2,6 +2,7 @@
 let navRoute=[],navKey='',navCells=null;
 function navTarget(){return combat?objective():waypoint||objective()}
 function waypointName(w){
+ if(typeof riverfolk!=='undefined'&&distance(w,riverfolk.pin)<3)return L(riverfolk.pin.en,riverfolk.pin.ka);
  if(typeof wildlands!=='undefined')for(const a of wildlands.names)if(distance(a,w)<3)return L(a.en,a.ka);
  if(typeof wildlands!=='undefined')for(const a of wildlands.passes)if(distance(a.pin,w)<3)return L(a.pin.en,a.pin.ka);
  const n=sector(w.x,w.s),a=isleAt(w.x,w.s);if(n)return L('Sector ','სექტორი ')+n;if(a)return L(a.en,a.ka);let match=landmarks.filter(a=>distance(a,w)<3).sort((a,b)=>distance(a,w)-distance(b,w))[0];return match?L(match.en,match.ka):L('Custom waypoint','მონიშნული ადგილი')}
@@ -9,6 +10,12 @@ function pathRoute(from,to){
  // Preserve the fine road grid in the campaign. Route across water and
  // open fields by bearings, joining the roads at a pass or landing.
  const far=p=>p.x>304||p.s>1040;
+ if(typeof riverfolk!=='undefined'&&distance(to,riverfolk.pin)<3&&from.x<1198&&from.s<1040){
+  const gate={x:948,s:riverfolk.S+riverfolk.trail(-272)};
+  const route=from.x<gate.x?pathRoute(from,gate):[from];
+  for(let x=Math.max(gate.x,from.x)+6;x<1205;x+=6)route.push({x,s:riverfolk.S+riverfolk.trail(x-riverfolk.X)});
+  return [...route,{x:1205,s:494},{x:1212,s:496},{x:1216,s:498},to]
+ }
  const wet=p=>p.x<shoreX(p.s);
  if(wet(from)||wet(to)){
   if(wet(from)&&wet(to))return [from,to];
@@ -60,7 +67,7 @@ function pathRoute(from,to){
 }
 function worldRoute(from,to){
  const step=8,nx=91,ns=137,at=(i,j)=>({x:LIMITS.minX+i*step,s:LIMITS.minS+j*step}),pointId=p=>clamp(Math.round((p.s-LIMITS.minS)/step),0,ns-1)*nx+clamp(Math.round((p.x-LIMITS.minX)/step),0,nx-1);
- if(!navCells){navCells=Array.from({length:nx*ns},(_,id)=>{let q=at(id%nx,Math.floor(id/nx));return {q,y:altitude(q.x,q.s),road:along(q.x,q.s),hazard:mireDepth(q.x,q.s)>0,blocked:isSea(q.x,q.s)||canyonWeight(q.s)>.7&&Math.abs(q.x-riverX(q.s))<20||Math.abs(q.x-riverX(q.s))<6&&crossings(q.s)>12||barriers.some(b=>Math.abs(q.x-b.x)<b.w/2+.6&&Math.abs(q.s-b.s)<b.d/2+.6)}})}
+ if(!navCells){navCells=Array.from({length:nx*ns},(_,id)=>{let q=at(id%nx,Math.floor(id/nx));return {q,y:altitude(q.x,q.s),road:along(q.x,q.s),hazard:mireDepth(q.x,q.s)>0,blocked:isSea(q.x,q.s)||canyonWeight(q.s)>.7&&Math.abs(q.x-riverX(q.s))<20||Math.abs(q.x-riverX(q.s))<6&&crossings(q.s)>12||localWalls(q.x,q.s).some(b=>Math.abs(q.x-b.x)<b.w/2+.6&&Math.abs(q.s-b.s)<b.d/2+.6)}})}
  const start=pointId(from),end=pointId(to),score=new Float32Array(nx*ns).fill(Infinity),prev=new Int32Array(nx*ns).fill(-1),closed=new Uint8Array(nx*ns),heap=[];
  function push(n,f){let x={n,f};heap.push(x);let i=heap.length-1;while(i){let p=(i-1)>>1;if(heap[p].f<=f)break;heap[i]=heap[p];i=p}heap[i]=x}
  function pop(){let t=heap[0],x=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1].f<heap[c].f)c++;if(heap[c].f>=x.f)break;heap[i]=heap[c];i=c}heap[i]=x}return t.n}

@@ -1870,8 +1870,10 @@ function wideMap(c,w,h,p){
   mapTerrain(c,true,p);coastDrawing(c);
   if(typeof polarMap==='function')polarMap(c,true,p)
  }
+ if(typeof riverfolkMap!=='undefined'&&atlasView.zoom>=3)riverfolkMap.detail(c);
  for(const b of fleet){c.fillStyle='#ffdea2';c.fillRect(b.x-6,b.s-7,12,14)}
  for(const o of landmarks){
+  if(o.id==='riverfolk'&&typeof riverfolkMap!=='undefined'){riverfolkMap.label(c,o,atlasView.zoom);continue}
   if(typeof wildlands!=='undefined'&&wildlands.names.includes(o)){
    if(atlasView.zoom>=2){
     c.save();c.translate(o.x,o.s);c.scale(1/atlasView.zoom,-1/atlasView.zoom);
@@ -1934,6 +1936,7 @@ function drawMap(full){
  let ox=full?atlasView.x:p.x,os=full?atlasView.s:p.s;
  c.scale(z,-z);c.translate(-ox,-os);
  if(!full&&typeof easternPass!=='undefined'&&easternPass.atlas(c,p,146/z)){
+  if(typeof riverfolkMap!=='undefined')riverfolkMap.detail(c,p);
   if(typeof polarBears!=='undefined')polarBearMarkers(c,true,p)
  }else if(full||!document.createElement)mapTerrain(c,full,p);
  else{
@@ -2058,7 +2061,7 @@ $('atlas').onclick=e=>{
  const side=typeof kupreTarget==='function'&&kupreTarget(player);
  if(side&&distance(p,side)*atlasScale()<9){setWaypoint(side);return}
  const pubLabel=!wideAtlas&&Math.abs(dx-(pubDoor.x-atlasView.x)*atlasScale()+115)<=60&&Math.abs(dy-(atlasView.s-pubDoor.s)*atlasScale()+3)<12;
- const near=landmarks.filter(a=>distance(a,p)<(wideAtlas&&typeof wildlands!=='undefined'&&wildlands.names.includes(a)?49:8/Math.sqrt(atlasView.zoom))).sort((a,b)=>distance(a,p)-distance(b,p))[0];
+ const near=landmarks.filter(a=>distance(a,p)<(wideAtlas&&(a.id==='riverfolk'||typeof wildlands!=='undefined'&&wildlands.names.includes(a))?49:8/Math.sqrt(atlasView.zoom))).sort((a,b)=>distance(a,p)-distance(b,p))[0];
  if(!pubLabel&&!near&&isSea(p.x,p.s)){$('mapScreen').querySelector('p').textContent=L('Pick a point on land for directions','მარშრუტისთვის აირჩიე ხმელეთი');return}
  setWaypoint(pubLabel?pubDoor:near||p)
 };

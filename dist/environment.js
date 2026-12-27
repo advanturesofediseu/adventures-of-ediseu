@@ -108,6 +108,7 @@ function tickEnvironment(dt,p){
  audioEngine.setEnabled(opts.sound&&!p.tavern&&!document.hidden);
  audioEngine.update(w.currentSector,w.currentWeather,timeManager.isNight,dt);
  if(w.lightning&&!audioEngine.override)audioEngine.triggerThunder(w.currentSector===7);
+ if(typeof riverfolk!=='undefined')riverfolk.tick(dt,p);
  npcWeather.update(dt,p);atmosphereLights.update(dt,p,w,timeManager);
  const town=globalThis.desertVillage;
  if(!town||Math.abs(p.x-724)>270||Math.abs(p.s-1580)>520)return;
@@ -243,7 +244,7 @@ function drawLocalWeather(){
     const z=1+Math.random()*20,a=(Math.random()-.5)*z*1.78;
     q.wx=viewX+U*a+V*z;q.ws=viewS-V*a+U*z;
     q.ground=floorLevel(q.wx,q.ws)+.069;
-    if(typeof wildlands!=='undefined'&&wildlands.wet(q.wx,q.ws))q.ground=Math.max(q.ground,wildlands.level(q.ws)+.03);
+    if(typeof wildlands!=='undefined'&&wildlands.wet(q.wx,q.ws))q.ground=Math.max(q.ground,(q.wx>943&&q.wx<1582&&typeof riverfolk!=='undefined'?riverfolk.WATER:wildlands.level(q.ws))+.03);
     if(isSea(q.wx,q.ws))q.ground=Math.max(q.ground,seaY+.04)
    }
    const r=1-q.life,bend=devil&&j<15;

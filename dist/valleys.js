@@ -262,6 +262,7 @@ const wildlands=(()=>{
   return y+(slope-y)*seaSmooth((s-980)/28)*seaSmooth((1104-s)/24)*(1-seaSmooth((d-11)/64))
  }
  function wet(x,s){
+  if(x>943&&x<1582&&s<1040&&typeof riverfolk!=='undefined')return riverfolk.wet(x,s);
   if(deck(x,s)!=null)return false;
   if(s>=1040&&(x>340&&x<550&&s<=2128||x>580&&x<838&&s<1104))return shore(x,s,false)<3&&terrainLevel(x,s)<surface(x,s,false)-.035;
   if(!inGold(x,s)&&!inValley(x,s))return false;

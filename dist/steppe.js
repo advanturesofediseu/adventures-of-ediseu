@@ -168,6 +168,7 @@ const easternPass=(()=>{
   // Match the waypoint spelling of Salkhino using the same engraved o as Crown.
   wash(983,862,11,10,"#281f12e0");
   c.drawImage(source,644,783,14,15,976,855,14,15);
+  if(typeof riverfolkMap!=='undefined')riverfolkMap.chart(c,{icon,line,wash,bridge});
   return parchment=sheet
  }
 

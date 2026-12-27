@@ -209,7 +209,24 @@ function rasterTri(b,i,j,k){
    const drift=seaSmooth((lane-.62)/.38)*seaSmooth((swell+.26*sin(f*3.1+u*34)-.14)/.86);
    k+=seaSmooth((110-d)/92)*(ripple*7+160*(seaSmooth((ripple-1.21)/.49)*(.21+.5*edge)+.57*drift))
   }
-  if(X>1100){r=9+13*edge+k;g=49+55*edge+k;bl=98+57*edge+k}
+  if(X>1100&&X<1340&&S<1040){
+   const w=sin(X*4.2+S*10.3+now*.91)+.58*sin(S*18.3-X*5.7+now*1.26);
+   const b=sin(2.2*X+.54*S+.55*w)+.74*sin(6.4*X-.91*S+.43*w);
+   const ripple=sin(S*36+X*6+now+2*w);
+   const shine=seaSmooth((b+1)/2.84)*.53+.072*w+.54*seaSmooth((ripple+.39*w-1.29)/.4);
+   r=28+62*shine;g=56+87*shine;bl=53+96*shine;
+   if(d<33&&typeof atmosphereLights!=='undefined'){
+    const a=atmosphereLights.uniforms;
+    let glow=0;
+    for(let j=0;j<atmosphereLights.count*4;j+=4){
+     const ax=a[j]-viewX,as=-a[j+2]-viewS,sp=cam.y-8.32;
+     const k=sp/Math.max(.1,sp+a[j+1]-8.32);
+     const u=X-viewX-k*ax,v=S-viewS-k*as,side=u*as-v*ax;
+     glow+=a[j+3]/(1+28*side*side/(.1+ax*ax+as*as)+.28*(u*u+v*v))
+    }
+    glow*=150+78*w+50*ripple;r+=glow;g+=.48*glow;bl+=.14*glow
+   }
+  }else if(X>1100){r=9+13*edge+k;g=49+55*edge+k;bl=98+57*edge+k}
   else{r=40+49*edge+k;g=114+42*edge+k;bl=155+22*edge+k}
  }else if(waterPass===3){
   const side=(col-W*.5)*d/F,X=viewX+d*V+side*U,Z=-viewS-d*U+side*V;
@@ -252,6 +269,14 @@ function rasterTri(b,i,j,k){
   r=(tint*(79+((grass&255)*.87-79)*detail)+shade*(102+grit)+exposed*(91+((slate&255)-97)*.61*broad))*(1-frost)+(196+grain)*frost;
   g=(tint*(93+((grass>>8&255)*.87-93)*detail)+shade*(81+grit)+exposed*(101+((slate>>8&255)-100)*.61*broad))*(1-frost)+(215+grain)*frost;
   bl=(tint*(58+((grass>>16&255)*.87-58)*detail)+shade*(63+grit)+exposed*(111+((slate>>16&255)-104)*.61*broad))*(1-frost)+(231+grain)*frost;
+  if(X>943&&X<1582&&S>-48&&S<1040&&typeof riverfolk!=='undefined'){
+   const edge=seaSmooth(Math.min(X-943,1582-X,S+48,1040-S)/40)*(1-.7*exposed);
+   const lane=1-seaSmooth((Math.abs(S-512-riverfolk.trail(X-1220))+Math.max(0,X-1205)+.006*patch-1.56)/1.84);
+   const moss=seaSmooth(.5+patch*.011+grit*.006);
+   r+=edge*(46+47*moss+grit*.18+lane*(86-47*moss)-r);
+   g+=edge*(60+54*moss+grit*.18+lane*(42-54*moss)-g);
+   bl+=edge*(24+27*moss+grit*.16+lane*(38-27*moss)-bl)
+  }
   if(X>304&&X<943&&S> -48&&S<1040){
    const edge=seaSmooth(Math.min(X-304,943-X,S+48,1040-S)/32)*(1-exposed)*(1-frost);
    const mix=seaSmooth(.5+.25*(sin(X*.052+S*.033)+cos(S*.048-X*.017)+patch*.012));
@@ -402,7 +427,9 @@ const mireHaze=Float32Array.from({length:512},(_,i)=>1-Math.exp(-i*.008));
 const landFog=new Uint8Array(1501),vistaFog=new Uint8Array(1501);
 const hazeLUT=new Int32Array(2048),fogTables=[new Int32Array(2048),new Int32Array(2048)],fogKeys=[-1,-1];
 function setHaze(hero=false){
- const i=+hero,fog=globalThis.weatherManager?.fogDensity||0,key=Math.round(darkness*500)+Math.round(fog*5000)*1000;
+ const hollow=typeof viewX!=='undefined'&&typeof viewS!=='undefined'&&Math.abs(viewX-1220)<176&&Math.abs(viewS-512)<176?
+  1-seaSmooth((Math.hypot(viewX-1220,viewS-512)-56)/120):0;
+ const i=+hero,fog=(globalThis.weatherManager?.fogDensity||0)+.0084*hollow,key=Math.round(darkness*500)+Math.round(fog*5000)*1000;
  if(!hero&&fogKeys[0]!==key)for(let d=0;d<=1500;d++){
   vistaFog[d]=255*(1-Math.exp(-d*(.00079+darkness*.005+fog))*(1-seaSmooth((d-1120)/370)));
   landFog[d]=255*(1-Math.exp(-d*(.00105+darkness*.0048+fog))*(1-seaSmooth((d-1070)/420)));

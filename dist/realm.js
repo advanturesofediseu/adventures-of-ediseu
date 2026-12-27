@@ -104,6 +104,7 @@ function terraceHeight(x,s,y){
 }
 function altitude(x,s,ungraded=false){
  const y=regionalHeight(x,s,ungraded);
+ if(x>943&&x<1582&&s>-48&&s<1040&&typeof riverfolk!=='undefined')return riverfolk.grade(x,s,y);
  if(x>320&&x<565&&s>932&&s<=2128&&typeof wildlands!=='undefined')return wildlands.meltGrade(x,s,y);
  return x>99&&x<602&&s>10&&s<780&&typeof wildlands!=='undefined'?wildlands.passGrade(x,s,y):y
 }
@@ -206,6 +207,7 @@ async function initRealm(){
  // Retain the previous release’s placement seed independently of texture resolution.
  seed=2141995312;createScenery();pubBoard();addRegions();snowVillage.build();
  if(typeof buildEnvironment==='function')buildEnvironment();
+ if(typeof riverfolk!=='undefined')riverfolk.build();
  if(typeof villageCats!=='undefined'){
   villageCats.build();
   // Prepare one reusable rig of each type during loading. Further cats
@@ -603,6 +605,7 @@ function drawMovingScenery(indoor){
  if(indoor)return;
  if(typeof riverTour!=='undefined')riverTour.water();
  if(typeof wildlands!=='undefined')wildlands.water();
+ if(typeof riverfolk!=='undefined')riverfolk.actors();
  if(typeof villageCats!=='undefined')villageCats.draw()
 }
 function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
@@ -883,9 +886,15 @@ function cameraCandidates(x,s,reach){
  return cameraObstacles
 }
 let cameraBounds=new Float64Array(4*128);
+const riverCameraWalls=[];
 function cameraBlocked(x,s,count){
  if(x>worldEdge.maxX||s<worldEdge.minS||s>worldEdge.maxS||
    canyonWeight(s)>.7&&Math.abs(x-riverX(s))<19.2)return true;
+ // A rotated cottage's broad-phase box also encloses the open porch.
+ for(const o of riverCameraWalls){
+  const dx=x-o.x,ds=s-o.s;
+  if(Math.abs(o.c*dx+o.v*ds)<o.halfW+.23&&Math.abs(o.v*dx-o.c*ds)<o.halfD+.23)return true
+ }
  const b=cameraBounds;
  for(let j=0;j<count;j+=4){
   const dx=x-b[j],ds=s-b[j+1];
@@ -898,12 +907,14 @@ function cameraBoom(p,heading,zoom,side,dt){
  const baseY=ediseuHeight(p),reach=zoom+1,obs=cameraCandidates(p.x,p.s,reach);
  if(obs.length*4>cameraBounds.length)cameraBounds=new Float64Array(obs.length*8);
  let kept=0;
+ riverCameraWalls.length=0;
  for(let k=0;k<obs.length;k++){
   const o=obs[k],part=o.part;
   if(part&&part!=='wall'&&part!=='jamb'&&part!=='leaf'&&part!=='hearth')continue;
   if(o.hit&&!(o.h>1.5))continue;
   if(Math.abs(o.x-p.x)>=reach+(o.hit||o.w*.5)||Math.abs(o.s-p.s)>=reach+(o.hit||o.d*.5))continue;
   if(o.roof&&(!(o.roof.top>baseY+1.23)||o.roof===p.traverse?.to||o.roof===p.traverse?.deck))continue;
+  if(o.riverhouse){if(o.h>1.2)riverCameraWalls.push(o);continue}
   cameraBounds[kept++]=o.x;cameraBounds[kept++]=o.s;
   cameraBounds[kept++]=o.hit?(.29+o.hit)**2:o.w*.5+.29;
   cameraBounds[kept++]=o.hit?-1:o.d*.5+.29

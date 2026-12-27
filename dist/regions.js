@@ -186,6 +186,7 @@ function regionName(x,s){
   }
  }
  if(n===6&&Math.hypot((x-724)/181,(s-1580)/411)<1)return L('Sector 6 · Grand Bazaar','სექტორი 6 · დიდი ბაზარი');
+ if(n===2&&typeof riverfolk!=='undefined'&&Math.hypot(x-riverfolk.X,s-riverfolk.S)<116)return L(riverfolk.pin.en,riverfolk.pin.ka);
  if(n===1)return Math.hypot(x-748,s-812)<54?L('Salkhino Keep','სალხინოს ციხე'):L('Elderspire Valleys','ელდერსპაირის ხეობები');
  if(n===8)return L('Sector 8 · Two Rivers','სექტორი 8 · ორი მდინარე');
  if(n===5)return L('Sector 5 · Arctic Lakes','სექტორი 5 · არქტიკული ტბები');if(n)return L('Sector ','სექტორი ')+n;
@@ -1100,6 +1101,7 @@ function desertRange(o,soft){
 function renderStructures(indoor=false){
  if(!indoor)drawMire();
  if(!indoor&&typeof wildlands!=='undefined')wildlands.draw();
+ if(!indoor&&typeof riverfolk!=='undefined')riverfolk.draw();
  const soft=typeof gpu==='undefined'||!gpu;
  for(let o of structures){
  const range=o.desert?desertRange(o,soft):soft?185:341;
@@ -1241,7 +1243,7 @@ function makeMountains(){
   const x=xs[i-1],s=ss[j-1],w=xs[i]-x,h=ss[j]-s;
   if(x<368&&s>=-96&&s<1088)continue;
   const rolling=x<624&&s<1344&&s>=-96;
-  const riverTile=typeof wildlands!=='undefined'&&wildlands.riverTile(x,s,w,h);
+  const riverTile=x<1332&&x+w>1105&&s<990&&s+h>32&&typeof riverfolk!=='undefined'||typeof wildlands!=='undefined'&&wildlands.riverTile(x,s,w,h);
   const pitch=riverTile?4:rolling||x>230&&x<1600&&s>985&&s<2240||s>=-736&&s< -96&&x<880?8:16;
   distant.push({x:x+w/2,s:s+h/2,r:Math.hypot(w,h)/2,w,h,
    mesh:terrainPatch(x,s,w,h,pitch),near:null,
@@ -1365,6 +1367,9 @@ function floorLevel(x,s){
  return s>1419&&s<1969&&typeof snowVillage!=='undefined'?snowVillage.level(x,s,ground):ground
 }
 function terrainLevel(x,s){
+ if(x>1193&&x<1244&&s>492&&s<559&&typeof riverfolk!=='undefined'){
+  const h=riverfolk.deck(x,s);if(h!=null)return h
+ }
  if(x>490&&x<955&&s>1120&&s<2030&&globalThis.desertVillage){const h=desertVillage.deck(x,s);if(h!=null)return h}
  if(typeof wildlands!=='undefined'&&x>1811&&x<1817&&s>1362&&s<1368){
   const h=wildlands.stairs(x,s);if(h!=null)return h
