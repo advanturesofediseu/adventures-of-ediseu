@@ -1,6 +1,9 @@
 // A fixed-resolution software renderer. Forward is negative Z in the scene,
 // positive distance along the road in the simulation.
 const T=THREE;
+// Relative height above local foothills. Used by both the playable surface
+// and its distant continuation. Water levels and town foundations stay fixed.
+const mountainRise=.5;
 let world,cam,screenCanvas,ctx,W,H,F,pixels,depth,frame,sky,ground,trees=[],props=[],forestFog,baseLight,seed=43123;
 const road=s=>3.8*Math.sin(s*.059)+1.9*Math.sin(s*.115);
 function rng(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}

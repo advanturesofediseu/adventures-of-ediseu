@@ -28,7 +28,7 @@ const wildlands=(()=>{
   }
   const pin={x:304,s:path[304],id:'pass-'+i,en,ka};
   landmarks.push(pin);
-  return {x0,x1,start,end,low,high,rise,pin,path}
+  return {x0,x1,start,end,low,high,rise:rise*mountainRise,pin,path}
  });
  function lane(a,x){
   const i=Math.floor(x);
@@ -211,13 +211,13 @@ const wildlands=(()=>{
    const spine=seaSmooth((176-u+19*bands)/104)*(.67+.33*seaSmooth(v/540));
    const summit=seaSmooth((v-803+32*bands)/215)*(.47+.53*crags);
    const slope=seaSmooth((u-440+15*bands)/188);
-   relief=3+turf+2*bands+Math.max(148*spine,125*summit,77*slope)*(.62+.38*crags)+
-     15*seaSmooth((bands-.18)/.66)+9*seaSmooth((bands-.85)/.33);
+   relief=3+turf+2*bands+mountainRise*(Math.max(148*spine,125*summit,77*slope)*(.62+.38*crags)+
+     15*seaSmooth((bands-.18)/.66)+9*seaSmooth((bands-.85)/.33));
    const mesa=Math.hypot(x-748,s-812);
    relief+=(31-relief)*(1-seaSmooth((mesa-43)/39));
    const tooth=Math.abs(sin(x*.088+s*.057+bands*.7));
    const rim=Math.min(u-67-17*bands,999-v+24*bands);
-   relief+=seaSmooth((155-Math.abs(rim))/143)*(18+39*(1-tooth)**2);
+   relief+=mountainRise*seaSmooth((155-Math.abs(rim))/143)*(18+39*(1-tooth)**2);
    const lowerRoad=bridgeS+13*sin((x-602)*.024)*seaSmooth((Math.abs(x-602)-30)/56);
    const upperRoad=upperS+10*sin((x-687)*.039)*seaSmooth((Math.abs(x-687)-32)/54);
    const cut=Math.min(Math.abs(s-lowerRoad)+Math.max(0,Math.abs(x-601)-157),Math.abs(s-upperRoad)+Math.max(0,Math.abs(x-650)-150));

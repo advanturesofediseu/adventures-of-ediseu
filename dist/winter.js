@@ -471,12 +471,12 @@ function highLand(x,s,land){
  let lake=clamp((Math.hypot((x+135)*.78,s-881)-14)/8,0,1);
  let peak=3.4*sin(.15*x+.04*s)+2.5*cos(.25*s)+.59*sin(.48*x+.3*s);
  let crags=Math.max(0,Math.min(1,(highRoad(x,s)-21)/60));
- height+=ledge*lake*(side*side*(peak+crags*(31+24*Math.abs(sin(.05*x+.03*s))+9*sin(.18*x+.11*s)))+.095*sin(.46*x+.7*s));
+ height+=ledge*lake*(side*side*(peak+mountainRise*crags*(31+24*Math.abs(sin(.05*x+.03*s))+9*sin(.18*x+.11*s)))+.095*sin(.46*x+.7*s));
  // Soften the last steep crags before they meet the northern foothills.
  const end=seaSmooth((s-994)/46);
  const fold=1-Math.abs(sin(.035*x+.018*(s-1040)+.57*sin(x*.051-.021*(s-1040))));
- height+=(83+38*fold+8*sin(.051*x+.039*(s-1040))-height)*end;
- height+=Math.max(0,s-992)*.58;
+ height+=(68+mountainRise*(15+38*fold+8*sin(.051*x+.039*(s-1040)))-height)*end;
+ height+=mountainRise*Math.max(0,s-992)*.58;
  return low+(height-low)*k*k*(3-2*k)
 }
 function highTrees(place){

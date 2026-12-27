@@ -114,6 +114,9 @@ for(const w of land.waters)for(const child of w.mesh.children)
  assert(child.geometry.attributes.position.array.every(Number.isFinite))
 // Swept horse clearance and grade, sampled along the curve in both worlds.
 assert.equal(land.passes.length,4)
+assert.deepEqual(land.passes.map(a=>a.rise).join(","),"11,12,13.5,14.5")
+// The old eastern crest above Martvili measured 215.49 m with a 17 m valley floor.
+assert(Math.abs(altitude(371,578)-116.35)<.1)
 for(const a of land.passes){
  let max=0
  assert.equal(waypointName(a.pin),a.pin.en)

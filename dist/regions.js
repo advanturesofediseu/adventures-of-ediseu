@@ -88,7 +88,7 @@ function polarBed(x,s,base,bank){
  const ridge=1-Math.abs(sin(.022*s+.014*x+.61*sin(.031*x+.012*s)));
  const fold=1-Math.abs(sin(.034*x-.023*s+sin(.021*x+.033*s)));
  const drift=1.38*sin(.082*x+.036*s+1.2*sin(.031*s))+.35*cos(.116*x+.146*s);
- let y=base+drift+fold*fold*(8+10*ridge)+edge*(14+61*ridge**2+16*fold);
+ let y=base+drift+mountainRise*(fold*fold*(8+10*ridge)+edge*(14+61*ridge**2+16*fold));
  for(const l of polarLakes){
   if(Math.abs(s-l.s)>122||Math.abs(x-l.x)>122)continue;
   const r=lakeRadius(l,x,s);
@@ -131,12 +131,12 @@ function newHeight(x,s){
  if(north>0&&X<100){
   const crest=seaSmooth((X+302)/86)*seaSmooth((105-X)/89);
   const relief=1-Math.abs(sin(.035*X+.018*north+.57*sin(X*.051-.021*north)));
-  const spur=60+crest*(43+49*relief+9*sin(.051*X+.039*north)+5*cos(.118*X-.074*north));
+  const spur=60+mountainRise*crest*(43+49*relief+9*sin(.051*X+.039*north)+5*cos(.118*X-.074*north));
   inherited+=(spur-inherited)*seaSmooth(north/67)*seaSmooth((100-X)/64)*bank
  }
  const n=(north/edge)**2;
  const folds=a=>13+36*sin(.013*a+.004*edge)**2+10*cos(.053*a+.018*edge)+5*sin(.089*a+.049*edge);
- const ridge=sin(pi*edge/254)**2*(n*folds(x)+(1-n)*folds(s));
+ const ridge=mountainRise*sin(pi*edge/254)**2*(n*folds(x)+(1-n)*folds(s));
  return plains+(inherited-plains)*(1-k)*(1-seaSmooth(north/28)*(1-bank))+ridge*bank
 }
 function upperKsani(x,s){
@@ -1118,7 +1118,7 @@ function massif(x,s){
  let detail=.58+.28*sin(x*.012-s*.018)+.14*cos(s*.024+x*.033);
  let fine=(sin(x*.019+s*.017)+.42*sin(s*.038-x*.031)+.14*cos(x*.079+s*.057)+.12*sin(x*.18-s*.112));
  let tooth=1-Math.abs(sin(x*.048+s*.057+.85*sin(x*.075-s*.034)));
- let high=4+clamp(edge,0,1.32)*(77+253*ridges*ridges*detail+32*fine+tooth*tooth*(13+16*ridges));
+ let high=4+mountainRise*clamp(edge,0,1.32)*(77+253*ridges*ridges*detail+32*fine+tooth*tooth*(13+16*ridges));
  return high
 }
 // Only the unplayable perimeter may rise into the background range. The

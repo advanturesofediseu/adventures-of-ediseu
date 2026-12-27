@@ -1,22 +1,15 @@
-<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.advanturesofediseu.game">
-    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <uses-feature android:name="android.software.webview" android:required="true" />
-    <application
-        android:label="Adventures of Ediseu"
-        android:icon="@drawable/ediseu"
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-feature android:glEsVersion="0x00030000" android:required="false"/>
+    <application android:label="Adventures of Ediseu" android:icon="@drawable/ediseu"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
-        android:hardwareAccelerated="true"
-        android:allowBackup="false"
-        android:usesCleartextTraffic="false"
-        android:enableOnBackInvokedCallback="true">
-        <activity android:name=".GameActivity"
-            android:exported="true"
-            android:screenOrientation="sensorLandscape"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density"
-            android:windowSoftInputMode="adjustResize"
-            android:launchMode="singleTask">
+        android:allowBackup="false" android:usesCleartextTraffic="false"
+        android:hardwareAccelerated="true" android:largeHeap="true">
+        <activity android:name=".GameActivity" android:exported="true"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:screenOrientation="sensorLandscape" android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

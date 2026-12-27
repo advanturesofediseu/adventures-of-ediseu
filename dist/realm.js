@@ -128,7 +128,8 @@ function originalAltitude(x,s,ungraded=false){
  let raw=grade(s)+1.13*sin(x*.052+s*.041)+.38*cos(x*.126-.09*s)+.14*sin(x*.193+s*.283);
  let hills=flank*(6.2+5.9*sin(.043*x+.023*s)+3.6*cos(x*.061-s*.056)+1.84*sin(s*.12+x*.091)+.56*sin(x*.35+s*.22));
  let road=terrainRoad(x,s),roadBlend=clamp(road/10,0,1);roadBlend=roadBlend*roadBlend*(3-2*roadBlend);
- let base=raw+hills*(.34+.66*roadBlend)+.00115*Math.max(0,Math.abs(x)-131)**2+.0035*Math.max(0,-s-13,Math.min(70,s-668))**2;
+ let base=raw+hills*(.34+.66*roadBlend)+
+  mountainRise*(.00115*Math.max(0,Math.abs(x)-131)**2+.0035*Math.max(0,-s-13,Math.min(70,s-668))**2);
  let t=clamp((bank-4.4)/48,0,1),f=t*t*(3-2*t);
  let ford=clamp(1-crossings(s)*.29,0,1);
  let land=revisedHeight(x,s,(1-f)*(waterLevel(s)+.067*bank-.21+ford*.43)+base*f);
