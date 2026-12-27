@@ -19,6 +19,48 @@ const files=['world','raster','lines','figures','village','regions','tavern','tk
 vm.runInNewContext(files.map(read).join('\n')+read('campaign').split("$('leaveBoat').onclick")[0]+`
 world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions()
 const land=wildlands;
+// Field reports. Test the physical ground, the actual hidden ribbon edges
+// and the interpolated terrain the renderer draws, including the last bend.
+const inlet=land.melt
+for(const [lat,lon] of [[42.018064,42.005740],[42.018465,42.005219],[42.018980,42.005074]]){
+ const x=(lon-42)*82727,s=(lat-42)*111320
+ assert.ok(!land.wet(x,s)&&Math.abs(x-land.riverXAt(inlet,s))>10)
+}
+assert.ok(land.wet((42.004888-42)*82727,(42.019111-42)*111320))
+function floorTriangle(x,s){
+ const X=Math.floor(x/4)*4,S=Math.floor(s/4)*4,u=(x-X)/4,v=(s-S)/4
+ return (1-Math.max(u,v))*terrainHeight(X,S)+Math.min(u,v)*terrainHeight(X+4,S+4)+Math.abs(v-u)*terrainHeight(u>v?X+4:X,v>u?S+4:S)
+}
+const reaches=land.waters.filter(w=>w.headwater)
+assert.equal(reaches.length,21)
+let edgeS=1104
+for(const w of reaches){
+ const mesh=w.mesh.children[0],g=mesh.geometry
+ assert.equal(mesh.userData.ink.source,'current')
+ assert.equal(g.index.count,8*32*6)
+ const q=g.attributes.position
+ assert.equal(-q.getZ(0),edgeS)
+ for(let row=0;row<33;row++){
+  const i=9*row,s=edgeS+row*2
+  assert.ok(Math.abs(q.getX(i+4)-land.riverXAt(inlet,s))<.001)
+  assert.ok(Math.abs(q.getY(i)-land.surface(q.getX(i),s,false))<.001)
+  for(const j of [i,i+8])assert.ok(floorTriangle(q.getX(j),s)>q.getY(j)+.05)
+ }
+ edgeS=-q.getZ(q.count-1)
+}
+assert.equal(edgeS,2448)
+let margin=1e6
+for(let s=1104;s<=2448;s+=.5){
+ const c=land.riverXAt(inlet,s),level=land.surface(c,s,false)
+ if(s<=2360)assert.ok(floorTriangle(c,s)<level,'dam at '+s)
+ for(const k of [-1,1]){
+  const gap=floorTriangle(c+10*k,s)-level
+  margin=Math.min(gap,margin)
+  assert.ok(gap>.05,'exposed bank at '+s)
+ }
+}
+assert.ok(floorTriangle(land.riverXAt(inlet,inlet.hi),inlet.hi)>land.surface(430,inlet.hi,false))
+console.info('North reach minimum concealed edge',margin)
 for(const [x,s] of [[304,800],[943,500],[1582,1584],[2221,1890],[1180,460],[2300,1800],[920,1040],[2000,1040],[542,-48],[1760,2128]])
  assert.equal(altitude(x,s),originalAltitude(x,s))
 for(const hot of [false,true]){

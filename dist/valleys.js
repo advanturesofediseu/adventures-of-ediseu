@@ -114,10 +114,14 @@ const wildlands=(()=>{
   trace(true,6,[[1595,510],[1578,513],[1561,511],[1540,521]],true)
  ];
  // Follow the existing steppe ravine into the head of the western fork.
- const melt={lo:west[1].hi,hi:2128,width:7,line:new Float32Array(2129-west[1].hi)};
+ // The chart and movement limits still stop at 2128. The headwater
+ // curves inland for another 320 m, out of sight behind two dune shoulders.
+ const sourceEnd=2448;
+ const melt={lo:west[1].hi,hi:sourceEnd,width:7,line:new Float32Array(sourceEnd+1-west[1].hi)};
  for(let i=0;i<melt.line.length;i++){
   const s=melt.lo+i,x=437+42*Math.sin(.014*s)+11*Math.cos(.041*s),join=west[1].line.at(-1);
-  melt.line[i]=join+(x-join)*ease(i/138)
+  const turn=ease((s-2128)/65);
+  melt.line[i]=join+(x-join)*ease(i/138)+turn*(433+57*Math.sin((s-2160)/39)-x)
  }
  west.push(melt);
  // Use distance perpendicular to the river even where a tributary runs
@@ -146,7 +150,7 @@ const wildlands=(()=>{
  function surface(x,s,hot=s>1040){
   // A 29 m drop between two adjacent mesh rows. The glacial source
   // runs beyond the northern divide into the steppe.
-  if(!hot&&x<550&&s>=902)return 7.6+.006*s+7*seaSmooth((s-912)/122);
+  if(!hot&&x<550&&s>=902)return 7.6+.006*s+7*seaSmooth((s-912)/122)+13*seaSmooth((s-2150)/260);
   if(!hot&&s>=944)return 7.6+.006*s+29*seaSmooth((s-944)/4)*(1-seaSmooth((Math.abs(x-696)-41)/104));
   return level(s)-(x>2187?12*(1-seaSmooth((2221-x)/34)):0)
  }
@@ -154,7 +158,7 @@ const wildlands=(()=>{
  function riverTile(x,s,w,h){
   for(const hot of [false,true]){
    const left=hot?1582:304,base=hot?1040:-48;
-   if(x>=left+639||x+w<=left||s>=base+(hot?1088:2176)||s+h<=base)continue;
+   if(x>=left+639||x+w<=left||s>=(hot?2128:sourceEnd+32)||s+h<=base)continue;
    for(const a of hot?east:west){
     const u=a.across?s:x,v=a.across?x:s,margin=a.width+16;
     const end=Math.min(a.hi,v+(a.across?w:h)+margin);
@@ -240,9 +244,16 @@ const wildlands=(()=>{
   const d=Math.abs(x-riverXAt(melt,s))-melt.width;
   if(d>49)return y;
   const bed=surface(x,s,false)-.88+1.73*seaSmooth((d+6)/12);
-  // Raise both banks before blending out, even on low stretches of steppe.
   const ridge=bed+seaSmooth((d-5)/25)*Math.max(2,(y-bed)*.29);
-  return y+(ridge-y)*seaSmooth((s-932)/32)*(1-seaSmooth((d-7)/42))
+  const old=ridge+(y-ridge)*seaSmooth((d-7)/42);
+  // The old grade decayed through the water plane before the mesh ended.
+  // Retain the bank crown until well outside the last submerged triangle.
+  const dune=seaSmooth((s-2110)/105)*seaSmooth((d-4)/24)*(16+6*sin(s*.05+x*.017));
+  const raised=bed+seaSmooth((d-4)/23)*Math.max(1.65,(y-bed)*.4)+dune;
+  const bank=raised+(y-raised)*seaSmooth((d-13)/36);
+  const spring=seaSmooth((s-2360)/72)*3.6;
+  const grade=old+(bank+spring*(1-seaSmooth((d-10)/39))-old)*seaSmooth((s-1050)/54);
+  return y+(grade-y)*seaSmooth((s-932)/32)*(1-seaSmooth((s-2448)/84))
  }
  function runOff(x,s,y){
   if(s<980||s>1104||x<580||x>838)return y;
@@ -274,10 +285,24 @@ const wildlands=(()=>{
   // Snap the sheet to the same 4 m lattice as the river bed. Only one
   // surface at confluences, with no coincident triangles or exposed edges.
   const material=ink('current',0,0,127,127);
-  for(let a=hot?1040:-48;a<2128;a+=64){
+  // Above the last fork use a narrow continuous ribbon. Its hidden edge
+  // is at most 3 m into the bank even at the outside of the tightest turn.
+  // Adjacent reaches share an identical cross-section at each join.
+  if(!hot)for(let start=1104;start<sourceEnd;start+=64){
+   const span=Math.min(64,sourceEnd-start),g=joint(null,'Headwater');
+   grid(g,'Channel',material,8,span/2,(u,v)=>{
+    const S=start+span*v,across=(2*u-1)*(melt.width+3);
+    const X=riverXAt(melt,S)+across;
+    return [X,surface(X,S,false),-S,streamU(X,S,false),v]
+   },true);
+   const mesh=bakeScenery(g);mesh.updateMatrixWorld();
+   waters.push({mesh,x:riverXAt(melt,start+span/2),s:start+span/2,r:92,headwater:true})
+  }
+  const stop=hot?2128:1104;
+  for(let a=hot?1040:-48;a<stop;a+=64){
    const g=joint(null,'River reach');
    let min=Infinity,max=-Infinity;
-   for(let s=a;s<a+64&&s<2128;s+=4){
+   for(let s=a;s<a+64&&s<stop;s+=4){
     let left=null;
     for(let x=hot?1584:304;x<=(hot?2220:944);x+=4){
      const keep=x<(hot?2220:944)&&shore(x+2,s+2,hot)<11;

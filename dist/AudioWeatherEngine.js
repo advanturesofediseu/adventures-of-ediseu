@@ -7,7 +7,7 @@ const sat = n => Math.max(0, Math.min(1, n));
 class AudioWeatherEngine {
  constructor(random = Math.random) {
   this.random=random; this.volume=.72; this.muted=false; this.enabled=true;
-  this.hybridMix=.5; // fraction of forest, shared with the visual renderer
+  this.desertWind=.30;this.windMix=1;this.hybridMix=.5; // fraction of forest, shared with the visual renderer
   this.wait=0; this.bird=3; this.ice=5; this.thunder=7; this.insect=.5;
   this.effects={}; this.beds={}; this.daylight=1; this.syncLightning=false;
  }
@@ -112,6 +112,7 @@ class AudioWeatherEngine {
  // At 1.3s per time constant the mix moves 99% in six seconds.
  layer(id,amp,hz,depth=0,rate=.09,gust=.09,q){
   const b=this.beds[id],t=this.ctx.currentTime;
+  if(id==='leaves'||id==='air'||id==='sand'||id==='bass'||id==='howl')amp*=this.windMix;
   b.level.gain.setTargetAtTime(amp,t,1.3);b.filter.frequency.setTargetAtTime(hz,t,1.3);
   b.sweep.gain.setTargetAtTime(depth,t,1.3);b.lfo.frequency.setTargetAtTime(rate,t,1.3);
   b.amount.gain.setTargetAtTime(gust,t,1.3);
@@ -141,6 +142,9 @@ class AudioWeatherEngine {
   const w=String(o?o.weather:weatherType).toLowerCase().replace(/[-_ ]/g,'');
   const arctic=s===5,rock=s===7,forest=s===8?(o?o.mix:sat(this.hybridMix)):(s===1||s===0?1:0);
   const dry=s===8?1-forest:s===6?1:0;
+  // Apply before the existing gain ramp. Do not mute the rumbles that
+  // also feed the wind bus, or the separate rain, drone and wildlife buses.
+  this.windMix=1-(1-this.desertWind)*(rock?1:dry);
   const snow=w==='snowfall'||w==='snow',howl=arctic&&(w==='blizzard'||w==='freezingfog');
   const storm=w==='storm'||w==='distantstorm',sand=w==='sandstorm',wind=/wind|dust/.test(w);
   const wet=!arctic&&!rock&&(/rain|mist/.test(w)||storm);

@@ -132,9 +132,12 @@ function labels(){
 let launchRequest=0;
 // Pointer lock needs transient user activation. Retry on the next gameplay gesture
 // when a browser requires a fresh click after the user escaped from lock.
+// A map dismissal and the browser releasing pointer lock can arrive
+// out of order. Reacquire on key-up, only pause on a real gameplay unlock.
+let mapEscapeHeld=false,gameLookLocked=false;
 function captureLook(){
  const b=document.body;
- if(mode!=='play'||!b.requestPointerLock||document.pointerLockElement||matchMedia('(pointer:coarse)').matches)return;
+ if(mapEscapeHeld||mode!=='play'||!b.requestPointerLock||document.pointerLockElement||matchMedia('(pointer:coarse)').matches)return;
  try{b.requestPointerLock()?.catch?.(()=>{})}catch{}
 }
 let touchControls=null,touchPrompts=null;
@@ -164,7 +167,7 @@ function screen(m){
   classicFrame=classic;pixelExtent=null;
   if(screenCanvas)resizeGame()
  }
- if(m!=='play'){if(document.pointerLockElement)document.exitPointerLock?.()}
+ if(m!=='play'){gameLookLocked=false;if(document.pointerLockElement)document.exitPointerLock?.()}
  else captureLook();
  $('viewer').hidden=m!=='inspect';$('menu').hidden=!['title','pause','dead'].includes(m);$('hud').hidden=m!=='play';$('panel').hidden=m!=='panel';$('scene').hidden=m!=='story';$('mapScreen').hidden=m!=='map';$('damage').style.opacity=0;keys={};stickX=stickY=0;drag=null;soundMix()
 }
@@ -2092,10 +2095,12 @@ for(const event of ['keydown','keyup','pointermove','mousemove','pointerdown','p
  },{capture:true,passive:false});
 document.addEventListener('pointerdown',listen);
 document.addEventListener('pointerlockchange',()=>{
+ const previouslyLocked=gameLookLocked;
+ gameLookLocked=!!document.pointerLockElement&&mode==='play'&&!mapEscapeHeld;
  if(document.pointerLockElement){
   if(mode!=='play')document.exitPointerLock()
  }else if(concert){wakePlayer();concert.pause=true}
- else if(mode==='play')menu('pause')
+ else if(previouslyLocked&&mode==='play'&&!mapEscapeHeld)menu('pause')
 });
 document.addEventListener('mousedown',e=>{
  if(e.button===0&&mode==='play'&&!e.target.closest('button,select,#radar,#stick,#actions'))captureLook()
@@ -2103,6 +2108,14 @@ document.addEventListener('mousedown',e=>{
 
 addEventListener('keydown',e=>{
  if(typeof journeys!=='undefined'&&journeys.open)return;
+ if(e.code==='Escape'&&(mode==='map'||mapEscapeHeld)){
+  e.preventDefault();e.stopImmediatePropagation?.();
+  if(!e.repeat&&!mapEscapeHeld){
+   mapEscapeHeld=true;gameLookLocked=false;atlasDrag=null;
+   document.activeElement?.blur?.();resume()
+  }
+  return
+ }
  if(mode==='play'&&player?.eagle?.phoenix&&e.ctrlKey&&!e.altKey&&!e.metaKey&&
   ['ControlLeft','ControlRight','KeyW','KeyS','KeyA','KeyD','KeyX','Space','ShiftLeft','ShiftRight'].includes(e.code)){
   e.preventDefault();keys[e.code]=true;return
@@ -2132,7 +2145,13 @@ addEventListener('keydown',e=>{
  }}
  else if(['ArrowDown','KeyS'].includes(k))select(selection+1);else if(['ArrowUp','KeyW'].includes(k))select(selection-1);else if(['Enter','Space','KeyJ'].includes(k))$('menu').querySelector('.sel').click()
 })
-addEventListener('keyup',e=>delete keys[e.code]);addEventListener('blur',()=>{drag=null;keys={};if(mode==='play')menu('pause')})
+addEventListener('keyup',e=>{
+ delete keys[e.code];
+ if(e.code==='Escape'&&mapEscapeHeld){
+  mapEscapeHeld=false;
+  if(mode==='play')captureLook()
+ }
+});addEventListener('blur',()=>{mapEscapeHeld=false;drag=null;keys={};if(mode==='play')menu('pause')})
 addEventListener('pagehide',()=>{if(mode==='play')checkpoint()});
 document.addEventListener('visibilitychange',()=>{
  globalThis.audioEngine?.setEnabled(!document.hidden&&mode==='play'&&opts.sound);

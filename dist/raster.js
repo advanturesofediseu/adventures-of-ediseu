@@ -81,12 +81,18 @@ function drawGeometry(object,actor,hurt){
  const b=verts,offsetX=m[12]-viewX,offsetS=-m[14]-viewS,offsetY=cam.y-m[13];
  const sx=1/Math.hypot(m[0],m[1],m[2]),sy=1/Math.hypot(m[4],m[5],m[6]),sz=1/Math.hypot(m[8],m[9],m[10]);
  // Transform lighting directions once for each draw, including nonuniform scales.
+ const clothWind=info.windCloth&&env&&Math.abs(offsetX)<34&&Math.abs(offsetS)<34?env.windStrength:0;
  const ax=m[0]*sx,ay=m[1]*sx,az=m[2]*sx,bx=m[4]*sy,by=m[5]*sy,bz=m[6]*sy,cx=m[8]*sz,cy=m[9]*sz,cz=m[10]*sz;
  const half=gloss>.4&&actor?1/Math.sqrt(2+1.252*V+.72*U):0;
  let left=0,right=0,front=0,top=0,bottom=0;
  for(let n=0,a=0,d=0;n<count;n++,a+=3,d+=7){
  let x=xyz[a],y=xyz[a+1],z=xyz[a+2];
  let X=offsetX+m[0]*x+m[4]*y+m[8]*z,S=offsetS-m[2]*x-m[6]*y-m[10]*z,Y=offsetY-m[1]*x-m[5]*y-m[9]*z;
+ if(clothWind&&y>.45){
+  const gust=Math.sin(now*2.47+(X+viewX)*.39+(S+viewS)*.28)+.41*Math.cos(now*4.18-(S+viewS)*.71);
+  const sway=gust*clothWind*seaSmooth((y-.45)/1.55)*(.12+.054*Math.cos(x*3));
+  X+=env.windDirection.x*sway;S+=env.windDirection.s*sway
+ }
  if(planted&&y<.145){
   const w=clamp((.145-y)/.071,0,1);
   Y-=(rootLevel(X+viewX,S+viewS)-m[13])*w*w*(3-2*w)
@@ -260,8 +266,9 @@ function rasterTri(b,i,j,k){
    const track=(1-exposed)*(1-seaSmooth((Math.abs(S-1444-.37*(X-1605)-13*sin((X-1605)*.044))-1.4)/1.9));
    r+=track*(171-r);g+=track*(114-g);bl+=track*(60-bl)
   }
-  if(X>304&&X<1582&&S>1040&&S<2128){
-   const edge=seaSmooth(Math.min(X-304,1582-X,S-1040,2128-S)/48);
+  if(X>304&&X<1582&&S>1040&&S<2512){
+   const endS=2128+384*(1-seaSmooth((Math.abs(X-436)-90)/105));
+   const edge=seaSmooth(Math.min(X-304,1582-X,S-1040,endS-S)/48);
    const band=X+32*sin(S*.017)+.2*patch,warm=seaSmooth((band-376)/328),sand=seaSmooth((band-808)/258);
    const dry=Math.abs(S-1430-.39*(X-930)-34*sin(.021*X)-9*(sin(S*.016)+.46*cos(X*.039+S*.026)));
    const shadow=.76+.24*seaSmooth((dry-2)/8);

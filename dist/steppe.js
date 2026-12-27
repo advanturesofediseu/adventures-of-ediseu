@@ -90,7 +90,7 @@ const easternPass=(()=>{
   if(typeof wildlands!=='undefined'){
    const inlet=wildlands.melt;
    let channel='';
-   for(let s=inlet.lo;s<inlet.hi;s+=6){
+   for(let s=inlet.lo;s<Math.min(inlet.hi,2128);s+=6){
     const x=765+(wildlands.riverXAt(inlet,s)-304)*299/639;
     channel+=(channel?'L':'M')+x+' '+(724+(1040-s)*506/1088)
    }

@@ -45,6 +45,10 @@ class NPCWeatherReactionSystem {
   if(type==='merchant'&&desert){
    if(wind)return 'shield';
    if(rain)return 'awe';
+   if(a.localLife){
+    if(night)return a.nightShift?'work':a.firePoint?'hearth':'sleep';
+    return a.shadeBreak&&h>=12&&h<15?'shade':'work'
+   }
    if(night)return 'hearth';
    if(h>=12&&h<15)return 'shade';
    return 'work'

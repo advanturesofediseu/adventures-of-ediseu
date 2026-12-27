@@ -111,21 +111,7 @@ function tickEnvironment(dt,p){
  npcWeather.update(dt,p);atmosphereLights.update(dt,p,w,timeManager);
  const town=globalThis.desertVillage;
  if(!town||Math.abs(p.x-724)>270||Math.abs(p.s-1580)>520)return;
- for(const a of town.people){
-  if(distance(a,p)>86)continue;
-  const r=npcWeather.units.get(a);
-  let step=npcWeather.step(r,dt);
-  if(!npcWeather.reacting(a)){
-   const u=.42+.41*sin(w.total*.22+a.phase),dx=a.stand.x+(a.route.x-a.stand.x)*u-a.x,ds=a.stand.s+(a.route.s-a.stand.s)*u-a.s;
-   const d=Math.hypot(dx,ds);
-   if(d>.035){
-    step=Math.min(dt*1.23,d);a.x+=dx*step/d;a.s+=ds*step/d;
-    steerYaw(a,Math.atan2(dx,-ds),dt*3)
-   }
-  }
-  a.stride=(a.stride||0)+step*5;a.speed=step/Math.max(.001,dt)
- }
- for(const a of town.horses)if(w.currentWeather==='sandstorm')steerYaw(a,Math.atan2(w.windDirection.x,-w.windDirection.s),dt*1.4)
+ OasisLife.animate(town,dt,p,w)
 }
 // Pack a dozen nearby canopy projections. One uniform block, no shadow pass.
 const desertOccluders=new Float32Array(12*4);
@@ -144,19 +130,7 @@ function canopyShadows(x,s){
 function drawCaravans(){
  const t=globalThis.desertVillage;
  if(!t||viewS<1100||viewX<450||viewX>1010)return;
- for(const a of t.people){
-  if(distance(a,player)>41||locationOf(a,viewLife0).s<.15)continue;
-  const r=a.rig??=villagerRig(a),w=npcWeather.units.get(a);
-  r.body.position.set(a.x,floorLevel(a.x,a.s),-a.s);r.body.rotation.y=a.angle;
-  r.torso.rotation.x=.03*sin(now*2+a.phase);r.head.rotation.x=.04*sin(now+a.phase);
-  for(let i=0;i<2;i++){
-   const swing=sin((a.stride||0)+pi*i)*Math.min(1,a.speed||0);
-   const leg=r.legs[i],arm=r.arms[i];
-   leg.hip.rotation.x=.53*swing;leg.knee.rotation.x=.13+.47*Math.max(0,-swing);leg.ankle.rotation.x=-.08;
-   arm.shoulder.rotation.x=-.45*swing-.17;arm.elbow.rotation.x=-.39-.2*sin(now*2+i)
-  }
-  npcWeather.poseRig(w,r);r.body.updateMatrixWorld(true);drawTree(r.body,true)
- }
+ OasisLife.draw(t);
  for(const a of t.horses)if(distance(a,player)<43&&locationOf(a,viewLife0).s>.1){
   a.rig??=ridingHorse(false,true);drawParkedHorse(a)
  }

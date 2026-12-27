@@ -47,6 +47,12 @@ async function test(){
  }
  assert.equal(nodes,count);assert.equal(buffers,3)
  a.forcePreset(null);a.update(6,'sandstorm',false,.1);assert.equal(level('patter'),0)
+ const at=(k,v)=>assert.ok(Math.abs(level(k)-v)<.00001,k)
+ a.forcePreset(6,'sandstorm');at('sand',.61*.30);at('bass',.52*.30);at('howl',.42*.30)
+ a.forcePreset(6,'desertRain');at('patter',.52);at('drone',.033)
+ a.forcePreset(7,'dryWind');at('howl',.46*.30)
+ a.forcePreset(5,'blizzard');at('howl',.83)
+ a.forcePreset(1,'clear');at('leaves',.23)
  a.setMasterVolume(.45);a.toggleMute();assert.equal(a.masterGain.gain.value,0)
  a.toggleMute();assert.equal(a.masterGain.gain.value,.45)
  a.dispose();assert.equal(a.ctx,null)

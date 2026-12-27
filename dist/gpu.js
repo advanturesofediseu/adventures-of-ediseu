@@ -292,8 +292,9 @@ function initGPU(){
    savanna=mix(savanna,vec3(.67,.445,.234)+grit*.24,1.-smoothstep(1.4,3.3,trail+2.*mottling));
    c=mix(c,mix(savanna,cliff,exposed),edge);
   }
-  if(X>304.&&X<1582.&&S>1040.&&S<2128.){
-   float edge=smoothstep(0.,48.,min(min(X-304.,1582.-X),min(S-1040.,2128.-S)));
+  if(X>304.&&X<1582.&&S>1040.&&S<2512.){
+   float endS=2128.+384.*(1.-smoothstep(90.,195.,abs(X-436.)));
+   float edge=smoothstep(0.,48.,min(min(X-304.,1582.-X),min(S-1040.,endS-S)));
    float band=X+32.*sin(S*.017)+51.*mottling;
    float warm=smoothstep(376.,704.,band),sand=smoothstep(808.,1066.,band);
    float ripple=sin(X*4.2+S*2.8+2.*sin(S*.74)+1.4*mottling)*(1.-smoothstep(12.,48.,dist));

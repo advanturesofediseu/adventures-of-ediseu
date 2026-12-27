@@ -1059,6 +1059,10 @@ function resolveBarriers(p,ox,os){
  let r=large?(b.part==='jamb'?.77:.61):.39,dx=p.x-b.x,dz=p.s-b.s;
  if(Math.abs(dx)>b.w/2+r||Math.abs(dz)>b.d/2+r)continue;
  if(b.obb){
+  if(b.terrace){
+   const t=b.terrace;
+   if(floorLevel(ox,os)>=t.base+t.scale*3.04&&floorLevel(p.x,p.s)>t.base+t.scale*2.88)continue
+  }
   const u=b.c*dx+b.v*dz,v=b.v*dx-b.c*dz;
   const du=b.halfW+r-Math.abs(u),dv=b.halfD+r-Math.abs(v);
   if(du>0&&dv>0){
@@ -1078,6 +1082,14 @@ function resolveBarriers(p,ox,os){
  let old=ox-riverX(os),sgn=old<0?-1:1;p.x=riverX(p.s)+sgn*19.2;
  }
 }
+// Screen-door coverage is evaluated on the full segment, including the
+// lens itself. A trunk can occlude the whole screen without touching Ediseu.
+function palmOcclusion(o,eyeX,eyeS,p){
+ const dx=p.x-eyeX,ds=p.s-eyeS,x=o.x-eyeX,s=o.s-eyeS;
+ const t=clamp((x*dx+s*ds)/Math.max(.001,dx*dx+ds*ds),0,1);
+ const clearance=Math.hypot(x-t*dx,s-t*ds)-o.g.userData.trunkRadius;
+ return 1-seaSmooth((clearance-.34)/.78)
+}
 function renderStructures(indoor=false){
  if(!indoor)drawMire();
  if(!indoor&&typeof wildlands!=='undefined')wildlands.draw();
@@ -1086,6 +1098,12 @@ function renderStructures(indoor=false){
  if(!indoor&&o.outline&&(viewX-o.x)**2+(viewS-o.s)**2>=buildingRange(soft)**2)continue;
  let q=locationOf(o,viewRegions0);if(q.s< -o.r||q.s>((typeof gpu==='undefined'||!gpu)?185:341)+o.r||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+o.r)continue;
  const low=o.mosini?(viewX-o.x)**2+(viewS-o.s)**2>(soft?18:72)**2:q.s>(soft&&opts.adaptive&&typeof scale3!=="undefined"&&scale3<.56?25:soft?38:99);
+ if(o.desert&&o.g.userData.trunkRadius&&player&&!player.eagle&&q.s<11&&Math.abs(q.x)<3){
+  const previous=stageFade;
+  stageFade=palmOcclusion(o,viewX,viewS,player);
+  if(stageFade<1)drawTree(o.g);
+  stageFade=previous;continue
+ }
  drawTree(o.far&&low&&(o.citadel||o.r<35)?o.far:o.g);
  if(o.chamber&&!low&&q.s<16){drawTree(o.step);drawTree(o.chamber)}
  if(o.room&&!low&&(o.x-viewX)**2+(o.s-viewS)**2<(soft?18:28)**2)drawCottage(o.room)
@@ -1107,14 +1125,18 @@ function massif(x,s){
 function terrainHeight(x,s){
  const X=Math.min(x,2928),S=clamp(s,-96,2192);
  const edge=Math.hypot(x-X,s-S);
- const h=altitude(X,S);
- if(!edge)return h;
+ // Beyond the map, carve the channel *after* applying backdrop relief.
+ // Sampling a clamped river here would extrude a second dry trench.
+ const source=x>320&&x<565&&s>2128&&typeof wildlands!=='undefined';
+ const h=source?regionalHeight(X,S):altitude(X,S);
+ if(!edge)return source?wildlands.meltGrade(x,s,h):h;
  const shelf=seaSmooth((x-shoreX(s))/132);
  // The dry horizon is a second mesh beyond the walkable northern edge.
  const basin=seaSmooth((x-185)/310)*seaSmooth((1805-x)/365)*seaSmooth((s-2180)/185);
  const mesa=73+27*cos(x*.012+s*.007)+14*sin(.021*x-.015*s)+7*cos(.035*s+.025*x);
  const peak=seaY-3+((basin===1?mesa:massif(x,s)*(1-basin)+mesa*basin)-seaY+3)*shelf;
- return h+(peak-h)*seaSmooth(edge/365)
+ const height=h+(peak-h)*seaSmooth(edge/365);
+ return source&&s<2532?wildlands.meltGrade(x,s,height):height
 }
 const landReach=1500;
 const ridgeInk=ink('mountain',0,0,255,255);
@@ -1320,7 +1342,7 @@ function floorLevel(x,s){
  return s>1419&&s<1969&&typeof snowVillage!=='undefined'?snowVillage.level(x,s,ground):ground
 }
 function terrainLevel(x,s){
- if(x>710&&x<738&&s>1569&&s<1634&&globalThis.desertVillage){const h=desertVillage.deck(x,s);if(h!=null)return h}
+ if(x>490&&x<955&&s>1120&&s<2030&&globalThis.desertVillage){const h=desertVillage.deck(x,s);if(h!=null)return h}
  if(typeof wildlands!=='undefined'&&x>1811&&x<1817&&s>1362&&s<1368){
   const h=wildlands.stairs(x,s);if(h!=null)return h
  }

@@ -12,7 +12,9 @@ function grade(x,s,y){
  const w=1-smooth((r-1.015)/.16);
  if(!w)return y;
  // A shallow central saucer. Flat centres keep the rim and steps grounded.
- const bowl=28-1.55*(1-smooth((hypot(a,b*1.35)-7)/6));
+ // Keep the entire 4 m terrain lattice underneath the coping, including
+ // diagonal triangles. An apron spans the eased return to the sand.
+ const bowl=28-1.55*(1-smooth((hypot(a,b*1.35)-13.4)/5.6));
  const ground=bowl+smooth((d-54)/70)*(.86*sin(b*.032)+1.3*cos(a*.026)+.4*sin(.04*a+.07*b));
  return y+w*(ground-y)
 }
@@ -51,11 +53,18 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
   const shade=key.startsWith('Alley shade');
   if(shade||key==='Palm'||key==='Date grove')shadows.push({x,s,h:shade?3.7:6.8,r:shade?4.53:3.31});
   // Object3D.clone copies userData, but geometry and GPU buffers remain shared.
-  const b=g.clone();b.scale.setScalar(scale);return put(b,x,s,angle)
+  const b=g.clone();b.scale.setScalar(scale);
+  if(key==='Palm'||key==='Date grove'){
+   b.userData.trunkRadius=.44*scale;
+   // A low foot obstacle keeps riders outside the bark. The lens uses
+   // the continuous visibility mask instead of snapping its boom shorter.
+   boundary(x,s,.68*scale,.68*scale,1.24);barriers.at(-1).hit=.34*scale
+  }
+  return put(b,x,s,angle)
  }
  function local(p,u,v){return {x:p.x+cos(p.a)*u+sin(p.a)*v,s:p.s+sin(p.a)*u-cos(p.a)*v}}
- function lamp(p,height,fire=false){
-  const tag={x:p.x,s:p.s,y:H(p.x,p.s)+height};
+ function lamp(p,height,fire=false,base=H(p.x,p.s),hang=false){
+  const tag={x:p.x,s:p.s,y:base+height};
   const light=fire?atmosphereLights.registerCampfire(tag,{sector:6}):atmosphereLights.registerLantern(tag,{sector:6,base:.88});
   if(fire){
    npcWeather.registerShelter(p,'fire');
@@ -63,20 +72,35 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
     form(g,'Forged iron',wood,[[.54,.37,.37],[.39,.354,.354],[.2,.132,.132],[-.19,.26,.26]],9);
     form(g,'Brass rim',ochre,[[.54,.38,.38],[.48,.38,.38]],9)
    },p.x,p.s)
-  }else prefab('Oil lamp',g=>{
-   bar(g,[0,-.31,0],[0,height-.08,0],.048);
+  }else{const cage=prefab(hang?'Hanging lamp':'Oil lamp',g=>{
+   const height=1.55;
+   if(hang)bar(g,[0,height+.16,0],[0,2.78,0],.018);
+   else bar(g,[0,-.31,0],[0,height-.08,0],.048);
    for(const v of [-.176,.176])box(g,'Finial',wood,0,height+v,0,.264,.068,.264);
    for(const i of [-1,1])for(const k of [-1,1])bar(g,[i*.109,height-.18,k*.109],[i*.109,height+.18,k*.109],.019)
   },p.x,p.s,0,height/1.55);
+   cage.position.y=base;cage.updateMatrixWorld(true)
+  }
   return light
  }
- function basin(g){
-  const waterY=H(cx,cs)+.43;
-  form(g,'Spring',water,[[waterY-H(cx,cs),.01,.01],[.43,10.4,7.7]],40);
-  for(let j=0;j<3;j++){
-   const w=10.3+j*.98,h=.62+j*.39;
-   form(g,'Sandstone coping',j===1?adobe:ochre,[[h,w+.96,(w+.96)*.74],[h,w,w*.74],[-.3,w,w*.74]],40)
+ // One profile for both the walk surface and visible sandstone. Shallow
+ // bevels replace the old discontinuous 39 cm jumps at the three edges.
+ const rim=[[0,0],[9.42,0],[10.23,.627],[10.95,.627],[11.49,1.049],
+  [12.12,1.049],[12.69,1.578],[19.2,1.578],[20,1.55]];
+ function shoreHeight(d){
+  for(let i=1;i<rim.length;i++){
+   const [b,h]=rim[i];if(d>b)continue;
+   const [a,l]=rim[i-1];return l+(h-l)*(d-a)/(b-a)
   }
+ }
+ function basin(g){
+  form(g,'Spring',water,[[.43,.001,.001],[.43,10.19,10.19/1.35]],80);
+  for(let i=1;i<rim.length-1;i++){
+   const [l,y]=rim[i],[r,h]=rim[i+1];
+   form(g,i<6?'Sandstone coping':'Apron',i<6?(i%2?ochre:adobe):sand,
+    [[y,l,l/1.35],[h,r,r/1.35]],80)
+  }
+  form(g,'Apron edge',sand,[[1.578,19.2,19.2/1.35],[.83,19.63,19.63/1.35]],80)
  }
  function palm(g){
   for(let j=0;j<15;j++){
@@ -119,64 +143,6 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
   bar(g,[x,y-3,z],[x,y+.15,z],.08);
   grid(g,'Split pennant',fabric[index%4],6,3,(u,v)=>[x+.08+2.45*u,y-v*(1.36-(u>.95?.39*sin(PI*v):0))-.36*u,z+.22*sin(7*u)])
  }
- function tent(g,n){
-  const m=fabric[n%4];
-  if(n%3===2){
-   form(g,'Round pavilion',m,[[4.85,.12,.12],[3.05,2.25,2.25],[2.53,3.46,3.46],[2.18,3.31,3.31],[-.29,3.63,3.63]],16,null,.56,2*PI-.56);
-   for(let i=0;i<6;i++)bar(g,[3.2*sin(i+1),-.19,3.2*cos(i+1)],[3.24*sin(i+1),2.61,3.24*cos(i+1)])
-  }else{
-   tarp(g,m,6.6,5.9,n%3?2.17:1.38,n%3?1.43:2.9);
-   for(const j of [-1,1]){
-    // A pair of forked uprights holds the front ridge clear for visitors.
-    if(j===-1){
-     bar(g,[0,-.24,-2.9],[0,4.28-(n%3)*.65,-2.9],.098);
-     grid(g,'Back cloth',m,8,4,(u,v)=>[(u-.5)*6.6,(1-v)*(1.38+.79*(n%3)+(2.9-1.47*(n%3))*(1-Math.abs(2*u-1)))-v*.22,-2.94])
-    }
-    bar(g,[j*1.43,-.19,2.91],[j*1.43,2.95,2.91],.082);
-    bar(g,[j*1.43,2.87,2.91],[0,4.28-(n%3)*.65,2.91],.068);
-    grid(g,'Sloping side',m,4,2,(u,v)=>[j*(3.29+.44*v),(.1+1-v)*(n%3?2.15:1.42)-.17-.25*sin(PI*u),5.9*u-2.95]);
-    grid(g,'Pulled flap',fabric[(n+3)%4],4,4,(u,v)=>[j*(3.3-u*(2.91-1.34*sin(v*PI))),(.985-v)*(1.38+.72*(n%3)+u*(2.9-1.45*(n%3))),2.91+.17*sin(u*7)])
-   }
-  }
-  for(const j of [-1,1]){
-   for(const k of [-1,1])bar(g,[3*j,1.75,2*k],[4.48*j,-.28,2.61*k],.023,linen);
-   oval3(g,'Bolster',j>0?clay:indigo,j*1.52,.31,-.75,.69,.26,.43,8,4)
-  }
-  rug(g,.32,.145,4.52,4.17);
-  bar(g,[1.61,0,2.32],[1.61,1.55,2.32]);box(g,'Brass cage',wood,1.61,1.52,2.32,.23,.28,.22)
- }
- function house(g,n){
-  const h=3.6+n*.32;
-  box(g,'Battered adobe',n%2?adobe:ochre,0,(h-.65)*.5,0,7.55,h+.65,6.7,.91);
-  for(const j of [-1,1]){
-   box(g,'Parapet',adobe,0,h+.24,2.92*j,6.91,.53,.38);
-   box(g,'Parapet',adobe,3.26*j,h+.24,0,.38,.53,5.67);
-   box(g,'Reveal',clay,j*.88,1,3.28,.29,2.42,.31);
-   for(let i=-2;i<=2;i++)bar(g,[i*1.29,h-.38,2.84*j],[i*1.29,h-.38,3.76*j],.121)
-  }
-  for(let k=-3;k<=3;k++)box(g,'Cedar door',wood,k*.202,1.06+.29*Math.sqrt(1-k*k/12),3.36,.195,2.25+.58*Math.sqrt(1-k*k/12),.14);
-  for(let j=0;j<11;j++){
-   const t=j*PI/10;box(g,'Arch',adobe,.89*cos(t),2.13+.84*sin(t),3.41,.35,.31,.29).rotation.z=t
-  }
-  const top=joint(g,'Pergola',-.55,h,0);
-  tarp(top,fabric[(n+1)%4],4.75,4.46,2.39);
-  for(const j of [-1,1])bar(g,[j*1.8,-.18,4.9],[j*1.8,2.91,4.9]);
-  grid(g,'Porch',fabric[n],4,3,(u,v)=>[3.91*u-1.95,3.16-.33*v-.25*sin(u*PI),3.19+1.76*v])
- }
- function stall(g,n){
-  tarp(g,fabric[n%4],5.38,4.71,3.17,.41);
-  for(const i of [-1,1]){
-   bar(g,[i*2.61,2.84,-2.33],[i*2.61,2.84,2.33],.085);
-   bar(g,[i*2.58,1.91,2.32],[i*1.64,2.91,2.32]);
-   box(g,'Dye border',fabric[(n+2)%4],i*1.62,1.12,.61,.49,.031,1.71)
-  }
-  box(g,'Brocade',fabric[(n+1)%4],0,.71,1.022,4.52,.78,.041);
-  for(let k=0;k<7;k++)box(g,'Coin stitch',gold,(k-3)*.61,.72,1.052,.25,.27,.027).rotation.z=PI/4;
-  bar(g,[-2.69,3.04,2.31],[2.69,3.04,2.31],.068);
-  for(let k=0;k<11;k++)box(g,'Scallop',fabric[(n+(k%2))%4],.48*(k-5),2.94,2.31,.47,.39+.17*cos(k*3),.065);
-  box(g,'Counter',wood,0,.54,.42,4.52,1.13,1.16);
-  for(let i=0;i<5;i++)oval3(g,'Spice',i%2?clay:gold,i*.83-1.6,1.14,.5,.4,.23,.41,6,3)
- }
  function tower(g){
   box(g,'Bastion',ochre,0,2.81,0,5.82,6.83,5.82,.72);
   box(g,'Platform',wood,0,6.29,0,5.3,.32,5.31);
@@ -200,28 +166,21 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
   }
   const b=joint(g,'Load',0,.92,0);goods(b)
  }
- function person(p,target,fire){
-  const a={...p,angle:0,phase:rand()*6.28,portrait:[0,3,5,7,9,11][people.length%6],name:'Caravan trader',role:'Trader',tint:[0x804536,0xb77a32,0x37476a][people.length%3]};
-  a.route=target;a.stand=p;people.push(a);
-  npcWeather.register(a,'travelers',{homePoint:p,shelterPoint:target,firePoint:fire})
- }
- function site(x,s,a,type,n){
-  const p={x,s,a,type};lots.push(p);
-  shadows.push({x,s,h:type==='house'?4.1:3,r:type==='stall'?3.08:4.23});
-  const houseLot=type==='house',stallLot=type==='stall';
-  prefab(type+n,g=>(houseLot?house:stallLot?stall:tent)(g,n),x,s,a);
-  if(houseLot)solid(p,7.5,6.7,3.6+.32*n);
-  if(stallLot)solid({...local(p,0,.42),a},4.52,1.16,1.12);
+ // Each former trader consumed one layout draw. Retain that draw so
+ // saved positions, homes, wells and roads have exactly their v90 sites.
+ function reservePlot(){rand()}
+ const kit=oasisArchitecture({adobe,ochre,clay,indigo,wood,linen,gold,sand,frond,leaf,bar,box,flag,
+  rug,palm,goods,solid,cover,local,lamp,shadows,H,cx,cs,put});
+ function site(x,s,a,n){
+  const p=kit.spec(lots.length,x,s,a),stallLot=p.type==='stall';
+  kit.place(p);lots.push(p);a=p.a;
   if(stallLot)market.push(p);
-  const door=local(p,0,houseLot?4.17:stallLot?1.68:1.21);
-  p.shelterPoint=cover(door,houseLot||stallLot?'awning':'tent');
-  lamp(local(p,houseLot?1.18:stallLot?2.43:1.61,houseLot?3.55:stallLot?2.14:2.32),houseLot?2.1:1.55);
-  if(!stallLot){
+  if(!stallLot&&![7,16,17,19].includes(p.id)){
    // Accumulation on the side facing the prevailing west wind.
-   const drift=local(p,-3.2*cos(a),-2.94*sin(a));
+   const drift=local(p,-3.49*p.scale,-.87+1.4*sin(a));
    prefab('Drift',g=>oval3(g,'Drifting sand',sand,0,-.15,0,2.71,.67,1.53,9,4),drift.x,drift.s,PI/2+.29*sin(a))
   }
-  if(n%2===0){const q=local(p,-2.89,3.3);prefab('Trade goods',goods,q.x,q.s,a)}
+  if(n%2===0&&![7,13,16,17,19].includes(p.id)){const q=local(p,-2.89,3.3);prefab('Trade goods',goods,q.x,q.s,a)}
   return p
  }
  const bazaar=joint(null,'Oasis');basin(bazaar);put(bakeScenery(bazaar),cx,cs,0,H(cx,cs),17);
@@ -233,7 +192,7 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
  for(let i=0;i<20;i++){
   const t=i*PI/10+.14;if(i%5===0)continue;
   const x=cx+24*sin(t),s=cs-22*cos(t);
-  const p=site(x,s,t+PI,'stall',i%4);
+  const p=site(x,s,t+PI,i%4);
   // Span adjacent stalls, leaving the four cardinal lanes open.
   if(i%5===2||i%5===4){
    const prev=market.at(-2),mid={x:(x+prev.x)*.5,s:(s+prev.s)*.5};
@@ -248,36 +207,15 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
    },mid.x,mid.s,a);
    shadows.push({...mid,h:3.62,r:3.7});cover(mid,'awning')
   }
-  if(i%2){const ember=local(p,2,4.86);lamp(ember,.55,true);person(local(p,0,5.72),p.shelterPoint,local(p,1.11,4.41))}
+  if(i%2){const ember=local(p,2,4.86);lamp(ember,.55,true);reservePlot()}
  }
  // Grand reception tent, raised dais and individually walkable treads.
  const chief=joint(null,'Council hall'),north=cs+46;
  box(chief,'Dais',ochre,0,.42,0,17,1.16,13,.95);
  shadows.push({x:cx,s:north,h:5.5,r:7.51});
- const canopy=joint(chief,'Royal pavilion',0,1,0);tarp(canopy,fabric[2],15,11,4.31,3.4);
- rug(canopy,1,.04,6.1,10.65);
- // Enclose three sides with hanging dyed cloth. Gold-edged bays frame the seat.
- grid(canopy,'Embroidered back',fabric[1],24,6,(u,v)=>[(u-.5)*15,(1-v)*(4.16+3.44*(1-Math.abs(2*u-1))),-5.38+.13*cos(38*u)]);
- for(let i=-4;i<=4;i++){
-  const top=4.16+3.44*(1-Math.abs(i)/4);
-  box(canopy,'Hanging silk',fabric[i%2?2:3],i*1.59,top*.5+.21,-5.13,1.32,top-.58,.068);
-  box(canopy,'Oasis star',gold,i*1.59,2.61,-5.03,.52,.52,.07).rotation.z=PI/4
- }
- for(const side of [-1,1]){
-  for(let i=-2;i<=2;i++){
-   const z=2.48*i;bar(canopy,[side*7.22,0,z],[side*7.22,4.61,z],.16);
-   for(const h of [.32,3.3,3.94])bar(canopy,[side*7.22,h,z],[side*7.22,h+.16,z],.19,gold)
-  }
-  grid(canopy,'Curtain',fabric[3],24,5,(u,v)=>[side*(7.16+.12*cos(12*PI*u)),4.17-v*(2.1+1.99*cos(u*4*PI)**2),u*10.9-5.42]);
-  for(let i=-1;i<=1;i++)oval3(canopy,'Saffron cushion',i?gold:clay,side*4.17,.34,i*2.16,1.04,.31,.84,10,4);
-  const gifts=joint(canopy,'Tribute',side*5.45,0,3.6);goods(gifts);
-  bar(canopy,[0,7.53,5.51],[side*7.52,4.2,5.51],.11,gold);
-  bar(canopy,[side*7.45,4.19,5.45],[side*4.43,2.4,5.45],.075,linen);
-  for(let i=0;i<11;i++){
-   const x=.57+i*.636,y=7.6-x*.455;
-   grid(canopy,'Pennant',fabric[i%2?1:0],2,2,(u,v)=>[side*(x+(u-.5)*.67*(1-v)),y-v*(i%2?.72:1.16),5.58+v*.12])
-  }
- }
+ box(chief,'Boardwalk',wood,0,.94,0,16.48,.16,12.81);
+ const canopy=joint(chief,'Royal pavilion',0,1,0);
+ kit.chief(canopy,cx,north);
  box(canopy,'Seat',wood,0,.37,-3.37,2.36,.68,1.43);
  box(canopy,'Chair back',wood,0,1.23,-3.94,2.36,2.42,.25,.88);
  box(canopy,'Seat pad',gold,0,.79,-3.31,2.25,.21,1.29);
@@ -287,12 +225,12 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
   box(chief,'Runner',clay,0,.2*i+.21,6.77+.68*(4-i),3.7,.025,.71)
  }
  for(const j of [-1,1]){
-  flag(chief,j*7.52,7.54,5.46,j>0?1:0);
+
   form(chief,'Bronze fire basket',wood,[[1.46,.76,.76,7,j*4],[.81,.26,.26,7,j*4],[0,.48,.48,7,j*4]],9);
   lamp({x:cx+4*j,s:north-7},1.66,true)
  }
  put(bakeScenery(chief),cx,north,0,H(cx,north),16);
- cover({x:cx,s:north-2},'tent');
+
  // Arc length rings are broken into asymmetrical neighbourhoods. Keep
  // caravan routes and the two older eastern-pass camps clear of building lots.
  function point(i,r){
@@ -314,9 +252,10 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
     if(rand()<.14)continue;
     const d=sign*(7.6+rand()*2.5),x=p.x+sin(a)*d,s=p.s-cos(a)*d;
     if(hypot(x-847,s-1732)<33||lots.some(l=>hypot(x-l.x,s-l.s)<12.1))continue;
-    const n=Math.floor(rand()*4),o=site(x,s,a+(sign>0?PI:0),rand()<.29?'house':'tent',n);
+    const n=Math.floor(rand()*4);reservePlot();
+    const o=site(x,s,a+(sign>0?PI:0),n);
     if(j%4===1&&sign===1){
-     const fire=local(o,2.17,5.78);lamp(fire,.68,true);person(local(o,0,6.25),o.shelterPoint,local(o,1.2,5.6))
+     const fire=local(o,2.17,5.78);lamp(fire,.68,true);reservePlot()
     }
    }
    if(j===3){
@@ -338,11 +277,13 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
   const horse={x:m.x+sin(yaw)*1.66,s:m.s-cos(yaw)*1.66,angle:yaw+PI,phase:i,speed:0,state:'hitched'};
   horses.push(horse);npcWeather.register(horse,'horses')
  }
+ OasisLife.populate({cx,cs,people,lots,horses,towers,local,cover,put,solid,H,shadows});
  const Hbase=H(cx,north),basinBase=H(cx,cs);
- return {center:{x:cx,s:cs},radii:{x:rx,s:rs},shadows,lots,market,shelters,towers,horses,people,paths,
+ return {center:{x:cx,s:cs},buildings:kit.sites,styles:kit.styles,radii:{x:rx,s:rs},shadows,lots,market,shelters,towers,horses,people,paths,
   deck(x,s){
+   if(Math.abs(x-cx)>20||s<cs-15||s>north+7)return kit.deck(x,s);
    const edge=hypot(x-cx,1.35*(s-cs));
-   if(edge>=10.3&&edge<13.22)return basinBase+.62+.39*Math.floor((edge-10.3)/.98);
+   if(edge<20)return basinBase+shoreHeight(edge);
    const d=Math.abs(x-cx),z=north-s;
    if(d<8.5&&Math.abs(z)<=6.5)return Hbase+1;
    if(d<3&&z>6.5&&z<9.87)return Hbase+.2*(5-Math.floor((z-6.5)/.68))
