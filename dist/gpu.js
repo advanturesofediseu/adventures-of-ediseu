@@ -147,6 +147,7 @@ function initGPU(){
  layout(location=7) in vec4 boneId;
  layout(location=8) in vec4 weight;
  layout(location=9) in float occlusion;
+ uniform float aoStrength;
  uniform bool rigged,planted;
  uniform highp sampler2D heightMap;
  float groundAt(vec2 xz){
@@ -196,13 +197,14 @@ function initGPU(){
  light=(kind==1.||kind==2.)?(.85+.16*n.y):mix(.755,.8,actor)+.17*max(sun,0.)+.153*n.y+.16*max(view,0.)+.196*rim*rim;
  if(kind!=1.&&kind!=2.&&shininess>0.)light+=shininess*(.12+.47*pow(min(spec,1.),12.)+.29*pow(max(0.,dot(n,normalize(vec3(-basis.y-.626,.692,basis.x+.36)))),36.)+.07*rim);
  if(cut>0.)light=.79+.29*abs(sun);
- light*=1.-occlusion;
+ light*=1.-aoStrength*occlusion;
  }`;
  const fs=`#version 300 es
  precision highp float;
  uniform vec4 birdShadows[5]; uniform int birdCount;
  in vec3 bounce,craftNormal;
- uniform vec4 solar,windField,hearths[6];uniform vec4 shades[12];uniform int shadeCount;uniform int hearthCount;uniform float clothMotion;uniform float wetness,candle;
+ uniform float aoStrength;
+ uniform vec4 solar,windField,hearths[6];uniform vec4 shades[12],shadeAxes[12];uniform int shadeCount;uniform int hearthCount;uniform float clothMotion;uniform float wetness,candle;
  uniform vec4 shadow0,shadow1,bearShadow;uniform sampler2D image,soil,leaf,rock,grass,oasisSand; uniform vec3 tint,fog,eye; uniform float darkness,time,actor,cut,kind,mire;
  flat in float treeFade,lodBlend;
  in vec2 texUV;in float dist,light;in vec3 worldPos;out vec4 color;
@@ -406,18 +408,29 @@ function initGPU(){
   vec2 sunSlope=solar.xz/max(.28,solar.y);
   for(int i=0;i<shadeCount;i++){
    vec4 o=shades[i];vec2 p=worldPos.xz-o.xy;
-   float gap=28.+o.z-worldPos.y;
-   float below=smoothstep(-.22,.58,gap);
-   vec2 q=(p+sunSlope*max(0.,gap))/o.w;
-   float occluder=(1.-smoothstep(.52,1.18,dot(q,q)))*below;
-   cover+=occluder;
-   contact=max(contact,below*(1.-smoothstep(.39,1.53,dot(p,p)/(o.w*o.w))));
+   vec4 axes=shadeAxes[i];
+   float gap=o.z-worldPos.y;
+   float below=smoothstep(-.22,.58,gap)*axes.w;
+   if(below<=0.)continue;
+   mat2 local=mat2(axes.x,-axes.y,axes.y,axes.x);
+   vec2 q=abs(local*(p+sunSlope*max(0.,gap)))/o.w;
+   // Feather oriented fabric edges and separate the palm fronds.
+   // Overlap takes the strongest caster, so it never stacks to black.
+   float edge=max(q.x,q.y*1.2)+.15*min(q.x,q.y);
+   if(axes.z>.5){
+    edge=min(min(max(q.x,4.*q.y),max(4.*q.x,q.y)),max(q.x,q.y)+2.*abs(q.x-q.y));
+    below*=.64;
+   }else{
+    vec2 foot=abs(local*p)/o.w;
+    contact=max(contact,below*(1.-smoothstep(.22,1.,max(foot.x,foot.y*1.2))));
+   }
+   cover=max(cover,(1.-smoothstep(.56,1.13,edge))*below);
   }
   vec2 p=worldPos.xz+sunSlope*(31.-worldPos.y);
   float spots=sin(5.1*p.x+2.7*p.y+sin(6.*p.y))+.77*cos(10.7*p.y-3.2*p.x);
   float shafts=smoothstep(.86,1.69,spots);
-  float shade=(.18*contact+solar.w*min(1.26,cover)*(.46-.31*shafts))*(1.-smoothstep(22.,37.,dist));
-  c*=vec3(1.)-vec3(.93,.99,.90)*min(shade,.72);
+  float shade=(.075*aoStrength*contact+solar.w*cover*(.29-.18*shafts))*(1.-smoothstep(22.,37.,dist));
+  c*=vec3(1.)-vec3(.93,.99,.90)*min(shade,.36);
  }
  if(kind==1.||kind==2.)c*=1.-wetness*.19;
  if(seaSurface||kind==5.){
@@ -447,9 +460,9 @@ function initGPU(){
   if(s>89.&&worldPos.y<21.7)c*=vec3(.78,.77,.82);
   c+=glow*(vec3(.95,.41,.074)*c+vec3(.12,.037,.005));
  }
- if(actor<.5){
+ if(actor<.5&&(kind==1.||kind==2.||kind==8.)&&craftNormal.y>.15){
  vec3 a=worldPos-shadow0.xyz,b=worldPos-shadow1.xyz;
- float occl=max(shadow0.w*exp(-dot(a,a)*1.52),shadow1.w*exp(-dot(b,b)*2.7));
+ float occl=aoStrength*.65*max(shadow0.w*exp(-dot(a*a,vec3(4.,7.,2.4))),shadow1.w*exp(-dot(b*b,vec3(5.,7.,3.))));
  if((kind==1.||kind==2.)&&dist<52.){
   // Project a tapered silhouette away from the same vector as the sky disc.
   vec2 axis=-solar.xz*1.8/max(.17,solar.y);
@@ -470,7 +483,7 @@ function initGPU(){
    occl=max(occl,.78*weight*weight);
   }
  }
- c*=1.-.52*occl;
+ c*=1.-.31*smoothstep(.15,.76,craftNormal.y)*occl;
  }
  if(actor<.5)c*=vec3(1.05-.18*darkness,1.016,.98+.08*darkness);
  c=mix(c,vec3(1.)-exp(-1.28*c),.22);
@@ -487,7 +500,12 @@ function initGPU(){
  if(kind==7.){
   haze=mix(1.-exp(-radius*(.00079+darkness*.005)),1.,smoothstep(1120.,1490.,radius));
  }
- if(kind==0.&&actor<.5)haze=mix(haze,1.,smoothstep(195.,330.,dist));
+ // Keep the oasis skyline separate from the valley cutoff. Weather
+ // extinction still applies below, including sandstorm whiteout.
+ if(actor<.5&&(kind==0.||kind>=11.)&&worldPos.x>304.&&worldPos.x<944.&&worldPos.z< -1040.){
+  haze=1.-exp(-radius*(.00195+darkness*.021));
+  haze=mix(haze,1.,smoothstep(320.,420.,radius));
+ }else if(kind==0.&&actor<.5)haze=mix(haze,1.,smoothstep(195.,330.,dist));
  if(seaSurface)haze=mix(clamp((radius*.72+darkness*72.)/256.,.098,.78),1.,smoothstep(280.,1180.,radius));
  if(mire>0.){
   float low=1.-smoothstep(4.5,8.5,worldPos.y);
@@ -539,7 +557,7 @@ function initGPU(){
     +vec3(1.,.95,.74)*1.3*exp(-.35*b));
  }
  color=vec4(mix(c,fog,mire*.84),1.);}`);
- const u=(name)=>gl.getUniformLocation(p,name), uniforms=Object.fromEntries(['shadeCount','shades[0]','solar','sunColor','upperSky','lowerSky','windField','clothMotion','wetness','hearths[0]','hearthCount','candle','singleModel','instanced','heightMap','oasisSand','planted','mire','rigged','joints[0]','shadow0','shadow1','bearShadow','birdShadows[0]','birdCount','eye','basis','proj','horizon','shininess','actor','cut','kind','image','soil','leaf','rock','grass','tint','fog','darkness','time'].map(k=>[k,u(k)]));
+ const u=(name)=>gl.getUniformLocation(p,name), uniforms=Object.fromEntries(['aoStrength','shadeCount','shades[0]','shadeAxes[0]','solar','sunColor','upperSky','lowerSky','windField','clothMotion','wetness','hearths[0]','hearthCount','candle','singleModel','instanced','heightMap','oasisSand','planted','mire','rigged','joints[0]','shadow0','shadow1','bearShadow','birdShadows[0]','birdCount','eye','basis','proj','horizon','shininess','actor','cut','kind','image','soil','leaf','rock','grass','tint','fog','darkness','time'].map(k=>[k,u(k)]));
  const su=Object.fromEntries(['zenith','skyEdge','keyTint','cloudCover','aurora','mire','fog','darkness','time','horizon','yaw','disc','focal','moon','meteor[0]','meteor[1]','meteor[2]','meteorScale','intensity'].map(k=>[k,gl.getUniformLocation(sky,k)]));
  const heights=gl.createTexture();gl.activeTexture(gl.TEXTURE5);
  gl.bindTexture(gl.TEXTURE_2D,heights);
@@ -677,6 +695,11 @@ function initGPU(){
      gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,0,0);
      buffers.push(b)
     }
+    // Each static page can mix meshes with and without an AO stream.
+    // Unwritten ranges are zero (unoccluded) in WebGL.
+    const ao=gl.createBuffer();buffers.push(ao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,ao);gl.bufferData(gl.ARRAY_BUFFER,65535*4,gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(9);gl.vertexAttribPointer(9,1,gl.FLOAT,false,0,0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,393210*2,gl.STATIC_DRAW);
     page={vao,buffers,n:0,end:0,counts:new Int32Array(256),offsets:new Int32Array(256),
@@ -687,6 +710,10 @@ function initGPU(){
    for(const [i,k] of ['position','normal','uv'].entries()){
     const a=g.attributes[k];
     gl.bindBuffer(gl.ARRAY_BUFFER,page.buffers[i]);gl.bufferSubData(gl.ARRAY_BUFFER,page.n*a.itemSize*4,a.array)
+   }
+   if(g.attributes.occlusion){
+    gl.bindBuffer(gl.ARRAY_BUFFER,page.buffers[3]);
+    gl.bufferSubData(gl.ARRAY_BUFFER,page.n*4,g.attributes.occlusion.array)
    }
    const index=new Uint16Array(count);
    for(let i=0;i<count;i++)index[i]=page.n+g.index.array[i];
@@ -766,6 +793,7 @@ function initGPU(){
  const birdShadows=new Float32Array(5*4);
  function flush(){
  gl.useProgram(p);
+ gl.uniform1f(uniforms.aoStrength,typeof opts!=='undefined'&&opts.ao===false?0:1);
  let birdCount=0;
  if(mode==='play'&&viewS>1000&&typeof penguins!=='undefined'){
   for(const b of penguins){
@@ -782,7 +810,8 @@ function initGPU(){
  else gl.uniform4f(uniforms.bearShadow,0,0,0,0);
  for(let idx=0;idx<2;idx++){
   const a=mode==='play'?(idx?(concert?.archer||saba):player):typeof descent!=='undefined'&&descent?(idx?(player.mounted?null:horseState):player):null;
-  gl.uniform4f(uniforms[shadowNames[idx]],a?.x||0,a?floorLevel(a.x,a.s):0,-(a?.s||0),a?1:0)
+  const grounded=a&&a.root?.visible!==false&&!a.eagle&&!a.roof&&!a.traverse&&!a.swimming&&!a.dive;
+  gl.uniform4f(uniforms[shadowNames[idx]],a?.x||0,grounded?floorLevel(a.x,a.s):0,-(a?.s||0),grounded?1:0)
  }gl.uniform3f(uniforms.eye,viewX,cam.y,-viewS);gl.uniform2f(uniforms.basis,U,V);gl.uniform2f(uniforms.proj,2*F/W,2*F/H);gl.uniform1f(uniforms.horizon,1-2*cam.hz/H);gl.uniform3fv(uniforms.fog,fog);gl.uniform1f(uniforms.darkness,darkness);gl.uniform1f(uniforms.mire,mireMix);gl.uniform1f(uniforms.time,now);
  if(globalThis.weatherManager){
   const w=weatherManager,c=w.sky,l=w.light,dir=w.windDirection;
@@ -791,7 +820,7 @@ function initGPU(){
   gl.uniform3fv(uniforms.sunColor,c,0,3);gl.uniform3fv(uniforms.upperSky,c,3,3);gl.uniform3fv(uniforms.lowerSky,c,6,3);
   const sc=canopyShadows(viewX,viewS);
   gl.uniform1i(uniforms.shadeCount,sc);
-  if(sc)gl.uniform4fv(uniforms['shades[0]'],desertOccluders);
+  if(sc){gl.uniform4fv(uniforms['shades[0]'],desertOccluders);gl.uniform4fv(uniforms['shadeAxes[0]'],desertShadeAxes)}
   gl.uniform1f(uniforms.wetness,w.rain);
   gl.uniform1i(uniforms.hearthCount,atmosphereLights.count);
   if(atmosphereLights.count)gl.uniform4fv(uniforms['hearths[0]'],atmosphereLights.uniforms)

@@ -202,18 +202,20 @@ function landscape3(){
   let x=(i-28)*16,s=j*16-96;
   terrainChunks.push({x:x+8,s:s+8,load(){
   const full=new T.BufferGeometry(),mesh=new T.Mesh(full,material);
-  const xyz=new Float32Array(169*3),norm=new Float32Array(169*3),uv=new Float32Array(169*2);
+  const xyz=new Float32Array(169*3),norm=new Float32Array(169*3),uv=new Float32Array(169*2),ao=new Float32Array(169);
   for(let b=0;b<=12;b++)for(let a=0;a<=12;a++){
    const n=b*13+a,X=x+a*step,S=s+16-b*step,k=(j*12+13-b)*stride+i*12+a+1;
    const dx=(heights[k+1]-heights[k-1])/(2*step),dz=(heights[k+stride]-heights[k-stride])/(2*step),inv=1/Math.hypot(dx,1,dz);
    xyz[n*3]=X;xyz[n*3+1]=heights[k];xyz[n*3+2]=-S;
    norm[n*3]=-dx*inv;norm[n*3+1]=inv;norm[n*3+2]=dz*inv;
+   ao[n]=terrainOcclusion(heights[k],heights[k+1],heights[k-1],heights[k+stride],heights[k-stride],inv);
    uv[n*2]=((X*2+1024)*2047/2048+.5)/2048;
    uv[n*2+1]=((S+168)*3.25*4095/4096+.5)/4096
   }
   full.setAttribute('position',new T.BufferAttribute(xyz,3));
   full.setAttribute('normal',new T.BufferAttribute(norm,3));
   full.setAttribute('uv',new T.BufferAttribute(uv,2));
+  full.setAttribute('occlusion',new T.BufferAttribute(ao,1));
   full.setIndex(fullIndex);mesh.name='Terrain';mesh.userData.ink=field;
   this.mesh=mesh;if(!this.low)this.loadLow();this.load=null}})
  }
@@ -223,7 +225,7 @@ function landscape3(){
  function loadLow(){
   const geo=new T.BufferGeometry(),low=new T.Mesh(geo,material);
   low.userData.ink=field;low.name='Terrain';
-  for(const key of ['position','normal','uv']){
+  for(const key of ['position','normal','uv','occlusion']){
    const attr=this.block.attributes[key],size=attr.itemSize,first=this.first*size;
    const points=attr.array.subarray(first,first+rim.length*size);
    geo.setAttribute(key,new T.BufferAttribute(points,size))
@@ -237,7 +239,7 @@ function landscape3(){
   const columns=Math.min(4,51-i),rows=Math.min(4,74-j),count=columns*rows;
   const geo=new T.BufferGeometry(),mesh=new T.Mesh(geo),cells=[];
   const pos=new Float32Array(count*rim.length*3),norm=new Float32Array(pos.length);
-  const uv=new Float32Array(count*rim.length*2),idx=new Uint16Array(count*faces.length);
+  const uv=new Float32Array(count*rim.length*2),ao=new Float32Array(count*rim.length),idx=new Uint16Array(count*faces.length);
   let n=0,f=0;
   for(let b=j;b<j+rows;b++)for(let a=i;a<i+columns;a++){
    const cell=terrainChunks[b*51+a];cells.push(cell);
@@ -249,6 +251,7 @@ function landscape3(){
     const dx=(heights[k+1]-heights[k-1])/(2*step),dz=(heights[k+stride]-heights[k-stride])/(2*step),inv=1/Math.hypot(dx,1,dz);
     pos[n*3]=X;pos[n*3+1]=heights[k];pos[n*3+2]=-S;
     norm[n*3]=-dx*inv;norm[n*3+1]=inv;norm[n*3+2]=dz*inv;
+    ao[n]=terrainOcclusion(heights[k],heights[k+1],heights[k-1],heights[k+stride],heights[k-stride],inv);
     uv.set(groundUV(X,S),n*2);
     n++
    }
@@ -256,6 +259,7 @@ function landscape3(){
   geo.setAttribute('position',new T.BufferAttribute(pos,3));
   geo.setAttribute('normal',new T.BufferAttribute(norm,3));
   geo.setAttribute('uv',new T.BufferAttribute(uv,2));
+  geo.setAttribute('occlusion',new T.BufferAttribute(ao,1));
   geo.setIndex(new T.BufferAttribute(idx,1));mesh.name='Terrain';mesh.userData.ink=field;
   terrainGroups.push({cells,mesh,far:terrainPatch(i*16-448,j*16-96,columns*16,rows*16,8,true),x:i*16-448+columns*8,s:j*16-96+rows*8,r:8*Math.hypot(columns,rows)})
  }
@@ -299,15 +303,19 @@ function landscape3(){
   if(!skylineCells.has(key))skylineCells.set(key,[]);
   skylineCells.get(key).push(o)
  }
- if(o.outer)continue; // Outside the valley's baked ground and shadow atlas.
- let radius=Math.min(5.6,Math.max(.25,o.h*.177))*4;
- let X=1024+o.x*2,Y=(o.s+168)*3.25;
- let tree=o.j<=2,wide=tree?1.9:1;
- for(let j=Math.max(0,Y-radius|0);j<Math.min(4096,Y+radius);j++)for(let i=Math.max(0,X-radius|0);i<Math.min(2048,X+radius*wide);i++){
- let q=((i-X)**2/(i>X?wide**2:1)+(j-Y)**2)/(radius**2);if(q>=1)continue;
- let a=j*2048+i,c=terrain[a],v=.45+q*.55;
- if(tree)v+=.085*(1-q)*sin(i*1.05+j*.71)*cos(.84*j-i*.49);
- shade[a]=Math.max(shade[a],(1-v)*(tree?181:227))
+ // Keep only soft, directional shade for trees and substantial structures.
+ // Never bake a dark disc underneath each stone or tuft of grass.
+ if(o.outer||o.j>5)continue;
+ const tree=o.j<=2,r=Math.min(5.6,Math.max(.35,o.h*.177));
+ const X=1024+o.x*2+(tree?r:0),Y=(o.s+168)*3.25;
+ const rx=r*(tree?4.5:3),ry=r*(tree?3.15:4.1);
+ for(let j=Math.max(0,Y-ry|0);j<Math.min(4096,Y+ry);j++)for(let i=Math.max(0,X-rx|0);i<Math.min(2048,X+rx);i++){
+  const u=(i-X)/rx,v=(j-Y)/ry;
+  const d=tree?u*u+(v+.34*u)**2:Math.max(u*u,v*v);
+  if(d>=1)continue;
+  const light=tree?(.74+.26*sin(i*1.05+j*.71)*cos(.84*j-i*.49)):1;
+  const a=j*2048+i;
+  shade[a]=Math.max(shade[a],(1-d)**2*light*(tree?72:52))
  }
  }
  for(let a=0;a<shade.length;a++)if(shade[a]){let c=terrain[a];terrain[a]=(c&0xff00ffff)|(((c>>16&255)*(255-shade[a])/255)<<16)}

@@ -9,7 +9,7 @@ let mode='title',panel='',lastMode='',selection=0,opts=storage.get('options',{so
 // v70 enabled the classic crop automatically. From here it is opt-in.
 if(!opts.frameChoice){opts.classic=0;opts.frameChoice=1}
 winterSave=storage.get('winter',null);crownSave=storage.get('crown',null);
-opts.brightness??=1;opts.cinema??=true;opts.fps??=false;opts.adaptive??=true;opts.dub??=opts.voices===false?2:0;
+opts.brightness??=1;opts.cinema??=true;opts.ao??=true;opts.fps??=false;opts.adaptive??=true;opts.dub??=opts.voices===false?2:0;
 function tone(f,t,v,w='sine',end=0,r=.012){if(!ac||!opts.sound)return;let o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=w;o.frequency.value=f;if(end)o.frequency.exponentialRampToValueAtTime(end,n+t);g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(v,n+r);g.gain.exponentialRampToValueAtTime(.0001,n+t);o.connect(g);g.connect(mix);o.start(n);o.stop(n+t)}
 function noise(t,v,f){if(!ac||!opts.sound)return;let b=ac.createBuffer(1,Math.ceil(ac.sampleRate*t),ac.sampleRate),p=b.getChannelData(0),src=ac.createBufferSource(),filter=ac.createBiquadFilter(),n=ac.currentTime;for(let i=0;i<p.length;i++)p[i]=(rand()*2-1)*(1-i/p.length)**2;filter.type='lowpass';filter.frequency.value=f;filter.Q.value=2;src.buffer=b;src.connect(filter);let gain=ac.createGain();gain.gain.value=v;filter.connect(gain);gain.connect(mix);src.start(n)}
 function bell(f=587){tone(f,.7,.12);tone(f*1.5,1,.07)}
@@ -272,7 +272,7 @@ function openPanel(name){
  row(L('Back','უკან'),'Esc',back);row(old?L('Play','თამაში'):L('Start over','თავიდან დაწყება'),'',()=>{if(old)location.href='siege.html';else story(0)})
  }else{
  if(touch&&name==='Settings')row(L('Touch layout','სენსორული მართვა'),L('Edit','შეცვლა'),()=>touchLayout.edit());
- for(let [a,k,values] of [[L('Language','ენა'),'ka',['English','ქართული']],[L('Sound','ხმა'),'sound'],[L('Music','მუსიკა'),'music'],[L('Dialogue','გახმოვანება'),'dub',['English','ქართული',L('Off','გამორთული')]],[L('Brightness','სიკაშკაშე'),'brightness',['84%','100%','117%','132%']],[L('Cinematic lighting','კინემატოგრაფიული განათება'),'cinema'],[L('CPU fallback limits','CPU რეჟიმის ლიმიტები'),'adaptive'],[L('FPS counter','FPS მაჩვენებელი'),'fps'],[L('Difficulty','სირთულე'),'difficulty',L(['Story','Warrior','Legend'],['ამბავი','მეომარი','ლეგენდა'])]]){
+ for(let [a,k,values] of [[L('Language','ენა'),'ka',['English','ქართული']],[L('Sound','ხმა'),'sound'],[L('Music','მუსიკა'),'music'],[L('Dialogue','გახმოვანება'),'dub',['English','ქართული',L('Off','გამორთული')]],[L('Brightness','სიკაშკაშე'),'brightness',['84%','100%','117%','132%']],[L('Cinematic lighting','კინემატოგრაფიული განათება'),'cinema'],[L('Ambient occlusion','გარემოს დაჩრდილვა'),'ao'],[L('CPU fallback limits','CPU რეჟიმის ლიმიტები'),'adaptive'],[L('FPS counter','FPS მაჩვენებელი'),'fps'],[L('Difficulty','სირთულე'),'difficulty',L(['Story','Warrior','Legend'],['ამბავი','მეომარი','ლეგენდა'])]]){
  let v=values||L(['Off','On'],['გამორთული','ჩართული']);const adjust=direction=>{
   opts[k]=v.length===2?!opts[k]:(opts[k]+direction+v.length)%v.length;
   if(k==='ka')labels();

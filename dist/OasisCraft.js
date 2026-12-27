@@ -146,10 +146,11 @@ const OasisCraft=(()=>{
   root.traverse(o=>{if(o.isMesh)tile(o)});
   return shade(bakeScenery(root))
  }
- // Only on prefab construction, sample the original grid into a second
- // indexed model. Retain poles, roof ridges and patterned cloth UVs.
+ // Build shared detail tiers once per prototype. The skyline keeps the
+ // actual ridgelines, colours and open tent entrances, without tiny trim.
  function pair(root){
   const near=finish(root),far=joint(null,root.name);
+  const skyline=/^house_|^tent_|^(Palm|Date grove|Watchtower|Council hall)$/.test(root.name)?joint(null,root.name):null;
   root.traverse(o=>{
    if(!o.isMesh||o.userData.closeOnly)return;
    const geo=o.geometry,layout=geo.userData.grid;if(!layout)return;
@@ -160,22 +161,31 @@ const OasisCraft=(()=>{
     abs(p.getX(p.count-1)-p.getX(p.count-2))+abs(p.getZ(p.count-1)-p.getZ(p.count-2))<.0005;
    if(pole&&size.x<.083&&size.z<.083)return;
    const box=geo.userData.corners||(o.name==='Cap'&&w===20);
-   const W=box?4:w<4?w:min(14,max(4,Math.ceil(w*.39))),H=box||pole?1:h<=3?h:Math.ceil(h*.51);
-   const sample=(i,j)=>{
-    const col=box?(i*5+2)%20:Math.round(i*w/W);
-    return (pole?j+1:Math.round(j*h/H))*(w+1)+col
-   };
-   const simple=grid(far,o.name,o.userData.ink,W,H,(u,v,i,j)=>{
-    const k=sample(i,j);
-    return [p.getX(k),p.getY(k),p.getZ(k)]
-   },reverse);
-   for(let j=0;j<=H;j++)for(let i=0;i<=W;i++){
-    const k=sample(i,j);
-    simple.geometry.attributes.uv.setXY(j*(W+1)+i,box&&i===W&&geo.userData.corners?attr.uv.getX(w)+attr.uv.getX(2):attr.uv.getX(k),attr.uv.getY(k))
+   function resample(target,coarse){
+    const W=box?4:w<4?w:coarse?(pole?3:min(w,6)):min(14,max(4,Math.ceil(w*.39)));
+    const H=box||pole?1:coarse?min(h,3):h<=3?h:Math.ceil(h*.51);
+    const sample=(i,j)=>{
+     const col=box?(i*5+2)%20:Math.round(i*w/W);
+     return (pole?j+1:Math.round(j*h/H))*(w+1)+col
+    };
+    const simple=grid(target,o.name,o.userData.ink,W,H,(u,v,i,j)=>{
+     const k=sample(i,j);
+     return [p.getX(k),p.getY(k),p.getZ(k)]
+    },reverse);
+    for(let j=0;j<=H;j++)for(let i=0;i<=W;i++){
+     const k=sample(i,j);
+     simple.geometry.attributes.uv.setXY(j*(W+1)+i,box&&i===W&&geo.userData.corners?attr.uv.getX(w)+attr.uv.getX(2):attr.uv.getX(k),attr.uv.getY(k))
+    }
+    simple.geometry.applyMatrix4(o.matrixWorld)
    }
-   simple.geometry.applyMatrix4(o.matrixWorld)
+   resample(far,false);
+   if(!skyline)return;
+   // Retain broad surfaces, long poles and palm leaves. Cull small fittings.
+   const extent=max(size.x,size.y,size.z);
+   const area=size.x*size.y+size.y*size.z+size.z*size.x;
+   if(extent>=1.3&&(area>=1.15||pole&&extent>2.1))resample(skyline,true)
   });
-  return {near,far:shade(bakeScenery(far))}
+  return {near,far:shade(bakeScenery(far)),skyline:skyline?.children.length?shade(bakeScenery(skyline)):null}
  }
  // Rolled lip, hollow throat and loop handles, all in vessel-local space.
  function amphora(g,m,x,y,z,k,slip){
@@ -248,10 +258,12 @@ const OasisCraft=(()=>{
    const x0=(p.x-cx)*2+512,y0=(p.s-cs)*2+896,r=p.r*2.59;
    for(let y=max(0,Math.floor(y0-r));y<min(1792,y0+r);y++)
     for(let x=max(0,Math.floor(x0-r));x<min(1024,x0+r);x++){
-     const d=((x-x0)**2+(y-y0)**2)/(r*r),i=y*1024+x;
+     const dx=(x-x0)/r,dz=(y0-y)/r,i=y*1024+x;
+     const u=abs(dx*p.u+dz*p.v),v=abs(dz*p.u-dx*p.v);
+     const d=p.palm?min(max(u,4*v),max(4*u,v),max(u,v)+2*abs(u-v)):max(u,1.2*v)+.15*min(u,v);
      const shafts=max(0,.57*sin(1.72*x+cos(.87*y))+.45*cos(.82*x+1.14*y));
-     const shade=clamp((1-d)*1.85,0,1)*(1-.61*shafts);
-     data[i]=min(154,data[i]+118*shade)
+     const shade=clamp((.88-d)*2.7,0,1)*(1-.61*shafts);
+     data[i]=max(data[i],(p.palm?76:112)*shade)
     }
   }
   return data

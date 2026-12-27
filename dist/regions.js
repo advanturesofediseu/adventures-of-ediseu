@@ -1090,15 +1090,28 @@ function palmOcclusion(o,eyeX,eyeS,p){
  const clearance=Math.hypot(x-t*dx,s-t*ds)-o.g.userData.trunkRadius;
  return 1-seaSmooth((clearance-.34)/.78)
 }
+// A long sight line should cost a few roof and wall batches, not a full
+// market. Radius is measured from the camera even when turning in place.
+function desertRange(o,soft){
+ if(o.skyline)return soft?236:420;
+ if(o.r>=10||o.far)return soft?87:168;
+ return soft?65:133
+}
 function renderStructures(indoor=false){
  if(!indoor)drawMire();
  if(!indoor&&typeof wildlands!=='undefined')wildlands.draw();
  const soft=typeof gpu==='undefined'||!gpu;
- for(let o of structures){if(o.desert&&((o.x-viewX)**2+(o.s-viewS)**2>(o.r+(soft?65:133))**2))continue;if(indoor&&!o.palace&&o.g.name!=='Ksani Royal Palace · interior'&&(U>-.2||viewS>99||Math.abs(viewX+104)>8))continue;
+ for(let o of structures){
+ const range=o.desert?desertRange(o,soft):soft?185:341;
+ const distance2=(o.x-viewX)**2+(o.s-viewS)**2;
+ if(o.desert&&distance2>(o.r+range)**2)continue;
+ if(indoor&&!o.palace&&o.g.name!=='Ksani Royal Palace · interior'&&(U>-.2||viewS>99||Math.abs(viewX+104)>8))continue;
  if(!indoor&&o.outline&&(viewX-o.x)**2+(viewS-o.s)**2>=buildingRange(soft)**2)continue;
- let q=locationOf(o,viewRegions0);if(q.s< -o.r||q.s>((typeof gpu==='undefined'||!gpu)?185:341)+o.r||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+o.r)continue;
- // Distance, rather than camera depth, keeps the close models stable on turns.
- const low=o.lod?(viewX-o.x)**2+(viewS-o.s)**2>o.lod[soft?0:1]**2:o.mosini?(viewX-o.x)**2+(viewS-o.s)**2>(soft?18:72)**2:q.s>(soft&&opts.adaptive&&typeof scale3!=="undefined"&&scale3<.56?25:soft?38:99);
+ let q=locationOf(o,viewRegions0);if(q.s< -o.r||q.s>range+o.r||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+o.r)continue;
+ if(o.skyline&&distance2>(soft?56:117)**2){
+  drawTree(o.skyline);continue
+ }
+ const low=o.lod?distance2>o.lod[soft?0:1]**2:o.mosini?(viewX-o.x)**2+(viewS-o.s)**2>(soft?18:72)**2:q.s>(soft&&opts.adaptive&&typeof scale3!=="undefined"&&scale3<.56?25:soft?38:99);
  if(o.desert&&o.g.userData.trunkRadius&&player&&!player.eagle&&q.s<11&&Math.abs(q.x)<3){
   const previous=stageFade;
   stageFade=palmOcclusion(o,viewX,viewS,player);
@@ -1144,30 +1157,38 @@ const ridgeInk=ink('mountain',0,0,255,255);
 function groundUV(x,s){
  return [((x*2+1024)*2047/2048+.5)/2048,((s+168)*3.25*4095/4096+.5)/4096]
 }
-// Make only the vertices actually used. At the perimeter of every coarse
-// cell, fan out to the exact samples shared with the adjoining finer blocks.
+// Local horizon occlusion. Reuse the normal stencil so all LODs sample
+// the same terrain. Opposite slopes cancel on flat and tilted planes.
+function terrainOcclusion(y,xp,xm,sp,sm,inv){
+ const blocked=(Math.max(0,xp+xm-2*y)+Math.max(0,sp+sm-2*y))*.375*inv;
+ return .23*blocked/(.55+blocked)
+}
+// At the perimeter of each coarse cell, fan out to the exact samples
+// shared with the adjoining finer blocks.
 function terrainPatch(x,s,w,h,pitch,core=false){
- const pos=[],uv=[],norm=[],tri=[],lookup=new Map();
+ const pos=[],uv=[],norm=[],ao=[],tri=[],lookup=new Map();
  function point(u,v){
   const id=Math.round(v*3)*512+Math.round(u*3);
   if(lookup.has(id))return lookup.get(id);
   const index=pos.length/3;lookup.set(id,index);
   const X=x+u,S=s+v;
-  let y,dx,dz;
+  let y,dx,dz,xp,xm,sp,sm;
   if(core){
    const k=(Math.round((S+96)*.75)+1)*615+Math.round((X+448)*.75)+1,H=rootHeights;
-   y=H[k];dx=(H[k+1]-H[k-1])*.375;dz=(H[k+615]-H[k-615])*.375;
+   y=H[k];xp=H[k+1];xm=H[k-1];sp=H[k+615];sm=H[k-615];
+   dx=(xp-xm)*.375;dz=(sp-sm)*.375;
    uv.push(...groundUV(X,S))
   }else{
    const d=4/3;
    y=terrainHeight(X,S);
-   dx=(terrainHeight(X+d,S)-terrainHeight(X-d,S))/(2*d);
-   dz=(terrainHeight(X,S+d)-terrainHeight(X,S-d))/(2*d);
+   xp=terrainHeight(X+d,S);xm=terrainHeight(X-d,S);sp=terrainHeight(X,S+d);sm=terrainHeight(X,S-d);
+   dx=(xp-xm)*.375;dz=(sp-sm)*.375;
    const [ice,stone]=alpine(X,S,y,Math.hypot(dx,dz));
    uv.push((ice*255+.5)/256,(stone*255+.5)/256)
   }
   const inv=1/Math.hypot(dx,1,dz);
   pos.push(X,y,-S);norm.push(-dx*inv,inv,dz*inv);
+  ao.push(terrainOcclusion(y,xp,xm,sp,sm,inv));
   return index
  }
  const across=x>=-448&&x+w<=368,along=s>=-96&&s+h<=1088;
@@ -1192,6 +1213,7 @@ function terrainPatch(x,s,w,h,pitch,core=false){
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  geo.setAttribute('normal',new T.Float32BufferAttribute(norm,3));
+ geo.setAttribute('occlusion',new T.Float32BufferAttribute(ao,1));
  geo.setIndex(tri);
  const mesh=new T.Mesh(geo);
  mesh.name='Terrain';mesh.userData.ink=core?ink('ground',0,0,2047,4095):ridgeInk;

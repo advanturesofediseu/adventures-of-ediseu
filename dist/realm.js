@@ -636,7 +636,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  // Reuse the static valley between curtain updates on software rendering.
  const skyRate=auroraStrength()?8:.45;
  let cacheable=mode==='play'?(!shower&&!player.speed&&!combat):!(typeof descent!=='undefined'&&descent);
- let view=cacheable?[W,H,paletteKey,viewX,viewS,yaw,cam.hz.toFixed(2),cam.y.toFixed(4),Math.round(darkness*100),zoom,(indoor?0:Math.floor(now*skyRate))].join():'';
+ let view=cacheable?[W,H,paletteKey,opts.ao,viewX,viewS,yaw,cam.hz.toFixed(2),cam.y.toFixed(4),Math.round(darkness*100),zoom,(indoor?0:Math.floor(now*skyRate))].join():'';
  if(cacheable&&view===stillKey){pixels.set(staticColor);depth.set(staticDepth)}
  else{
  horizon(yaw);setHaze();
@@ -665,9 +665,8 @@ function characterPass(cast,dt,show=null){
  if(typeof gpu==='undefined'||!gpu)for(let a of cast)if(a.root.visible){
  let q=locationOf(a,viewRealm1);cam.y=cameraHeight-floorLevel(a.x,a.s);
  if(q.s>.32&&cam.y>.02){
- if(a.roof||a.traverse||a.eagle?.phoenix)continue;
+ if(a.roof||a.traverse||a.eagle||a.swimming||a.dive)continue;
  shadow(q.x,q.s,a.boss?1.62:a.mounted?.716:.552,a.mounted?1.7:.667);
- if(!a.mounted)shadow(q.x,q.s,a.boss?.97:.376,.297)
  }}
  cam.y=cameraHeight;
  if(saba?.eagle)saba.eagle.poseReady=false;

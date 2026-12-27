@@ -27,7 +27,7 @@ body.story #shade{background:linear-gradient(#02070e6e,transparent 35%,#01050942
 #content{gap:.22em}
 #content b{font-family:Cinzel,Kartuli}
 #pause{font-family:Georgia!important}
-#portrait{background:#221d19 url(hero.png) 50% 1% / 345% auto;border:4px ridge #ceac6e}
+#portrait{background:#221d19 url(hero.png) 50% 1% / 345% auto}
 #bars{width:21vw}
 #kit{position:absolute;left:11%;top:calc(4% + clamp(52px,5.6vw,100px));font-size:.92em;line-height:1.55;color:#ffe7ae;padding:2px 12px;background:linear-gradient(90deg,#0a0e13c9,#090c11ad 80%,transparent)}
 #goal{max-width:32%;background:linear-gradient(90deg,transparent,#05090995 40%,#02040877 92%,transparent);padding-left:1.8em}

@@ -287,18 +287,21 @@ const easternPass=(()=>{
  function draw(){
   if(viewS<990||viewX<250||viewX>1640||viewS>2180)return;
   detail??=plants();
-  for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+  const radius=viewX<944?(typeof gpu!=='undefined'&&gpu?68:46):39;
+  const cells=Math.ceil((radius+9)/9);
+  for(let i=-cells;i<=cells;i++)for(let j=-cells;j<=cells;j++){
    const u=Math.floor(viewX/9)+i,v=Math.floor(viewS/9)+j;
    const n=sin(354.71*u+13.53*v),x=9*u+4*n,s=9*v+4*cos(6*u-47*v);
    if(x<308||s<1044||s>2124||x>1578||x>944&&n<.19)continue;
    const d=Math.hypot(x-viewX,s-viewS);
-   if(d>39||(x-viewX)*V+(s-viewS)*U< -2)continue;
+   const front=(x-viewX)*V+(s-viewS)*U,side=(x-viewX)*U-(s-viewS)*V;
+   if(d>radius||front< -2||Math.abs(side)>Math.max(0,front)*W/(2*F)+3)continue;
    if(x<550&&typeof wildlands!=='undefined'&&wildlands.shore(x,s,false)<2)continue;
    if(byTent(x,s))continue;
    if(n>.54||x<439||Math.hypot(x-724,s-1580)<29)continue;
    const mesh=detail;
    mesh.position.set(x,floorLevel(x,s),-s);mesh.rotation.y=n*7;
-   mesh.scale.setScalar((.96+.45*n)*seaSmooth((39-d)/10));mesh.updateMatrixWorld();drawTree(mesh)
+   mesh.scale.setScalar((.96+.45*n)*seaSmooth((radius-d)/10));mesh.updateMatrixWorld();drawTree(mesh)
   }
   for(const a of dens){
    const t=clock-a.start;

@@ -26,6 +26,16 @@ assert(clearPoint(player.x,player.s,.43,obstaclesNear(player.x,player.s,2)))
 assert(distance(player,{x:-119.3,s:86})<2)
 log('Checked two-storey footprints, old save recovery and matching obstacles')
 landscape3()
+assert.equal(terrainOcclusion(2,3,1,4,0,1),0,'tilted plane')
+assert.equal(terrainOcclusion(3,2,2,2,2,1),0,'hill crest')
+const poolAO=terrainOcclusion(0,1,1,1,1,1)
+assert.ok(poolAO>0&&poolAO<.23)
+for(const core of [false,true]){
+ const tile=terrainPatch(core?0:704,core?0:1536,16,16,4,core)
+ const {occlusion,position}=tile.geometry.attributes
+ assert.equal(position.count,occlusion.count)
+ assert.ok(occlusion.array.every(v=>v>=0&&v<=.23))
+}
 let samples=0
 for(const o of scenery)if(o.j<=2){
  assert(Math.abs(rootLevel(o.x,o.s)-o.y)<.000001)
@@ -35,6 +45,11 @@ assert(samples>1500)
 for(const [x,s] of [[-36.2,406.8],[-125,96.3],[35.37,747.48]]){
  const u=(x+448)*.75,v=(s+96)*.75
  const c=terrainChunks[Math.floor(v/12)*51+Math.floor(u/12)];if(c.load)c.load()
+ for(const mesh of [c.mesh,c.low]){
+  const {position,occlusion}=mesh.geometry.attributes
+  assert.equal(position.count,occlusion.count)
+  assert.ok(occlusion.array.every(v=>v>=0&&v<=.23))
+ }
  const a=c.mesh.geometry.attributes.position,pt=(12-Math.floor(v%12))*13+Math.floor(u%12)
  const r=u%1,t=v%1
  const expected=(1-Math.max(r,t))*a.getY(pt)+Math.min(r,t)*a.getY(pt-12)+Math.max(0,t-r)*a.getY(pt-13)+Math.max(0,r-t)*a.getY(pt+1)

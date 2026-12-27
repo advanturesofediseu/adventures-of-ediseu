@@ -7,7 +7,7 @@ const sat = n => Math.max(0, Math.min(1, n));
 class AudioWeatherEngine {
  constructor(random = Math.random) {
   this.random=random; this.volume=.72; this.muted=false; this.enabled=true;
-  this.desertWind=.30;this.windMix=1;this.hybridMix=.5; // fraction of forest, shared with the visual renderer
+  this.sector6Wind=.20;this.desertWind=.30;this.windMix=1;this.hybridMix=.5; // fraction of forest, shared with the visual renderer
   this.wait=0; this.bird=3; this.ice=5; this.thunder=7; this.insect=.5;
   this.effects={}; this.beds={}; this.daylight=1; this.syncLightning=false;
  }
@@ -144,7 +144,7 @@ class AudioWeatherEngine {
   const dry=s===8?1-forest:s===6?1:0;
   // Apply before the existing gain ramp. Do not mute the rumbles that
   // also feed the wind bus, or the separate rain, drone and wildlife buses.
-  this.windMix=1-(1-this.desertWind)*(rock?1:dry);
+  this.windMix=s===6?this.sector6Wind:1-(1-this.desertWind)*(rock?1:dry);
   const snow=w==='snowfall'||w==='snow',howl=arctic&&(w==='blizzard'||w==='freezingfog');
   const storm=w==='storm'||w==='distantstorm',sand=w==='sandstorm',wind=/wind|dust/.test(w);
   const wet=!arctic&&!rock&&(/rain|mist/.test(w)||storm);

@@ -1,6 +1,6 @@
 // Triangle rasterizer shared by the entire campaign, including browsers without GPU acceleration.
 // Camera basis uses the simulation's +s = -Z convention. Depth is reciprocal camera distance.
-let mapW,mapH,mapData,mapRepeat,marketShade,marketSun,craftSurface;
+let mapW,mapH,mapData,mapRepeat,desertScenery,marketShade,marketSun,marketStrength,craftSurface;
 let verts=new Float32Array(0),matRead,ambientR,ambientG,ambientB,gloss,alphaCut,litActor;
 
 const hiddenAtDistance=new Set(['Ear fold','Purse stud','Thumb','Gold pendant','Fingertip','Finger','Saddle rivet','Whiskers','Stud','Rein','Stirrup leather','Strap buckle','Woven strand','Beard clasp','Beard tassel']);
@@ -64,8 +64,11 @@ function drawGeometry(object,actor,hurt){
  matRead=textures[info.source];alphaCut=!!info.cut;
  let w=mapW=matRead.w,h=mapH=matRead.h;
  mapData=matRead.data;mapRepeat=!!matRead.repeat;
+ desertScenery=!actor&&m[12]>304&&m[12]<944&&m[14]< -1040;
  craftSurface=mapRepeat&&info.source.startsWith('oasis');
  vistaPass=info.source==='vista';vistaFade=object.userData.blend||0;
+ const aoEnabled=typeof opts==='undefined'||opts.ao!==false;
+ const ao=aoEnabled&&attrs.occlusion?.array;
  litActor=actor;gloss=info.shine;mountainPass=info.source==='mountain';landPass=mountainPass||info.source==='ground'||typeof info.source==='string'&&info.source.startsWith('atoll');waterPass=info.spring?6:info.source==='current'?5:info.source==='polarWater'?4:info.source==='ocean'?1:info.source==='falling'?2:info.source==='mire'?3:0;cull=enclosed.has(object.name);
  let tint=info.tint,k=actor?.974:info.source==='ground'||mountainPass?1:.93;
  k*=cpuExposure;
@@ -76,6 +79,7 @@ function drawGeometry(object,actor,hurt){
  marketShade=(actor||mountainPass||craftSurface)&&Math.abs(viewX-724)<274&&Math.abs(viewS-1580)<490?
   globalThis.desertVillage?.shadowTile:null;
  marketSun=env?.keyPower??1;
+ marketStrength=(aoEnabled?.00065:0)+.00235*marketSun;
  if(env){
   const c=env.sky,day=env.keyPower,wet=landPass?1-env.rain*.18:1;
   ambientR*=wet*(.44+.43*c[3]+.22*c[0]*day);ambientG*=wet*(.44+.43*c[4]+.22*c[1]*day);ambientB*=wet*(.44+.43*c[5]+.22*c[2]*day);
@@ -105,7 +109,7 @@ function drawGeometry(object,actor,hurt){
  let inv=1/Math.max(.14,dist),px=W*.5+F*side*inv;
  b[d]=px;b[d+1]=cam.hz+F*Y*inv;b[d+2]=inv;b[d+3]=uv[2*n]*w*inv;b[d+4]=uv[2*n+1]*h*inv;b[d+6]=dist;
  if(b[d+1]<0)top++;if(b[d+1]>H)bottom++;if(px<0)left++;if(px>=W)right++;if(dist>.14)front++;
- if(info.source==='ground'||mountainPass){b[d+5]=dir?.79+.37*env.keyPower*(dir[0]*normal[a]+dir[1]*normal[a+1]+dir[2]*normal[a+2]):.83-.4*normal[a]+.23*normal[a+2]+.16*normal[a+1];continue}
+ if(info.source==='ground'||mountainPass){b[d+5]=dir?.79+.37*env.keyPower*(dir[0]*normal[a]+dir[1]*normal[a+1]+dir[2]*normal[a+2]):.83-.4*normal[a]+.23*normal[a+2]+.16*normal[a+1];if(ao)b[d+5]*=1-ao[n];continue}
  x=normal[a];y=normal[a+1];z=normal[a+2];
  const nx=x*ax+y*bx+z*cx,ny=x*ay+y*by+z*cy,nz=x*az+y*bz+z*cz;
  let sun=dir?(nx*dir[0]+ny*dir[1]+nz*dir[2])*env.keyPower:-.626*nx+.692*ny+.36*nz,view=nz*U-nx*V;
@@ -120,7 +124,7 @@ function drawGeometry(object,actor,hurt){
  if(info.source==='solar')value=1.25;
  if(info.source==='oasisCloth')value+=.19*Math.max(0,-sun);
  if(craftSurface)value*=1.04;
- if(attrs.occlusion)value*=1-attrs.occlusion.array[n];
+ if(ao)value*=1-ao[n];
  b[d+5]=value
  }
  if(top===count||bottom===count||left===count||right===count||!front)return;
@@ -358,7 +362,7 @@ else if(litActor&&tw!==1){
    const i=(x|0)+(y|0)*1024,u=x-(x|0),v=y-(y|0);
    const occlusion=(1-v)*(marketShade[i]*(1-u)+marketShade[i+1]*u)+
      v*(marketShade[i+1024]*(1-u)+marketShade[i+1025]*u);
-   shade*=1-occlusion*(.001+.003*marketSun)*clamp(31.5-height,0,1)*clamp((40-d)*.1,0,1)
+   shade*=1-occlusion*marketStrength*clamp(31.5-height,0,1)*clamp((40-d)*.1,0,1)
   }
  }
  if(!seaSurface&&roomMix)shade*=.86+.21*clamp(1-d/11,0,1);
@@ -371,6 +375,10 @@ else if(litActor&&tw!==1){
  let rgb=clamp(r*ambientR*shade,0,255)|clamp(g*ambientG*shade,0,255)<<8|clamp(bl*ambientB*shade,0,255)<<16;
  if(stageFade&&((col*37+h*53)&127)<stageFade*128)continue;
  let fade=0,fog=hazeLUT[Math.min(2047,d*12|0)];
+ if(desertScenery&&d>111){
+  const radius=d*Math.hypot(1,(col-W*.5)/F);
+  fog+=(255-fog)*seaSmooth((radius-165)/71)
+ }
  if(vistaPass){
   const side=(col-W*.5)/F,radius=d*Math.sqrt(1+side*side);
   fog=vistaFog[Math.min(1500,radius|0)];fade=vistaFade

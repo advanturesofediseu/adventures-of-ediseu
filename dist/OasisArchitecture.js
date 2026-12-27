@@ -44,16 +44,16 @@ function oasisArchitecture(api){
    if(p.id<10)tent(g,p.id);else home(g,p.id);
    prototypes.set(p.id,pair(g))
   }
-  const parts=prototypes.get(p.id),b=parts.near.clone(),far=parts.far.clone();
+  const parts=prototypes.get(p.id),b=parts.near.clone(),far=parts.far.clone(),skyline=parts.skyline?.clone();
   // GPU batches by geometry identity. Duplicate only dyed panels, once
   // per swatch. All timber, stone, ropes and trim share their buffers.
-  for(const obj of [b,far])for(const part of obj.children){
+  for(const obj of [b,far,skyline])for(const part of obj?.children||[]){
    const m=part.userData.ink;if(!m.dye)continue;
    const dye=m.dye===1?p.color:p.trim,key=part.geometry.id+'_'+dye;
    if(!dyes.has(key))dyes.set(key,part.geometry.clone());
    part.geometry=dyes.get(key);part.userData.ink=cloth[dye]
   }
-  b.scale.setScalar(p.scale);put(b,p.x,p.s,p.a,p.base,p.id===2?4.65:8.6,far,p.id===2?[11,19]:[15,30])
+  b.scale.setScalar(p.scale);put(b,p.x,p.s,p.a,p.base,p.id===2?4.65:8.6,far,p.id===2?[11,19]:[15,30],skyline)
  }
  const rodAt=(g,x,z,h,r=.074,bottom=-.37,lean=0)=>bar(g,[x,bottom,z],[x+lean,h,z],r);
  const ball=(g,m,x,y,z,w,h,d)=>oval3(g,'Detail',m,x,y,z,w,h,d,w>.2?12:8,w>.2?6:4);
@@ -437,7 +437,7 @@ function oasisArchitecture(api){
    const b=finish(g);b.scale.setScalar(k);put(b,x,s,a,p.base)
   }
   model(p);sites.push(p);
-  shadows.push({x,s,h:height[id]*k,r:k*(id===2?3.04:id===7?2.74:4.14)});
+  shadows.push({x,s,a,h:height[id]*k,r:k*(id===2?3.04:id===7?2.74:4.14)});
   let entrance=1.23;
   if(id===2){
    obstacle(0,.42,4.52,1.16,1.13);entrance=1.8;
@@ -506,7 +506,7 @@ function oasisArchitecture(api){
     const g=finish(sail);g.scale.setScalar(k);put(g,x,s,a,p.base);
     const q=at(sign*.68,4.16);
     sites.push({...p,...q,id:5,style:styles[5],type:'awning',shelterPoint:cover(q,'awning')});
-    shadows.push({...q,r:1.87*k,h:(high-.46)*k})
+    shadows.push({...q,a,r:1.87*k,h:(high-.46)*k})
    }
   }
   p.doorZ=entrance*k;

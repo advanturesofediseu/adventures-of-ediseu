@@ -43,13 +43,13 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
   Object.assign(barriers.at(-1),{obb:true,c,v,halfW:w/2,halfD:d/2})
  }
  const bar=(g,a,b,r=.055,m=wood)=>rod(g,'Lashing',m,a,b,r,r,r>=.08?12:r>=.04?8:5);
- function put(g,x,s,angle=0,y=H(x,s),radius=10,far=null,lod=[15,34]){
+ function put(g,x,s,angle=0,y=H(x,s),radius=10,far=null,lod=[15,34],skyline=null){
   g.position.set(x,y,-s);g.rotation.y=angle;g.updateMatrixWorld(true);
-  if(far){
-   far.position.copy(g.position);far.rotation.copy(g.rotation);far.scale.copy(g.scale);
-   far.updateMatrixWorld(true)
+  for(const tier of [far,skyline])if(tier){
+   tier.position.copy(g.position);tier.rotation.copy(g.rotation);tier.scale.copy(g.scale);
+   tier.updateMatrixWorld(true)
   }
-  if(scene.add)scene.add(g);else scene.push({g,x,s,r:radius,desert:true,far,lod:far?lod:null});
+  if(scene.add)scene.add(g);else scene.push({g,x,s,r:radius,desert:true,far,skyline,lod:far?lod:null});
   return g
  }
  function prefab(key,make,x,s,angle=0,scale=1){
@@ -60,7 +60,7 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
    proto.set(key,g)
   }
   const shade=key.startsWith('Alley shade');
-  if(shade||key==='Palm'||key==='Date grove')shadows.push({x,s,h:shade?3.7:6.8,r:shade?4.53:3.31});
+  if(shade||key==='Palm'||key==='Date grove')shadows.push({x,s,a:angle,palm:!shade,h:(shade?3.7:6.8)*scale,r:(shade?4.53:3.31)*scale});
   // Object3D.clone copies userData, but geometry and GPU buffers remain shared.
   const b=g.near.clone();b.scale.setScalar(scale);
   if(key==='Palm'||key==='Date grove'){
@@ -70,7 +70,7 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
    boundary(x,s,.68*scale,.68*scale,1.24);barriers.at(-1).hit=.34*scale
   }
   const radius=key==='Palm'||key==='Date grove'?5:key==='Trade goods'?2:7;
-  return put(b,x,s,angle,H(x,s),radius,g.far?.clone(),key==='Trade goods'?[8,16]:[11,22])
+  return put(b,x,s,angle,H(x,s),radius,g.far?.clone(),key==='Trade goods'?[8,16]:[11,22],g.skyline?.clone())
  }
  function local(p,u,v){return {x:p.x+cos(p.a)*u+sin(p.a)*v,s:p.s+sin(p.a)*u-cos(p.a)*v}}
  function lamp(p,height,fire=false,base=H(p.x,p.s),hang=false){
@@ -235,7 +235,7 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
      bar(g,[k*3.68,2.76,2.26],[k*3.68,4.14,2.26],.061)
     }
    },mid.x,mid.s,a);
-   shadows.push({...mid,h:3.62,r:3.7});cover(mid,'awning')
+   shadows.push({...mid,a,h:3.62,r:3.7});cover(mid,'awning')
   }
   if(i%2){const ember=local(p,2,4.86);lamp(ember,.55,true);reservePlot()}
  }
@@ -260,7 +260,7 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
   lamp({x:cx+4*j,s:north-7},1.66,true)
  }
  const hall=pair(chief);
- put(hall.near,cx,north,0,H(cx,north),16,hall.far,[18,33]);
+ put(hall.near,cx,north,0,H(cx,north),16,hall.far,[18,33],hall.skyline);
  const well={x:cx-12,s:cs+31,a:.46};
  prefab('Rope well',g=>OasisCraft.well(g,adobe,ochre,wood,linen,clay),well.x,well.s,well.a);
  solid(well,2.27,2.27,1.06);
@@ -324,6 +324,10 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
  }
  OasisLife.populate({cx,cs,people,lots,horses,towers,local,cover,put,solid,H,shadows});
  const Hbase=H(cx,north),basinBase=H(cx,cs);
+ // Cache local roof axes and absolute elevation once, even on the dune slopes.
+ for(const p of shadows){
+  p.u=cos(p.a||0);p.v=-sin(p.a||0);p.top=H(p.x,p.s)+p.h
+ }
  return {shadowTile:OasisCraft.shadowTile(shadows,cx,cs),center:{x:cx,s:cs},buildings:kit.sites,styles:kit.styles,radii:{x:rx,s:rs},shadows,lots,market,shelters,towers,horses,people,paths,
   deck(x,s){
    if(Math.abs(x-cx)>20||s<cs-15||s>north+7)return kit.deck(x,s);

@@ -66,8 +66,10 @@ body.play footer,body.story footer,body.play #backdrop,body.play #embers{display
 #damage{box-shadow:inset 0 0 18vw #be1204;opacity:0}
 #hud{font-size:clamp(13px,1.25vw,22px);text-shadow:0 1px 3px black,0 1px 5px #140703;filter:drop-shadow(0 1px 2px #0805009c)}
 #life,#goal{display:flex;align-items:center;position:absolute;top:4%;left:3%}
-#portrait{width:clamp(55px,6.8vw,120px);aspect-ratio:1;border-radius:50%;border:3px ridge var(--gold);background:url(forest.webp) 3.2% 5.55%/1280% auto;z-index:2;outline:2px solid #37220c}
-#bars{margin-left:-1vw;width:23vw;transform:skewX(-10deg)}
+/* Keep the entire gold rim above the skewed meters, including on cutout displays. */
+#life{isolation:isolate;overflow:visible;top:max(4%,calc(env(safe-area-inset-top,0px) + 6px));left:max(3%,calc(env(safe-area-inset-left,0px) + 6px))}
+#portrait{--size:clamp(55px,6.8vw,120px);position:relative;flex:0 0 var(--size);width:var(--size);height:var(--size);box-sizing:border-box;border-radius:50%;border:3px solid #efc566;background:url(forest.webp) 3.2% 5.55%/1280% auto;z-index:2;box-shadow:0 0 0 2px #37220c,inset 0 0 0 1.5px #533516}
+#bars{position:relative;z-index:0;margin-left:-1vw;width:23vw;transform:skewX(-10deg)}
 .bar{background:#1e100b;border:2px ridge #cf9c56;box-shadow:0 0 0 2px #291d13;height:clamp(13px,1.7vw,28px);padding:2px}
 .bar i{display:block;height:100%;background:linear-gradient(#ff5741,#cb0e0e 38%,#890808)}
 .bar.small{height:clamp(9px,1.1vw,17px);width:75%;margin-top:4px;padding:1px}

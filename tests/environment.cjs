@@ -53,7 +53,7 @@ for(const [i,k] of maps.entries()){
  assert.ok(heights.size>32&&pigments.size>32,k)
 }
 const observed=new Set(),materials=new Set(),batches=new Set()
-let nearBudget=0,farBudget=0
+let nearBudget=0,farBudget=0,skylineBudget=0,skylineCount=0
 for(const o of structures)if(o.desert){
  function verify(root){
   let tris=0
@@ -79,13 +79,33 @@ for(const o of structures)if(o.desert){
   nearBudget+=triangles;farBudget+=verify(o.far)
   assert.ok(o.lod[0]<=o.lod[1]&&o.g.matrixWorld.equals(o.far.matrixWorld))
  }
+ if(o.skyline){
+  const tris=verify(o.skyline);
+  assert.ok(tris>0&&tris<triangles,o.g.name)
+  assert.ok(o.g.matrixWorld.equals(o.skyline.matrixWorld))
+  assert.equal(desertRange(o,false),420);assert.equal(desertRange(o,true),236)
+  skylineBudget+=tris;skylineCount++
+ }
  if(o.g.name==='tent_bazaar_canopy')batches.add(o.g.children.find(m=>m.userData.ink.source==='oasisWood').geometry)
 }
+assert.ok(skylineCount>170&&skylineBudget<farBudget*.32)
+console.info('Sector 6 skyline',skylineCount,'models,',skylineBudget,'triangles')
+assert.equal(opts.ao,true)
+opts.ao=false;persistOptions()
+assert.equal(storage.get('options',{}).ao,false)
+opts.ao=true;persistOptions()
+assert.equal(storage.get('options',{}).ao,true)
 assert.equal(batches.size,1,'stalls must reuse timber geometry')
 assert.equal(materials.size,5)
 assert.ok(farBudget<nearBudget*.4)
 assert.ok(village.shadowTile.some(v=>v>97))
+assert.ok(village.shadowTile.every(v=>v<=112),'overlaps must not accumulate')
 assert.equal(canopyShadows(724,1580),12)
+assert.ok(desertShadeAxes.every(Number.isFinite)&&desertOccluders.every(Number.isFinite))
+for(let i=0;i<48;i+=4){
+ assert.ok(Math.abs(Math.hypot(desertShadeAxes[i],desertShadeAxes[i+1])-1)<.001)
+ assert.ok(desertShadeAxes[i+3]>=0&&desertShadeAxes[i+3]<=1)
+}
 const spot=village.market[3]
 canopyShadows(spot.x,spot.s)
 assert.ok(Math.hypot(desertOccluders[0]-spot.x,-desertOccluders[1]-spot.s)<1)

@@ -4,6 +4,7 @@ const read=name=>fs.readFileSync(require('node:path').join(__dirname,'../dist/'+
 const traces=[],state={}
 const gl=new Proxy({
  getUniformLocation:(_,name)=>name,
+ uniform1f:(name,v)=>{state[name]=v},
  uniform1i:(name,v)=>{state[name]=v},
  uniformMatrix4fv:(name,transpose,a,offset,size)=>{
   if(name==='singleModel'){assert.equal(size,16);state.matrix=a.slice(offset,offset+size)}
@@ -29,11 +30,13 @@ function submit(g,x,fade=0){
   matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,0,1]}},false,0)
 }
 renderer.begin(0);submit(a,3);submit(b,7,.5);submit(a,5);renderer.flush()
+assert.equal(state.aoStrength,1);scene.opts={ao:false}
 assert.deepEqual(traces.map(t=>t[0]),['stream','group','solo'])
 assert.equal(traces[0][13],3);assert.equal(traces[0][29],5)
 assert.equal(traces[1][1],2);assert.equal(traces[2][4],.5);assert.equal(traces[2][13],7)
 traces.length=0
 renderer.begin(0);submit(a,9);renderer.flush()
+assert.equal(state.aoStrength,0);scene.opts.ao=true
 assert.equal(traces.length,1);assert.equal(traces[0][0],'solo');assert.equal(traces[0][13],9)
 assert.equal(traces[0][4],0)
 const depth=new Float32Array(240*120)
@@ -51,6 +54,10 @@ gl.getExtension=name=>name==='WEBGL_multi_draw'?{
   ranges.push([Array.from(counts.slice(start,start+n)),Array.from(offsets.slice(first,first+n))])
  }
 }:null
+const aoOffsets=[]
+gl.bufferSubData=(target,offset,data)=>{
+ if(target==='ARRAY_BUFFER'&&data.length===3)aoOffsets.push(offset)
+}
 const terrain=vm.runInNewContext(read('gpu')+';initGPU();gpu',{...scene})
 function patch(z){
  const g=geometry()
@@ -62,8 +69,10 @@ function patch(z){
  return {geometry:g,name:'Terrain',userData:{ink:{source:'ground',tint:0xffffff}}}
 }
 const tiles=[patch(-10),patch(-12),patch(-15),patch(10)]
+for(const t of [tiles[0],tiles[2]])t.geometry.attributes.occlusion={array:new Float32Array([0,.19,0]),itemSize:1,count:3}
 function draw(visible){terrain.begin(0);for(const o of visible)terrain.queue(o,false,0);terrain.flush()}
 draw(tiles);draw([tiles[1]]);draw([tiles[0],tiles[2]]);draw([tiles[3]])
+assert.deepEqual(aoOffsets,[0,24],'static pages must preserve AO offsets across tiles without AO')
 assert.deepEqual(ranges,[[[9],[0]],[[3],[6]],[[3,3],[0,12]]])
 // Interleaved architecture materials share a VAO, never a draw state.
 const houses=[patch(-10),patch(-12),patch(-15),patch(-17)];

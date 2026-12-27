@@ -277,10 +277,14 @@ function billboard(o){
  }}
 }
 function shadow(x,s,w,l){
- let k=F/(s-cam.s);if(k<0)return;
+ let k=F/(s-cam.s);if(!Number.isFinite(k)||k<=0)return;
  let u=W/2+(x-cam.x)*k,v=cam.hz+cam.y*k,r=w*k,b=k*l*cam.y/(s-cam.s);
  for(let j=Math.max(0,v-b|0);j<Math.min(H,v+b);j++){let span=r*Math.sqrt(Math.max(0,1-((j-v)/b)**2));for(let i=Math.max(0,u-span|0);i<Math.min(W,u+span);i++){
- let n=j*W+i,q=Math.min(256,116+143*((i-u)**2/(r*r)+(j-v)**2/(b*b)))|0;let c=pixels[n];
+ const n=j*W+i;
+ // Depth is reciprocal camera distance. Keep contact behind foreground cover.
+ if(!depth[n]||Math.abs(1/depth[n]-(s-cam.s))>l+.36)continue;
+ const falloff=Math.max(0,1-(i-u)**2/(r*r)-(j-v)**2/(b*b));
+ const q=256-Math.round(62*falloff*falloff),c=pixels[n];
  pixels[n]=0xff000000|((((c&0xff00ff)*q)>>>8)&0xff00ff)|((((c&0xff00)*q)>>>8)&0xff00)
  }}
 }

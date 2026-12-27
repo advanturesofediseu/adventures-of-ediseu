@@ -115,6 +115,7 @@ function tickEnvironment(dt,p){
 }
 // Pack a dozen nearby canopy projections. One uniform block, no shadow pass.
 const desertOccluders=new Float32Array(12*4);
+const desertShadeAxes=new Float32Array(12*4);
 const canopyRank=new Float32Array(12);
 function canopyShadows(x,s){
  const t=globalThis.desertVillage;
@@ -130,11 +131,15 @@ function canopyShadows(x,s){
   while(i>0&&rank<canopyRank[i-1]){
    canopyRank[i]=canopyRank[i-1];
    desertOccluders.copyWithin(i*4,i*4-4,i*4);
+   desertShadeAxes.copyWithin(i*4,i*4-4,i*4);
    --i
   }
   canopyRank[i]=rank;
   desertOccluders[4*i]=p.x;desertOccluders[4*i+1]=-p.s;
-  desertOccluders[4*i+2]=p.h;desertOccluders[4*i+3]=p.r;
+  desertOccluders[4*i+2]=p.top;desertOccluders[4*i+3]=p.r;
+  desertShadeAxes[4*i]=p.u;desertShadeAxes[4*i+1]=p.v;
+  desertShadeAxes[4*i+2]=p.palm?1:0;
+  desertShadeAxes[4*i+3]=1-seaSmooth((d-18**2)/(29**2-18**2));
   if(n<12)n++
  }
  return n
@@ -143,7 +148,7 @@ function drawCaravans(){
  const t=globalThis.desertVillage;
  if(!t||viewS<1100||viewX<450||viewX>1010)return;
  OasisLife.draw(t);
- for(const a of t.horses)if(distance(a,player)<43&&locationOf(a,viewLife0).s>.1){
+ for(const a of t.horses)if(distance(a,player)<(gpu?72:48)&&locationOf(a,viewLife0).s>.1){
   a.rig??=ridingHorse(false,true);drawParkedHorse(a)
  }
 }

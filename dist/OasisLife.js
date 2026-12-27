@@ -253,7 +253,7 @@ const OasisLife=(()=>{
   let build=1;
   for(const a of town.people){
    const d=(a.x-viewX)**2+(a.s-viewS)**2;
-   if(d>(gpu?53:31)**2)continue;
+   if(d>(gpu?88:49)**2)continue;
    const q=locationOf(a,viewLife0);
    if(q.s<.16||abs(q.x)>q.s*W/(2*F)+1.6)continue;
    const near=d<(gpu?19:11)**2;
