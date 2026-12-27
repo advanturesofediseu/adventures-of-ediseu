@@ -603,7 +603,6 @@ function nearbyBird(o,r){
  return d+.001
 }
 function drawBirds(){
- const detail=gpu?26:13;
  for(const c of crows){
   for(const q of c.perches){
    if(!nearbyBird(q,68))continue;
@@ -612,7 +611,7 @@ function drawBirds(){
    limb.rotation.y=pi-q.yaw;limb.updateMatrixWorld(true);drawTree(limb)
   }
   const d=nearbyBird(c,65);
-  if(d&&globalThis.npcWeather?.units.get(c)?.state!=='SLEEP_NIGHT')drawTree(poseCrow(c,d>detail*detail),true)
+  if(d&&globalThis.npcWeather?.units.get(c)?.state!=='SLEEP_NIGHT')drawTree(poseCrow(c,characterTier(c,d)!==0),true)
  }
  if(viewS<935||viewX>420||viewX< -455)return;
  for(const b of penguins){
@@ -627,7 +626,7 @@ function drawBirds(){
     cam.y=eye
    }
   }
-  drawTree(posePenguin(b,d>detail*detail),true);
+  drawTree(posePenguin(b,characterTier(b,d)!==0),true);
   if(b.mode==='swim'&&d<52**2){
    const t=(now*1.38+b.phase)%1;
    drawWake(b.x-.36*sin(b.angle),b.y,b.s-.36*cos(b.angle),t,.48)

@@ -435,9 +435,9 @@ function liftTankard(o,m){
  arm.elbow.quaternion.setFromUnitVectors(rest.copy(arm.hand.position).normalize(),lower);
  arm.hand.rotation.set(.18,0,.33)
 }
-function drawPatron(r,d){
+function drawPatron(r,q){
  const level=actorTier;
- actorTier=gpu?(d<4?0:d<8?1:2):(d<3?1:2);
+ actorTier=characterTier(r,q.x*q.x+q.s*q.s);
  drawTree(r.body,true);actorTier=level
 }
 function paintRegular(o,t){
@@ -455,7 +455,7 @@ function paintRegular(o,t){
  free.elbow.rotation.set(-1.05-.64*wave,-.15,.09);
  free.hand.rotation.z=.2+.48*wave;
  liftTankard(o,m);
- r.body.updateMatrixWorld(true);drawPatron(r,q.s)
+ r.body.updateMatrixWorld(true);drawPatron(r,q)
 }
 
 function drawGates(room,t){
@@ -511,7 +511,7 @@ function paintInn(t,dt){
   r.torso.rotation.z=.035*sin(phase*.71);
   r.arms[0].elbow.rotation.x=i?-1.4-.24*sin(phase):-.29;
   r.arms[1].elbow.rotation.x=i?-.21:-.83-.28*sin(phase);
-  r.body.updateMatrixWorld(true);drawPatron(r,locationOf(patrons[i]).s)
+  r.body.updateMatrixWorld(true);drawPatron(r,locationOf(patrons[i]))
  });
  if(focus<.15&&locationOf(t,viewTavern1).s>1.26)animateFigure(t,dt);
  if(gpu)gpu.flush();else ctx.putImageData(frame,0,0);

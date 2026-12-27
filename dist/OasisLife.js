@@ -248,18 +248,28 @@ const OasisLife=(()=>{
  }
  function draw(town){
   const prior=actorTier;
-  // Far models omit layered textiles, finger props and the portrait atlas.
-  // Limit the cost of constructing a new close-up when the camera turns.
-  let build=1;
+  const range=gpu?88:49;
+  // Start on the far side of the draw boundary, including behind the
+  // camera. Prioritize visible arrivals after a fast travel or save load.
+  let next,score=Infinity;
   for(const a of town.people){
-   const d=(a.x-viewX)**2+(a.s-viewS)**2;
-   if(d>(gpu?88:49)**2)continue;
+   if(a.rig)continue;
+   const d=actorRange2(a);
+   if(d>(range+18)**2)continue;
+   const q=locationOf(a,viewLife0);
+   const priority=d+(q.s<.16||abs(q.x)>q.s*W/(2*F)+1.6?range*range:0);
+   if(priority<score){next=a;score=priority}
+  }
+  if(next)next.rig=OasisResidents.rig(next);
+  for(const a of town.people){
+   const d=actorRange2(a);
+   if(d>range*range)continue;
    const q=locationOf(a,viewLife0);
    if(q.s<.16||abs(q.x)>q.s*W/(2*F)+1.6)continue;
-   const near=d<(gpu?19:11)**2;
-   if(near&&!a.rig&&build>0){a.rig=OasisResidents.rig(a);build--}
-   const r=near&&a.rig?a.rig:(a.low??=OasisResidents.rig(a,true));
-   actorTier=r.far?2:d>36?1:0;
+   const tier=characterTier(a,d);
+   if(!a.rig&&tier!==0)continue;
+   const r=a.rig??=OasisResidents.rig(a);
+   actorTier=tier;
    OasisResidents.pose(a,r,a.ai,weatherManager);drawTree(r.body,true);
    if(d<18*18)play(a)
   }

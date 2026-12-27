@@ -1500,7 +1500,8 @@ function drawPastures(){
   h.neck.rotation.x+=a.graze;h.neck.rotation.y=.15*sin(t*.71);
   h.head.rotation.y=near?.17*sin(t*1.8):0;
   pastureRest(h,a,t);
-  h.g.updateMatrixWorld();drawSteed(h,v.s>14?2:0);if(v.s<20)drawTree(h.g,true)
+  const tier=characterTier(a,actorRange2(a));
+  h.g.updateMatrixWorld();drawSteed(h,tier?2:0);if(tier!==2)drawTree(h.g,true)
  }
 }
 

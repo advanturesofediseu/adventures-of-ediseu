@@ -156,12 +156,12 @@ function residentPose(a,m,t){
  set(5,h*.866,(a.talking?.065:.024)*sin(t*2.5)+(a.beat?.nod||0),.095*sin(t*1.2)+(a.beat?.turn||0),0);
  set(8,h*.49,.04*motion*sin(phase*2),0,.054*motion*cos(phase))
 }
-function drawResident(a,dt,d){
+function drawResident(a,dt,d2){
  let m=localModels.get(a.model);if(!m)return;
- const detail=gpu?(d<7?0:d<14?1:2):d<4?1:2;
+ const tier=characterTier(a,d2),detail=gpu?tier:Math.max(1,tier);
  const parts=castTier(m,detail),dali=a.model==='Dali';
  a.gait=(a.gait||0)+(Math.min(1,a.speed/1.1)-(a.gait||0))*(1-Math.exp(-12*dt));
- let frame=Math.floor(now*(d>12?12:35));
+ let frame=Math.floor(now*(tier===2?12:35));
  if(m.frame!==frame||m.detail!==detail){
   residentPose(a,m,now);if(!gpu)for(let p of parts)softwareSkin(p,m.palette);
   m.frame=frame;m.detail=detail
@@ -648,7 +648,7 @@ function drawAccident(w){
    h.g.rotation.x=level.pitch-grade.pitch;horsePose(h,0,0,now)
   }
   cart.root.updateMatrixWorld();drawTree(cart.root,true);
-  if(ready)drawSteed(cart.horse,distance(player,a)>14?2:0)
+  if(ready)drawSteed(cart.horse,characterTier(w,actorRange2(w))?2:0)
  }else{
  const ground=mountGrade(w);
  root.position.set(w.x,ground.y+.81,-w.s);
@@ -683,7 +683,7 @@ function drawAccident(w){
  h.neck.rotation.y=.14*sin(now*1.2);
  h.head.rotation.y=0;h.plane=slope;
  pastureRest(h,a,now);
- h.g.updateMatrixWorld();drawSteed(h,distance(a,player)>14?2:0);drawTree(h.g,true)
+ h.g.updateMatrixWorld();drawSteed(h,characterTier(a,actorRange2(a))?2:0);drawTree(h.g,true)
 }
 function renderTrade(){
  if(combat||inRoyalHall(player.x,player.s))return;
@@ -702,7 +702,7 @@ function renderTrade(){
   let h=mountGrade({x:w.x-2.68*sin(w.angle),s:w.s+2.68*cos(w.angle),angle:w.angle});
   horse.g.position.y=h.y-ground.y+sin(ground.pitch)*2.68;
   horse.g.rotation.x=h.pitch-ground.pitch;horsePose(horse,w.ridePhase||0,w.speed,now);
-  root.updateMatrixWorld();actorTier=gpu&&v.s<10?1:2;drawTree(root,true,0);drawSteed(horse,v.s>14?2:0);actorTier=0
+  root.updateMatrixWorld();actorTier=characterTier(w,actorRange2(w));drawTree(root,true,0);drawSteed(horse,actorTier?2:0);actorTier=0
  }
 }
 

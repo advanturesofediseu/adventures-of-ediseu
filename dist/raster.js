@@ -6,13 +6,10 @@ let verts=new Float32Array(0),matRead,ambientR,ambientG,ambientB,gloss,alphaCut,
 const hiddenAtDistance=new Set(['Ear fold','Purse stud','Thumb','Gold pendant','Fingertip','Finger','Saddle rivet','Whiskers','Stud','Rein','Stirrup leather','Strap buckle','Woven strand','Beard clasp','Beard tassel']);
 function drawTree(root,actor=false,hurt=0){
  if(!root.visible)return;
- if(actor&&actorTier===2&&hiddenAtDistance.has(root.name)){
-  const m=root.matrixWorld.elements;
-  if((m[12]-viewX)*V+(-m[14]-viewS)*U>9)return
- }
+ if(actor&&actorTier===2&&hiddenAtDistance.has(root.name))return;
  if(root.isMesh){
  let original=root.geometry;
- if(actor&&actorTier)root.geometry=root.userData.distantHair||simplifyFigure(root,actorTier)||original;
+ if(actor&&actorTier)root.geometry=(actorTier===2&&(root.userData.distantHair||root.userData.distantGeometry))||simplifyFigure(root,actorTier)||original;
  drawGeometry(root,actor,hurt);root.geometry=original
  }
  for(let i=0;i<root.children.length;i++)drawTree(root.children[i],actor,hurt)

@@ -236,7 +236,6 @@ async function initRealm(){
  }
  ready=true
  // Defer the middle tier until idle, before the first distant appearance.
- if(!gpu&&opts.adaptive&&castModels.saba)castTier(castModels.saba,3);
  if(gpu&&typeof requestIdleCallback==='function')for(const model of Object.values(castModels)){
   if(model.key!=='stranger')requestIdleCallback(()=>castTier(model,1))
  }

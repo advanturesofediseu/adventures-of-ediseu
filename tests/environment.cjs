@@ -2,7 +2,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict')
 process.chdir(require('path').resolve(__dirname,'../dist'))
 const read=n=>fs.readFileSync(n+'.js','utf8')
 const memo=new Map()
-const ctx={scale3:1,gpu:null,Blob,TextDecoder,bytes:key=>{const b=fs.readFileSync(key+'.glb');return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)},console,assert,Math,performance,matchMedia:()=>({matches:false}),window:{addEventListener(){}},THREE:require(process.cwd()+'/three.js'),Image:class{},Audio:class{play(){return Promise.resolve()}pause(){}},document:{body:{},getElementById(){return {classList:{toggle(){}},style:{},getContext(){},querySelector(){return {}}}}},localStorage:{setItem:(k,v)=>memo.set(k,v),getItem:k=>memo.get(k)}}
+const ctx={failTest(){process.exitCode=1},scale3:1,gpu:null,Blob,TextDecoder,bytes:key=>{const b=fs.readFileSync(key+'.glb');return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)},console,assert,Math,performance,matchMedia:()=>({matches:false}),window:{addEventListener(){}},THREE:require(process.cwd()+'/three.js'),Image:class{},Audio:class{play(){return Promise.resolve()}pause(){}},document:{body:{},getElementById(){return {classList:{toggle(){}},style:{},getContext(){},querySelector(){return {}}}}},localStorage:{setItem:(k,v)=>memo.set(k,v),getItem:k=>memo.get(k)}}
 const elements=new Map()
 function element(){
  const parts=new Map()
@@ -121,11 +121,15 @@ for(const a of village.people){
   assert.ok(walkRoute(a,a.away,.245),'blocked work '+a.job)
   assert.ok(walkRoute(a.away,p,.245),'blocked shelter from route end '+a.job)
  }
- for(const far of [true,false]){
-  const r=OasisResidents.rig(a,far)
-  OasisResidents.pose(a,r,a.ai,weatherManager)
-  r.body.traverse(n=>{inspectMesh(n);assert.ok(n.matrixWorld.elements.every(Number.isFinite),a.job+' '+n.name)})
- }
+ const r=a.rig=OasisResidents.rig(a)
+ OasisResidents.pose(a,r,a.ai,weatherManager)
+ assert.ok(r.gear&&r.arms.length===2&&r.legs.length===2)
+ let portrait=false
+ r.body.traverse(n=>{
+  inspectMesh(n);assert.ok(n.matrixWorld.elements.every(Number.isFinite),a.job+' '+n.name)
+  if(n.userData.ink?.source==='ksani-cast')portrait=true
+ })
+ if(!a.child)assert.ok(portrait,a.job)
  assert.ok(walkRoute(a,p,.245),'blocked shelter '+a.job)
 }
 for(const p of village.buildings){
@@ -140,6 +144,51 @@ for(const p of village.buildings){
   }
   assert.ok(Math.abs(h-floor(1,-2.2))<.001)
  }else assert.ok(floor(0,4.77)>floor(0,4.29)&&floor(0,4.29)>floor(0,3.81))
+}
+// Record the meshes actually submitted, including any reduced geometry
+// temporarily substituted by drawTree. Keep the actor pose fixed for the sweep.
+{
+ const old={drawGeometry,gpu,viewX,viewS,U,V,W,F,mode,scale3}
+ const counts=[0,0,0]
+ mode='play';W=1280;F=700;U=1;V=0
+ for(const a of village.people){
+  const r=a.rig
+  for(const accelerated of [true,false]){
+   gpu=accelerated?{}:null
+   let baseline
+   for(const distance of [60,30,16,10,8,6,5,3,9,15]){
+    if(!accelerated&&distance>49)continue
+    viewS=a.s-distance;viewX=a.x
+    scale3=distance===8?.43:1
+    const ids=[]
+    drawGeometry=o=>{ids.push(o.geometry.id)}
+    OasisLife.draw({people:[a]})
+    assert.equal(a.rig,r)
+    assert.ok(ids.length>0,a.job)
+    if(distance<=16){
+     baseline??=ids
+     assert.deepEqual(ids,baseline,a.job+' changed at '+distance)
+    }
+   }
+  }
+  for(actorTier=0;actorTier<3;actorTier++){
+   drawGeometry=o=>{counts[actorTier]+=o.geometry.index.count/3}
+   drawTree(r.body,true)
+  }
+  actorTier=0
+ }
+ assert.ok(counts[0]>counts[1]&&counts[1]>counts[2])
+ console.info('Sector 6 full, medium and distant triangles for all 40 residents',counts)
+ for(const accelerated of [true,false]){
+  gpu=accelerated?{}:null
+  const a={},near=gpu?24:17,far=gpu?52:36
+  const at=d=>characterTier(a,d*d)
+  assert.deepEqual([at(near),at(near+2),at(near+5),at(near+1),at(near)],[0,0,1,1,0])
+  assert.deepEqual([at(far+1),at(far-1),at(far-7)],[2,2,1])
+  assert.equal(at(100),2)
+  mode='story';assert.equal(at(100),0);mode='play'
+ }
+ ;({drawGeometry,gpu,viewX,viewS,U,V,W,F,mode,scale3}=old)
 }
 const hero={x:718.07036,s:1573.5082}
 const palms=structures.filter(o=>o.desert&&o.g.userData.trunkRadius)
@@ -181,7 +230,8 @@ for(const a of village.people){
  for(let n=0;n<600&&!back;n++){OasisLife.step(a,.05,weatherManager);back=distance(a,a.stand)<.05}
  assert.ok(back,'return to work '+a.job)
 }
-viewX=724;viewS=1561;U=1;V=0;W=1200;F=700;drawTree=()=>{};drawCaravans()
+viewX=724;viewS=1561;U=1;V=0;W=1200;F=700;
+{const original=drawTree;drawTree=()=>{};drawCaravans();drawTree=original}
 setBiome(1);setWeather('rain');npcWeather.forceCheck()
 for(let i=0;i<160;i++)tickEnvironment(.05,player)
 assert.equal(weatherManager.rain,1)
@@ -202,4 +252,36 @@ for(const k of [1,5,6,7,8])for(const weather of Object.keys(weatherProfiles[k]))
  assert.equal(currentWeather,weather);assert.ok(weatherManager.sky.every(Number.isFinite))
 }
 console.info('All weather profiles, clock, lights, settlement and trader checks passed')
+
+// Drive the campaign draw paths in the original area and every developed
+// sector, including oblique views and the software renderer's adaptive scale.
+;(async()=>{
+ mode='play'
+ const load=key=>readCast(key,bytes(castFiles[key]?.slice(0,-4)??'citizens/'+key),async()=>({}))
+ castModels.saba=await load('saba');castModels.King=await load('King')
+ localModels.set('Merchant',await load('Merchant'))
+ const roles=[castCitizen({...actor('villager'),civilian:true,role:'Guide'},2),
+  {...actor('Merchant'),model:'Merchant',variant:1},actor('saba'),{...actor('King'),royal:true},actor('raider'),player]
+ const patron=villagerRig(roles[0])
+ for(const accelerated of [false,true]){
+  gpu=accelerated?{}:null
+  for(const [area,x,s] of [[0,0,320],[1,642,415],[5,67,1448],[6,724,1561],[7,1210,1420],[8,1940,1530]]){
+   assert.equal(sector(x,s),area)
+   for(const a of roles){
+    a.x=x;a.s=s;let baseline
+    for(const [distance,yaw] of [[16,0],[10,.52],[8,0],[6,.44],[5,0],[3,0],[11,.64],[15,0]]){
+     scale3=distance===6?.41:1
+     viewX=x;viewS=s-distance;U=Math.cos(yaw);V=Math.sin(yaw)
+     const ids=[];drawGeometry=o=>ids.push(o.geometry.id)
+     animateFigure(a,0)
+     assert.ok(ids.length,a.name)
+     if(a===roles[0])drawPatron(patron,locationOf(a))
+     baseline??=ids
+     assert.deepEqual(ids,baseline,a.name+' in sector '+area+' at '+distance)
+    }
+   }
+  }
+ }
+ console.info('Stable at 3–16 metres across original territory and sectors 1, 5, 6, 7 and 8')
+})().catch(e=>{console.error(e);failTest()})
 `,ctx)

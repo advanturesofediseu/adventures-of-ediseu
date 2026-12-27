@@ -89,7 +89,22 @@ const OasisResidents=(()=>{
  function fixed(parent,make){
   const tmp=joint(null,'Cut pieces');make(tmp);
   tmp.traverse(o=>{if(o.isMesh)OasisCraft.tile(o)});
-  if(tmp.children.length)parent.add(bakeScenery(tmp))
+  if(!tmp.children.length)return;
+  // Batch both densities by the same ordered materials. Only thin the
+  // sample grid, never remove a layer, work tool, face texture or joint.
+  const full=bakeScenery(tmp);parent.add(full);
+  let changed=false;
+  tmp.traverse(o=>{
+   if(!o.isMesh||o.name==='Face')return;
+   const coarse=simplifyFigure(o,2);
+   if(coarse&&coarse!==o.geometry){o.geometry=coarse;changed=true}
+  });
+  if(!changed)return;
+  const distant=bakeScenery(tmp);
+  full.children.forEach((part,i)=>{
+   const geo=distant.children[i].geometry;
+   if(geo.index.count<part.geometry.index.count)part.userData.distantGeometry=geo
+  })
  }
  function face(g,a,flesh){
   const id=a.portrait,K=M.braid,young=a.young,hat=a.hat,t=M[a.trim];
@@ -298,20 +313,13 @@ const OasisResidents=(()=>{
  }
  const carried=new Set(['pitcher','bowls','crate','jug','yoke']);
  const handsFree=new Set(['satchel','sling','mail','hen','shawl','beads','pouches','knife','ribbon','splash']);
- function rig(a,far=false){
+ function rig(a){
   const body=joint(null,a.role),root=joint(body,'Pelvis'),torso=joint(root,'Spine',0,.056,0),head=joint(torso,'Gaze',0,.488,0);
   const shape=shapes[a.base],w=.217*a.build*shape.shoulder,L=.4-.07*a.young,j=a.job,m=M[a.trim],dyed=M[a.cloth];
   const skin=paint([0xb26f50,0xc27f59,0xd09570,0xaf6f4d,0xbd7955][a.index%5]);
-  const arms=[],legs=[],r={body,root,torso,head,arms,legs,L,far,w};
+  const arms=[],legs=[],r={body,root,torso,head,arms,legs,L,w};
   body.scale.setScalar(a.scale);head.scale.setScalar(1+.29*a.young);
-  if(far){
-   lathe(torso,dyed,[[.48,.109,.084],[.397,w,.136],[.09,w*.77,.13],[-a.hem,.243,.204]],7);
-   band(torso,m,.136,w*.94,.168,.1);
-   ball(head,skin,0,.175,0,.1,.139,.112,6);
-   lathe(head,a.hat==='crop'?M.braid:m,[[.33,.028,.026],[.282,.122,.137],[.205,.105,.119]],7)
-  }else{
-   fixed(torso,g=>clothes(g,a,w));fixed(head,g=>face(g,a,skin))
-  }
+  fixed(torso,g=>clothes(g,a,w));fixed(head,g=>face(g,a,skin))
   for(const k of [-1,1]){
    const hip=joint(root,'Hip',.102*k,0,0),knee=joint(hip,'Knee',0,-L,0),ankle=joint(knee,'Ankle',0,-L,0);
    const shoulder=joint(torso,'Sleeve',k*w,.391,0),elbow=joint(shoulder,'Elbow',0,-.31,0),hand=joint(elbow,'Wrist',0,-.29,0);
@@ -320,46 +328,37 @@ const OasisResidents=(()=>{
    const short=['smith','carrier','baker','potter','builder','dyer','hauler','chase','herbalist'].includes(j);
    const pants=j==='dates'?m:j==='rider'||j==='scout'?M.flax:M.sand;
    // The elbow, wrist, ankle and IK targets stay at their old pivots.
-   if(far){
-    lathe(hip,pants,[[.04,.107,.123],[-.18,.103,.107],[-L,.082,.082]],6);
-    lathe(knee,rolled?skin:M.flax,[[.027,.08,.084],[-.12,.078,.081],[-L-.028,.044,.053]],6);
-    ball(ankle,bare?skin:M.hide,0,-.064,.049,.072,.061,.136,6);
-    lathe(shoulder,short?skin:dyed,[[.065,.023,.03],[.012,.093,.091],[-.162,.075,.08],[-.32,.064,.066]],6);
-    lathe(elbow,short||a.child?skin:dyed,[[.028,.067,.07],[-.093,.071,.072],[-.304,.041,.042]],6)
-   }else{
-    lathe(hip,pants,[[.048,.078,.103],[0,.109,.126],[-L*.38,.108,.115],[-L*.68,.094,.102],[-L+.034,.084,.088],[-L-.024,.078,.082]],14);
-    lathe(knee,rolled?skin:M.flax,[[.034,.073,.079],[0,.081,.083],[-.087,.08,.085,-.009],[-L*.48,.069,.074,-.012],
-     [-L*.82,.048,.055,-.005],[-L-.028,.044,.053]],14);
-    const shoe=bare?skin:M.hide;
-    fixed(ankle,g=>{
-     const f=shape.foot;
-     form(g,'Instep',shoe,[[.012,.043,.047],[0,.055,.063],[-.038,.063,.086,.02],[-.059,.069,.119,.042],
-      [-.077,.072,.138,.054],[-.104,.07,.14,.056],[-.122,.058,.115,.049],[-.124,.001,.001,.05]],16,
-      (p,t)=>{p[0]*=f*(.935+.085*cos(t));p[2]*=f});
-     if(!bare)lathe(g,M.date,[[-.094,.073,.142,.054],[-.108,.073,.141,.054],[-.123,.061,.127,.054]],16)
-    });
-    lathe(shoulder,short?skin:dyed,[[.081,.017,.024],[.072,.052,.057],[.048,.079,.081],[.012,.093,.091],[-.063,.087,.089],
-     [-.142,.079,.081,.006],[-.236,.067,.071],[-.316,.061,.065,-.003]],14);
-    lathe(elbow,short||a.child?skin:dyed,[[.029,.058,.063],[.003,.069,.072],[-.05,.073,.077],[-.112,.065,.07],
-     [-.192,.051,.058],[-.272,.038,.043],[-.295,.037,.042]],14);
-    if(short&&j!=='carrier'&&j!=='hauler')band(shoulder,dyed,.027,.096,.098,.174);
-    if(rolled&&j!=='dates')band(knee,pants,.03,.091,.092,.085);
-    if(j==='builder'||j==='hauler')for(let i=0;i<3;i++)band(knee,M.linen,.036-i*.046,.086,.092,.032);
-    if(j==='dyer')band(elbow,M.indigo,-.064,.07,.078,.125);
-    if(j==='vendor'||j==='fan')for(let i=0;i<3;i++)band(elbow,M.copper,-.19-i*.032,.059,.061,.018);
-    else if(!short&&a.age>6)band(elbow,m,-.193,.057,.066,.033);
-    // Deltoid and forearm volumes taper to a separate palm, thumb and
-    // grouped fingertips, with the held object still centred on the grip.
-    fixed(hand,g=>{
-     const h=shape.hand;
-     lathe(g,skin,[[.028,.031*h,.038],[.001,.039*h,.046,.005],[-.033,.039*h,.051,.009],[-.059,.027*h,.042,.009]],12);
-     ball(g,skin,-.037*k,-.018,.039,.018,.037,.021,8).rotation.z=-k*.45;
-     for(let i=0;i<4;i++)ball(g,skin,-.007*k,-.059+.004*abs(i-1),.041-i*.021,.023*h,.032-.003*abs(i-1),.0125,7).rotation.z=-k*.34
-    });
-    if(!bare)band(ankle,M.hide,-.043,.062,.072,.044)
-   }
+   lathe(hip,pants,[[.048,.078,.103],[0,.109,.126],[-L*.38,.108,.115],[-L*.68,.094,.102],[-L+.034,.084,.088],[-L-.024,.078,.082]],14);
+   lathe(knee,rolled?skin:M.flax,[[.034,.073,.079],[0,.081,.083],[-.087,.08,.085,-.009],[-L*.48,.069,.074,-.012],
+    [-L*.82,.048,.055,-.005],[-L-.028,.044,.053]],14);
+   const shoe=bare?skin:M.hide;
+   fixed(ankle,g=>{
+    const f=shape.foot;
+    form(g,'Instep',shoe,[[.012,.043,.047],[0,.055,.063],[-.038,.063,.086,.02],[-.059,.069,.119,.042],
+     [-.077,.072,.138,.054],[-.104,.07,.14,.056],[-.122,.058,.115,.049],[-.124,.001,.001,.05]],16,
+     (p,t)=>{p[0]*=f*(.935+.085*cos(t));p[2]*=f});
+    if(!bare)lathe(g,M.date,[[-.094,.073,.142,.054],[-.108,.073,.141,.054],[-.123,.061,.127,.054]],16)
+   });
+   lathe(shoulder,short?skin:dyed,[[.081,.017,.024],[.072,.052,.057],[.048,.079,.081],[.012,.093,.091],[-.063,.087,.089],
+    [-.142,.079,.081,.006],[-.236,.067,.071],[-.316,.061,.065,-.003]],14);
+   lathe(elbow,short||a.child?skin:dyed,[[.029,.058,.063],[.003,.069,.072],[-.05,.073,.077],[-.112,.065,.07],
+    [-.192,.051,.058],[-.272,.038,.043],[-.295,.037,.042]],14);
+   if(short&&j!=='carrier'&&j!=='hauler')band(shoulder,dyed,.027,.096,.098,.174);
+   if(rolled&&j!=='dates')band(knee,pants,.03,.091,.092,.085);
+   if(j==='builder'||j==='hauler')for(let i=0;i<3;i++)band(knee,M.linen,.036-i*.046,.086,.092,.032);
+   if(j==='dyer')band(elbow,M.indigo,-.064,.07,.078,.125);
+   if(j==='vendor'||j==='fan')for(let i=0;i<3;i++)band(elbow,M.copper,-.19-i*.032,.059,.061,.018);
+   else if(!short&&a.age>6)band(elbow,m,-.193,.057,.066,.033);
+   // Deltoid and forearm volumes taper to a separate palm, thumb and
+   // grouped fingertips, with the held object still centred on the grip.
+   fixed(hand,g=>{
+    const h=shape.hand;
+    lathe(g,skin,[[.028,.031*h,.038],[.001,.039*h,.046,.005],[-.033,.039*h,.051,.009],[-.059,.027*h,.042,.009]],12);
+    ball(g,skin,-.037*k,-.018,.039,.018,.037,.021,8).rotation.z=-k*.45;
+    for(let i=0;i<4;i++)ball(g,skin,-.007*k,-.059+.004*abs(i-1),.041-i*.021,.023*h,.032-.003*abs(i-1),.0125,7).rotation.z=-k*.34
+   });
+   if(!bare)band(ankle,M.hide,-.043,.062,.072,.044)
   }
-  if(far)return r;
   const piece=r.gear=joint(carried.has(a.tool)?torso:arms[1].hand,'Work kit');
   if(!handsFree.has(a.tool))fixed(piece,g=>equipment(g,a));
   if(j==='smith'){
@@ -398,7 +397,7 @@ const OasisResidents=(()=>{
   hand.rotation.set(bend-angle,-yaw,0,'XYZ')
  }
  function pose(a,r,state,w){
-  const {body,torso,root,head,L,far}=r,j=a.job,t=a.clock,p=a.phase;
+  const {body,torso,root,head,L}=r,j=a.job,t=a.clock,p=a.phase;
   const beat=sin(2.5*t+p),breath=sin(2*t+p),move=a.walk,work=a.work*(1-move);
   const sit=(j==='basket'||j==='helper'?work:0),rest=a.rest,run=a.run*move;
   const crouch=work*(j==='draw'?.89:j==='bow'?.42+.29*beat:j==='splash'?.53+.28*beat:j==='gather'?.33*(beat+1):0)+rest*.62;
@@ -422,7 +421,6 @@ const OasisResidents=(()=>{
    arm.elbow.rotation.x=-.22-.57*run;arm.hand.rotation.set(0,0,0);
    if(rest>.04)reach(r,i,k*.103,-.002,.32)
   }
-  if(far){body.updateMatrixWorld(true);return}
   const kit=r.gear,cycle=sin(t*4+p),tap=sin(t*5+p),s=work;
   const busy=state.state==='IDLE_WORK'&&!state.pending;
   kit.visible=busy;kit.rotation.set(0,0,0);kit.position.set(0,0,0);

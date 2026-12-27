@@ -98,15 +98,16 @@ function castTier(model,tier){
   // Tusheti is already a small mesh. Retain its limb boundaries and coat shading.
   if(tier&&idx.length>72&&part.name!=='Tusheti'){
    // Keep the original surface samples and joint weights. Preserve separate UV islands.
-   let cells=new Map(),take=[],faces=[],remap=new Uint32Array(pos.length/3),step=(part.name==="Onyx"?.048:tier===1?.017:tier===3?.055:.036)*(part.name.startsWith('01')?.54:1);
+   let cells=new Map(),take=[],faces=[],remap=new Uint32Array(pos.length/3),step=(part.name==="Onyx"?.048:tier===1?.017:.036)*(part.name.startsWith('01')?.54:1);
    for(let k=0;k<pos.length/3;k++){
     let x=Math.round(pos[3*k]/step),y=Math.round(pos[3*k+1]/step),z=Math.round(pos[3*k+2]/step);
-    let id=x+512*y+262144*z+134217728*(tier===1?Math.floor(uv[k*2])+64*Math.floor(uv[k*2+1]):0);
-    if(part.name==='Onyx'){
-     let dominant=k*4;
-     for(let b=1;b<4;b++)if(w[k*4+b]>w[dominant])dominant=k*4+b;
-     id+=134217728*j[dominant]
-    }
+    // Do not weld a sleeve to the torso or a moving jaw to the skull
+    // just because the rest positions share a cell. Retain texture tiles
+    // at both distances, including across mirrored UV seams.
+    let dominant=k*4;
+    for(let b=1;b<4;b++)if(w[k*4+b]>w[dominant])dominant=k*4+b;
+    const tile=part.name==='Onyx'?0:Math.floor(uv[k*2])+64*Math.floor(uv[k*2+1]);
+    const id=x+512*y+262144*z+134217728*(j[dominant]+256*tile);
     if(!cells.has(id)){cells.set(id,take.length);take.push(k)}
     remap[k]=cells.get(id)
    }
@@ -405,8 +406,9 @@ function drawCast(a,dt,distance){
   rise=(1.713-.92*scale)*a.mountBlend+.25*sin(pi*a.mountBlend)
  }
  // The captain is only shown in a close-up. Keep his eyes and ornaments intact.
- let tier=a.name==='stranger'?0:gpu?(distance>16?2:distance>8?1:0):distance<3.6&&(mode!=='play'||!opts.adaptive||scale3>.52)?1:2;
- if(!gpu&&mode==='play'&&opts.adaptive&&scale3<.54&&distance>6&&a.name==='saba')tier=3;
+ const detail=characterTier(a,distance*distance);
+ // Software skinning uses the textured medium mesh for the dense imported cast.
+ const tier=a.name==='stranger'?0:gpu?detail:Math.max(1,detail);
  const parts=castTier(m,tier);
  let pose=m.pose??=joint(null,m.key);
  pose.scale.setScalar(scale);pose.rotation.set(pitch*.4+(seat?.pitch||0),pi+a.angle,a.mounted?m.roll*.46+(a.bank||0):0,'YXZ');
@@ -430,7 +432,7 @@ function drawCast(a,dt,distance){
  // On a nearby running archer, a repeated pose makes a planted foot
  // jump with the moving root on the software renderer.
  const rapid=distance<9&&(a.mounted||walking&&a.gait>2.23);
- let frame=Math.floor(now*(a.gait>.1||mode==='story'?45:distance<6?24:10));
+ let frame=Math.floor(now*(a.gait>.1||mode==='story'?45:detail===0?24:10));
  if(rapid||a.catMeal||a.fireTask||a.eagle||gpu||m.last!==frame||m.who!==a||tier!==m.lastTier){
   castPose(m,a,a.fireTask?.clock??now,seat);
   if(!gpu)for(let p of parts)softwareSkin(p,m.palette);
@@ -441,8 +443,8 @@ function drawCast(a,dt,distance){
   if(a.catMeal)villageCats.inHand(m,pose);
   if(a.dance==null&&!a.innGuest)drawFieldBow(m,a,pose);
   if(a.mounted){
-   actorTier=gpu?(distance>10?1:0):2;
-   drawTree(m.mount.g,true,0);drawSteed(m.mount,distance>14?2:0);actorTier=0
+   actorTier=detail;
+   drawTree(m.mount.g,true,0);drawSteed(m.mount,detail?2:0);actorTier=0
   }
  }
  if(a.name==='stranger'&&a.lineTime!=null){

@@ -2318,7 +2318,8 @@ function seaArcher(b,pull,v){
   }else{base.position.copy(pos);base.quaternion.copy(rot)}
  }
  base.updateMatrixWorld(true);
- for(let part of castTier(m,gpu?1:2)){
+ const detail=characterTier(saba,actorRange2(saba));
+ for(let part of castTier(m,gpu?detail:Math.max(1,detail))){
   if(!gpu)softwareSkin(part,m.palette);
   part.o.matrixWorld.copy(base.matrixWorld);drawGeometry(part.o,true,0)
  }
@@ -2393,7 +2394,7 @@ function seaHero(v,b){
   root.updateMatrixWorld(true);guideTurtle(b,r,seat)
  }
  else if(b&&seat>.97&&!m)for(let i=0;i<2;i++)setOar(b,1-i,oarHand.setFromMatrixPosition(r.arms[i].hand.matrixWorld));
- actorTier=gpu?0:1;drawTree(root,true);actorTier=0
+ actorTier=0;drawTree(root,true)
 }
 function swimRipples(v,p=player){
  // A low bow wave, followed by two small fans of spray at hand entry.

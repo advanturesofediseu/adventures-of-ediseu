@@ -3,6 +3,22 @@ const viewFigures0={}, viewFigures1={};
 function actor(name){return {name,boss:name==='devi',root:{visible:true},phase:0,wind:0,hurt:0,attack:0,guard:false,fall:0,dodge:0,speed:0,angle:0,shot:0,hp:0}}
 const sabaScale=.947;
 const rigs=new WeakMap();
+
+// Use world distance to the camera, never forward depth (which changes as
+// the camera pans). Keep a small dead band at each boundary so footsteps,
+// camera spring and idle sway cannot toggle detail on consecutive frames.
+// Key by actor, not a shared mesh or pooled rig. No changes to save data.
+const characterDetails=new WeakMap();
+function characterTier(actor,d2){
+ if(mode==='inspect'||mode==='story'||actor===player)return 0;
+ const prev=characterDetails.get(actor);
+ const near=gpu?(prev===0?28:24):(prev===0?20:17);
+ const far=gpu?(prev===2?46:52):(prev===2?31:36);
+ const tier=d2<=near*near?0:d2<=far*far?1:2;
+ if(tier!==prev)characterDetails.set(actor,tier);
+ return tier
+}
+function actorRange2(a){return (a.x-viewX)**2+(a.s-viewS)**2}
 function joint(parent,name,x=0,y=0,z=0){
  const node=new T.Group();node.name=name;node.position.set(x,y,z);if(parent)parent.add(node);return node
 }
@@ -1353,8 +1369,8 @@ function filmPose(r,a){
 function animateFigure(a,dt){
  let view=locationOf(a,viewFigures0);if(view.s<.18||Math.abs(view.x)>view.s*W/(2*F)+(a.boss?3:1.93))return;
  if(a.queen)return drawQueen(a);
- if(a.model&&a.portrait==null)return drawResident(a,dt,view.s);
- if(a.royal||a.name==='saba'||a.name==='stranger')return drawCast(a,dt,view.s);
+ if(a.model&&a.portrait==null)return drawResident(a,dt,actorRange2(a));
+ if(a.royal||a.name==='saba'||a.name==='stranger')return drawCast(a,dt,Math.sqrt(actorRange2(a)));
  let r=rigs.get(a);if(!r){r=a.boss?(a.frost?iceBeast():beast()):a.civilian?villagerRig(a):human(a.name);rigs.set(a,r)}
  let pos=locationOf(a,viewFigures1);if(pos.s<.18)return;
  let y=a.innGuest?0:a===player?ediseuHeight(a):floorLevel(a.x,a.s),scale=a.boss?2.04:a.scale|| (r.saba?sabaScale:r.foe?.98:1);
@@ -1455,8 +1471,8 @@ function animateFigure(a,dt){
  if(a.petPenguin)strokePenguin(r,a.petPenguin);
  if(a.fishing||a.reeling)drawFishingRod(r,a.fishing||a.reeling);
  if(a.mounted&&!a.launch)reinGrip(r.mount,r.arms[1].hand.matrixWorld,a.speed,now);
- actorTier=(mode==='inspect'||mode==='story')?0:gpu?(view.s>17?2:view.s>9?1:0):view.s>6||opts.adaptive&&scale3<.52?2:1;
- drawTree(root,true,a.hurt);if(a.mounted)drawSteed(r.mount,view.s>13?2:0);actorTier=0;
+ actorTier=characterTier(a,actorRange2(a));
+ drawTree(root,true,a.hurt);if(a.mounted)drawSteed(r.mount,actorTier?2:0);actorTier=0;
 }
 function outfitSaba(r){
  const g=r.torso,hem=ink('saba9',278,422,297,607,.28),hide=ink('saba9',1064,262,1104,319,.17);
@@ -1486,12 +1502,16 @@ const figureLODs=new WeakMap();
 function simplifyFigure(o,tier){
  let g=o.geometry,grid=g.userData.grid;
  if(!grid||o.name.includes('cloak')||o.name.includes('cape')||o.name==='Saba detailed front')return;
+ if(tier===1&&(o.name==='Face'||o.name==='Sculpted NPC head'))return;
  let [w,h,reverse]=grid;
  if(w<7||h<2||g.attributes.position.version)return;
  let saved=figureLODs.get(g);
  if(!saved){saved=[g];figureLODs.set(g,saved)}
  if(!saved[tier]){
-  let W=Math.max(5,Math.ceil(w/(tier===2?3.5:2))),H=Math.max(2,Math.ceil(h/(tier===2?2.8:1.6)));
+  // Keep rounded limb profiles and the original UV seam at mid range.
+  const W=tier===2?Math.max(5,Math.ceil(w/3.5)):Math.min(w,Math.max(8,2*Math.ceil(w*.35)));
+  const H=tier===2?Math.max(2,Math.ceil(h/2.8)):Math.min(h,Math.max(3,Math.ceil(h*.72)));
+  if(W===w&&H===h)return g;
   let low=new T.BufferGeometry(),idx=[];
   for(let name of ['position','normal','uv']){
    let values=[],a=g.attributes[name];

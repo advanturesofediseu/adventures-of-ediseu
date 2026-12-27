@@ -799,7 +799,7 @@ const villageCats=(()=>{
   for(const a of all){
    const x=a.x-viewX,s=a.s-viewS,d=x*V+s*U;
    if(d< -1||Math.abs(x*U-s*V)>d*W/(2*F)+1||x*x+s*s>limit*limit)continue;
-   const far=x*x+s*s>(gpu?144:40);
+   const far=characterTier(a,x*x+s*s)!==0;
    const r=model(a.id,far,slots[a.id+(far?8:0)]++);
    pose(a,r);drawTree(r.root)
   }
