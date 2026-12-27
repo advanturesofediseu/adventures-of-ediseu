@@ -143,6 +143,12 @@ const easternPass=(()=>{
    line('M0 1Q-2 -4 0 -10','#5a4323',1.23);
    for(let i=-2;i<=2;i++)line('M0 -9Q'+(i*2)+' -15 '+(i*3.2)+' '+(-13+i*i*1.28),'#505a2d',1.76)
   }
+  // The oasis pin shares the chart projection with the four older camps.
+  icon(765+(724-304)*596/1278,724-(1580-1040)*506/1088,1,()=>{
+   wash(0,0,21,13,'#93532f75');
+   line('M-12 1Q-7 -9 7 -5Q15 0 4 4Q-8 6 -12 1Z','#6e522b',1,'#469090');
+   icon(8,-3,.94,palm);icon(12,0,.73,palm);icon(-11,2,.86,hut);icon(2,8,.66,hut)
+  });
   for(const [x,y] of [[1388,359],[1383,372],[1371,382],[1421,534],[1464,535],[1492,598],[1431,599],[1510,580],[1478,612]])icon(x,y,.8+rand()*.45,palm);
   icon(1372,532,1,()=>{
    line('M-9 0L1 -5L11 -2L4 3Z','#693c23',.88,'#af6739');
@@ -199,21 +205,28 @@ const easternPass=(()=>{
   return true
  }
  // Fade relief to zero on the original shared edge samples.
+ const dunes=[{x:606,s:1192,h:12,w:42,r:68},{x:904,s:1290,h:11,w:34,r:55},{x:602,s:1978,h:15,w:41,r:65}];
  function grade(x,s,y){
   const blend=seaSmooth(Math.min((x-304)/65,(1580-x)/62,(s-1040)/70,(2128-s)/55));
   if(!blend)return y;
   const bend=sin(s*.016)+.46*cos(x*.039+s*.026);
   const sand=seaSmooth((x-829+26*bend)/233);
-  const drift=.078*x+.035*s+1.67*bend;
-  const dune=(.5+.5*cos(drift+.56*sin(drift)))**2;
-  const rock=.53*cos(.023*x+.009*s)+.36*sin(.019*s-.016*x)+.17*cos(.05*x-.024*s)+.041*sin(.18*x+.21*s);
-  const bench=seaSmooth((rock-.26)/.31)*23+seaSmooth((rock-.68)/.21)*16;
+  const drift=.055*x+.026*s+1.14*bend;
+  const dune=(.5+.5*cos(drift+.19*sin(drift)))**1.42;
+  const rock=.51*cos(.019*x+.009*s)+.33*sin(.016*s-.013*x)+.106*cos(.04*x-.021*s);
+  const bench=seaSmooth((rock+.04)/.81)*19+seaSmooth((rock-.42)/.65)*12;
   const braid=Math.abs(x-437-42*sin(.014*s)-11*cos(.041*s));
   const ravine=Math.abs(s-1430-.39*(x-930)-34*sin(.021*x)-9*bend);
   const shelf=seaSmooth((x-325)/134)*(1-seaSmooth((x-639)/425));
-  const ridges=(1-Math.abs(sin(.047*x+.018*s+bend)))**2;
-  const relief=(1-sand)*(30*shelf+10*ridges)+bench*(1-.23*sand)+sand*(12*dune+2*cos(.042*x-.09*s));
-  const h=y+blend*(relief*seaSmooth(braid/58)*(.27+.73*seaSmooth(ravine/26))-3*(1-seaSmooth(braid/10))-4*(1-seaSmooth(ravine/13)));
+  const ridges=.5+.5*cos(.056*x+.026*s+bend);
+  const relief=(1-sand)*(19*shelf+5*ridges)+bench*(1-.23*sand)+sand*(9*dune+1.4*cos(.042*x-.059*s));
+  let h=y+blend*(relief*seaSmooth(braid/69)*(.59+.41*seaSmooth(ravine/54))-3*(1-seaSmooth(braid/18))-3*(1-seaSmooth(ravine/22)));
+  if(typeof desertGrade==='function')h=desertGrade(x,s,h);
+  // Three asymmetric, crescent-shaped dune shoulders outside the town.
+  if(x<950)for(const d of dunes){
+   const u=(x-d.x)/d.w,v=(s-d.s)/d.r;
+   if(Math.abs(u)<2.4&&Math.abs(v)<2.4)h+=d.h*blend*Math.exp(-1.36*((u+.34*v*v+.24*v)**2+v*v))*(1-seaSmooth((Math.max(Math.abs(u),Math.abs(v))-2)/.4))
+  }
   if(s>1325&&s<1766)for(const a of camps){
    const r=(a.x-x)**2+(a.s-s)**2;
    if(r<900)return h+(a.y-h)*(1-seaSmooth((Math.sqrt(r)-11)/19))
@@ -226,6 +239,7 @@ const easternPass=(()=>{
   clock+=dt;
   if(p.x<=943||p.x>1582||p.s<=1040||p.s>2128)return;
   for(const a of dens){
+   if(globalThis.currentWeather==='sandstorm'){a.start=-10;a.t=2;continue}
    a.t=clock-a.start;
    if(a.t<1.5)continue;
    a.t=2;
@@ -259,13 +273,12 @@ const easternPass=(()=>{
   return {body,legs,tail}
  }
  function plants(){
-  const tuft=joint(null,'Wind bent grass'),rock=joint(null,'Outcrop');
+  const tuft=joint(null,'Wind bent grass');
   for(let i=0;i<12;i++){
    const x=.13*sin(i*9),z=.15*cos(i*8);
    rod(tuft,'Stem',paint(i%2?0xc69952:0x927236),[x,-.09,z],[x*1.42+.17,.21+.12*sin(i*7),z*1.35],.029,.002,3)
   }
-  for(let i=0;i<4;i++)oval3(rock,'Scree',paint(i%2?0x988470:0x746353),.6*sin(i*4),.03,.69*cos(i*3),.34,.27+.14*sin(7*i),.38,6,4);
-  return [bakeScenery(tuft),bakeScenery(rock)]
+  return bakeScenery(tuft)
  }
  function byTent(x,s){
   for(let i=0;i<camps.length;i++)if((camps[i].x-x)**2+(camps[i].s-s)**2<125)return true;
@@ -277,12 +290,13 @@ const easternPass=(()=>{
   for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
    const u=Math.floor(viewX/9)+i,v=Math.floor(viewS/9)+j;
    const n=sin(354.71*u+13.53*v),x=9*u+4*n,s=9*v+4*cos(6*u-47*v);
-   if(x<308||s<1044||s>2124||x>1578||x>944&&n<.85)continue;
+   if(x<308||s<1044||s>2124||x>1578||x>944&&n<.19)continue;
    const d=Math.hypot(x-viewX,s-viewS);
    if(d>39||(x-viewX)*V+(s-viewS)*U< -2)continue;
    if(x<550&&typeof wildlands!=='undefined'&&wildlands.shore(x,s,false)<2)continue;
    if(byTent(x,s))continue;
-   const mesh=detail[+(n>.54||x<439)];
+   if(n>.54||x<439||Math.hypot(x-724,s-1580)<29)continue;
+   const mesh=detail;
    mesh.position.set(x,floorLevel(x,s),-s);mesh.rotation.y=n*7;
    mesh.scale.setScalar((.96+.45*n)*seaSmooth((39-d)/10));mesh.updateMatrixWorld();drawTree(mesh)
   }
@@ -300,5 +314,5 @@ const easternPass=(()=>{
    body.updateMatrixWorld();drawTree(body)
   }
  }
- return {get chartReady(){return source.naturalWidth>0},atlas,grade,draw,tick,dens,camps}
+ return {get chartReady(){return source.naturalWidth>0},atlas,grade,draw,tick,dens,camps,dunes}
 })();

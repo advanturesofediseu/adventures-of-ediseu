@@ -204,6 +204,7 @@ async function initRealm(){
  await yieldStage(15);makeLand();for(let key of Object.keys(art))delete art[key];await yieldStage(35);
  // Retain the previous release’s placement seed independently of texture resolution.
  seed=2141995312;createScenery();pubBoard();addRegions();snowVillage.build();
+ if(typeof buildEnvironment==='function')buildEnvironment();
  if(typeof villageCats!=='undefined'){
   villageCats.build();
   // Prepare one reusable rig of each type during loading. Further cats
@@ -416,41 +417,7 @@ function weather(){
  let x=((i*.397+now*(.009+i*.0008))%1)*W*1.6-W*.3,y=cam.hz+H*(.015+.105*sin(now*.27+i*19));
  ctx.save();ctx.translate(x,y);ctx.scale(1,.21);halo(0,0,W*.39,'#afdaf5',.02+.105*darkness);ctx.restore()
  }
- for(let l of lamps){
- if(Math.abs(viewS-l.s)>56||Math.abs(viewX-l.x)>56)continue;
- if(l.hearth){
-  const p=project(l,.68);
-  if(p.d>1&&p.d<15)fireLayer(p,1.8*p.f,(d,sprite)=>{
-   fireGlow(sprite,d,p.x,p.y,1.68*p.f,0xff7420,.38+.034*sin(13*now));
-   fireGlow(sprite,d,p.x,p.y,.63*p.f,0xff9b33,.43+.08*cos(21*now))
-  });
-  continue
- }
- if(roomMix&&!inRoyalHall(l.x,l.s))continue;
- const p=project(l,l.bowl?1.57:1.24);
- if(p.d<1.7||p.d>(typeof gpu!=='undefined'&&gpu?22:55))continue;
- const a=(1-p.d/56)*(.83+.1*sin(now*17+l.x)+.07*sin(43*now+l.s)),r=p.f*(l.bowl?1.74:1);
- fireLayer(p,2*r,(d,sprite)=>{
-  fireGlow(sprite,d,p.x,p.y,r*1.54,0xff771c,a*.73);
-  fireGlow(sprite,d,p.x,p.y,r*.39,0xffbc3e,a);
-  for(let i=-1;i<=1;i++){
-   const w=r*(.034+.012*sin(19*now+i)),h=r*(i?.15:.27)*a;
-   const x=p.x+i*w,bottom=p.y+.054*r,top=p.y-h,bend=sin(now*13+i);
-   if(sprite){
-    sprite(x,(top+bottom)*.5,2*w,(bottom-top)*.5,d,i?0xff8e20:0xffec92,1,1,bend*.5)
-   }else{
-    ctx.fillStyle=i?'#ff8e20':'#ffec92';ctx.beginPath();ctx.moveTo(x,bottom);
-    ctx.quadraticCurveTo(x+1.45*w,p.y,x+bend*w,top);
-    ctx.quadraticCurveTo(x-1.44*w,p.y,x,bottom);ctx.fill()
-   }
-  }
-  fireGlow(sprite,d,p.x,p.y+r*1.24,r*.75,0xff8825,a*.26)
- })
- }
- for(let o of particles){if(viewS>704||roomMix||typeof gpu!=='undefined'&&!gpu&&o.r<.6)continue;
- let x=((o.x+now*.012+sin(o.p+now)*.006-heading*.22)%1+1)%1*W,y=((o.y-now*(.018+.011*o.r))%1+1)%1*H;
- ctx.globalAlpha=(.45+.38*sin(now*1.52+o.p))*o.r;ctx.fillStyle=o.r>.77?'#ffbd5d':'#c1cfcc';ctx.fillRect(x,y,1.6,1.6+o.r)
- }
+ if(typeof drawEnvironmentLights==='function')drawEnvironmentLights();
  ctx.restore();
  if(!roomMix&&Math.abs(viewS-370)<38&&Math.abs(viewX-riverX(370))<39){
   ctx.save();ctx.globalCompositeOperation='screen';
@@ -466,8 +433,7 @@ function weather(){
  if(typeof snowVillage==='undefined'||!snowVillage.inside(player))winterWeather();crownWeather();
  if(mode==='play'&&player?.eagle?.phoenix)phoenix.effects(player);
  if(typeof gpu!=='undefined'&&gpu)gpu.flushFire?.();
- let rain=rainMix;
- if(rain>.03){ctx.save();ctx.globalAlpha=rain*.22;ctx.strokeStyle='#b8d1d7';ctx.lineWidth=1;ctx.beginPath();for(let i=0;i<140;i++){let x=(i*451.27+now*102)%W,y=(i*193.57+now*402)%H;ctx.moveTo(x,y);ctx.lineTo(x-3,y+11)}ctx.stroke();ctx.restore()}
+ if(typeof drawLocalWeather==='function')drawLocalWeather();
 }
 let fieldZoom=1,fieldHeight=0,inspectYaw=-.49,inspectZoom=1,inspectTilt=0;
 let storyRoyal={...actor('King'),royal:true,civilian:true,variant:3,role:'King of Georgia',scale:1.02};
@@ -488,6 +454,12 @@ function initSky(){
 // Sun and moon sit on opposite sides of a tilted orbit in world space.
  // Project with the same camera basis, focal length and horizon as the ridges.
 function projectSkyBody(clock,yaw,out={}){
+ if(globalThis.weatherManager){
+  const w=weatherManager,l=w.light,d=-l[2]*cos(yaw)+l[0]*sin(yaw);if(d<.025)return null;
+  out.x=W*.5+F*(l[0]*cos(yaw)+l[2]*sin(yaw))/d;out.y=cam.hz-F*l[1]/d;
+  out.radius=.022*F/d;out.moon=w.moon;out.opacity=clamp(l[1]*22,0,1)*(1-w.cloud);
+  return out
+ }
  const phase=clock*.0046,day=cos(phase),moon=day<0,sign=moon?-1:1;
  const along=Math.abs(day)*cos(.254),across=sign*sin(phase),delta=.42-yaw;
  const forward=along*cos(delta)-across*sin(delta);
@@ -603,7 +575,8 @@ function horizon(yaw){
  let gr;
  if(cam.hz>0){
   gr=ctx.createLinearGradient(0,0,0,cam.hz);
-  gr.addColorStop(0,'rgb('+[Math.round(20+dayLight*48),Math.round(34+dayLight*66),Math.round(54+dayLight*75)].join(',')+')');
+  if(globalThis.weatherManager){gr.addColorStop(0,skyHex(9));gr.addColorStop(.77,skyHex(12))}
+  else gr.addColorStop(0,'rgb('+[Math.round(20+dayLight*48),Math.round(34+dayLight*66),Math.round(54+dayLight*75)].join(',')+')');
   gr.addColorStop(1,'rgb('+[cam.fog&255,cam.fog>>8&255,cam.fog>>16&255].join(',')+')')
  }
  ctx.fillStyle=cam.hz>0?gr:'rgb('+[cam.fog&255,cam.fog>>8&255,cam.fog>>16&255].join(',')+')';ctx.fillRect(0,0,W,H);
@@ -617,7 +590,7 @@ function horizon(yaw){
  }
  for(let i=0;i<2;i++){
  let w=pi*F,h=H*(i?.32:.48),offset=((skyClock*(i?1.5:3.5)-yaw*F)%w+w)%w;
- ctx.globalAlpha=(.22+i*.17)*(1-forest*.35);for(let j=-1;j*w+offset<W;j++)ctx.drawImage(cloudLayer,offset+j*w,cam.hz-h*.95-i*H*.12,w,h)
+ ctx.globalAlpha=(.12+.5*(globalThis.weatherManager?.cloud||0)+i*.1)*(1-forest*.35);for(let j=-1;j*w+offset<W;j++)ctx.drawImage(cloudLayer,offset+j*w,cam.hz-h*.95-i*H*.12,w,h)
  }
  ctx.globalAlpha=1;
  if(forest){ctx.fillStyle='rgba(7,28,32,'+forest*.19+')';ctx.fillRect(0,0,W,H)}
@@ -636,7 +609,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  U=cos(yaw);V=sin(yaw);
  viewX=x-zoom*V+shoulder*U;viewS=s-zoom*U-shoulder*V;
  if(x<shoreX(s)+65)dusk*=.51;
- skyClock=now;dayLight=.5+.5*cos(now*.0046);exposure(x,s);darkness=roomMix?.12:clamp(.009+.14*woodsMix+.06*rainMix+.42*caveMix+nightMix*(.65+.09*woodsMix),0,.86);forestFog=nightMix*.65;
+ skyClock=now;dayLight=globalThis.timeManager?.daylight??(.5+.5*cos(now*.0046));exposure(x,s);darkness=roomMix?.12:clamp(.009+.14*woodsMix+.06*rainMix+.42*caveMix+nightMix*(.65+.09*woodsMix),0,.86);forestFog=nightMix*.65;
  let baseline=height+floorLevel(x,s);
  let rise=voyage?.tour&&Math.abs(viewS-603)<3.1?0:Math.max(0,floorLevel(viewX,viewS)+.81-baseline);
  cam??={};cam.x=cam.s=0;cam.y=baseline+rise;cam.hz=H*horizonY-rise*F/zoom;cam.fog=(146-darkness*112)|((167-darkness*100)<<8)|((181-darkness*93)<<16);
@@ -651,6 +624,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
   const k=1-frostAir;
   cam.fog=((cam.fog&255)*k+(186-darkness*155)*frostAir)|(((cam.fog>>8&255)*k+(206-darkness*155)*frostAir)<<8)|(((cam.fog>>16&255)*k+(223-darkness*130)*frostAir)<<16)
  }
+ if(globalThis.weatherManager&&!indoor&&!caveMix)cam.fog=weatherManager.fog;
  if(mireMix){
   const v=1-mireMix;
   cam.fog=(((cam.fog&255)*v+(154-90*nightMix)*mireMix)|0)|
@@ -955,7 +929,7 @@ function exposure(x,s){
  coastMix=clamp(1-(x-shoreX(s))/65,0,1);
  roomMix=indoor?1:0;
  caveMix=player?.eagle?0:clamp((17-Math.abs(s-430))/5,0,1)*clamp((6-Math.abs(x-157))/2,0,1);
- rainMix=(1-winterMix(x,s))*(indoor?0:1-caveMix)*clamp((sin(now*.014-1.5)-.64)*3,0,1);
+ rainMix=(indoor?0:1-caveMix)*(globalThis.weatherManager?.rain||0);
  let light=[.84,1,1.17,1.32][opts.brightness]*(combat?1+.11*nightMix:1);
  let cinema=opts.cinema;
  let key=[light.toFixed(2),cinema,roomMix,...[mireMix,woodsMix,caveMix,coastMix,nightMix,rainMix].map(a=>Math.round(a*18))].join('/');

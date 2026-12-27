@@ -173,6 +173,8 @@ function birdTick(dt){
  let nearest=null,range=21**2;
  for(let i=0;i<crows.length;i++){
   const c=crows[i];c.clock+=dt;
+  const a=globalThis.npcWeather?.units.get(c),hide=a?.action==='sleep'||a?.action==='perch';
+  if(c.mode==='perch'&&hide){npcWeather.arrive(a);c.clock=0;continue}
   if(c.mode==='perch'){
    if(c.clock>=c.wait){
     wildlifeSound(c,'wings',.34,22,.98+.05*cos(c.phase));
@@ -188,7 +190,7 @@ function birdTick(dt){
    c.flightDebt=0;flightTickCrow(c,elapsed)
   }
   else swoop(c,p,dt);
-  if(watch){
+  if(watch&&!hide){
    const d=(p.x-c.x)**2+(p.s-c.s)**2;
    if(d<range&&Math.abs(c.y-floorLevel(p.x,p.s))<11){nearest=c;range=d}
   }
@@ -208,7 +210,16 @@ function birdTick(dt){
   const anchor=b.l||b.home||b.origin;
   if(Math.abs(p.s-anchor.s)>=145||Math.abs(p.x-anchor.x)>=145)continue;
   const group=b.home||b;
-  movePenguin(b,now-(group.pauseTime||0));
+  const ai=globalThis.npcWeather?.units.get(b);
+  if(ai?.action==='leeward'&&!p.petPenguin){
+   const d=npcWeather.step(ai,dt);b.walk=d>0?.7:0;b.step=(b.step||0)+d*14;
+   b.y=Math.max(b.l?.y??-Infinity,floorLevel(b.x,b.s));b.sheltering=true;continue
+  }
+  if(b.sheltering){
+   const x=b.x,s=b.s,y=b.y;movePenguin(b,now-(group.pauseTime||0));
+   const f=Math.min(1,dt*2/Math.max(.001,Math.hypot(b.x-x,b.s-s)));
+   b.x=x+(b.x-x)*f;b.s=s+(b.s-s)*f;b.y=y+(b.y-y)*f;b.sheltering=f<1
+  }else movePenguin(b,now-(group.pauseTime||0));
   if(b.mode==='swim')paddleSound(b,p);
   if(p.petPenguin){
    if((p.petPenguin.bird.home||p.petPenguin.bird)===group)b.walk=0
@@ -541,7 +552,7 @@ function posePenguin(b,far=false){
  const key=b.variant+5*(+far);
  if(!penguinModels.has(key))penguinModels.set(key,penguinRig(b.variant,far));
  const {root,body,head,wings,feet,eyes,tail}=penguinModels.get(key);
- const t=now+b.phase,sleep=b.mode==='sleep',swim=b.mode==='swim',walk=b.walk||0;
+ const t=now+b.phase,sleep=b.mode==='sleep'||globalThis.npcWeather?.units.get(b)?.state==='HUDDLE',swim=b.mode==='swim'&&!b.sheltering,walk=b.walk||0;
  const pet=player?.petPenguin?.bird===b?player.petPenguin:null,w=pet?strokeMix(pet.stroke):0;
  const lift=walk*Math.abs(sin(b.step||0)),sway=walk*cos(b.step||0),stroke=sin(flipperPhase(t));
  const breath=sin(2.24*t),chick=b.variant===4;
@@ -601,7 +612,7 @@ function drawBirds(){
    limb.rotation.y=pi-q.yaw;limb.updateMatrixWorld(true);drawTree(limb)
   }
   const d=nearbyBird(c,65);
-  if(d)drawTree(poseCrow(c,d>detail*detail),true)
+  if(d&&globalThis.npcWeather?.units.get(c)?.state!=='SLEEP_NIGHT')drawTree(poseCrow(c,d>detail*detail),true)
  }
  if(viewS<935||viewX>420||viewX< -455)return;
  for(const b of penguins){

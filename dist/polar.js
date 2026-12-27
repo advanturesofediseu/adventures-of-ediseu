@@ -98,15 +98,17 @@ function polarBusy(){
 }
 function polarTick(dt){
  const p=player;
- if(opts.sound&&begun&&library.wind){
-  if(ambientKind!=='snow'&&polarMix(p.x,p.s)>.5)updateAmbient();
-  if(ambientKind==='snow')library.wind.volume=.38+(.11+.13*polarGust())*polarMix(p.x,p.s)
- }
  for(const b of polarBears){
   const l=b.l;
   if(distance(p,l)>150)continue;
   b.clock+=dt;b.time+=dt;b.cool=Math.max(0,b.cool-dt);b.speed=0;
   const d=distance(p,b),sniffRange=p.mounted?2.24:1.81;
+  const ai=globalThis.npcWeather?.units.get(b);
+  if(ai?.action==='leeward'&&b.mode!=='pet'){
+   if(bearWalk(b,ai.goal,dt,1.53,.39))npcWeather.arrive(ai);
+   if(b.prey)b.prey.hidden=0;
+   b.mode='wander';b.target=b.home;b.time=0;continue
+  }
   bearGrowl(b,p,d,dt);
   // If the player stops almost on top of a bear, give its muzzle room.
   if(b.mode==='pet')petTick(b,p,d,dt);
@@ -467,6 +469,7 @@ function posePolar(b){
  const bite=eating?seaSmooth(t/.75)*seaSmooth((3.36-t)/.38):0;
  const snout=b.angle,dx=sin(snout),ds=cos(snout);
  root.position.set(b.x,y,-b.s);root.rotation.y=pi-b.angle;
+ root.scale.y=globalThis.npcWeather?.units.get(b)?.state==='HUDDLE'?.69:1;
  torso.position.y=.036*k*sin(2*b.step)+.012*sin(b.clock*1.62)-.081*dip;
  torso.rotation.z=.054*k*sin(b.step);
  const dipAngle=Math.asin(clamp((1.02+y-b.l.y)/.96,.12,.96))-.106;

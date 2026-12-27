@@ -39,7 +39,7 @@ const tracks={},musicCtx={document:{hidden:false},mode:'title',library:tracks,am
 vm.runInNewContext(fragment(code,'let lastSavedOptions=','function silence()'),musicCtx);
 musicCtx.listen();
 const ambient=tracks['ossetian-tunes'],gain=.6*10**(-2.8/20);
-assert.deepEqual(Object.keys(tracks),['ossetian-tunes','wind','drums','royal']);
+assert.deepEqual(Object.keys(tracks),['ossetian-tunes','drums','royal']);
 for(const [name,track] of Object.entries(tracks)){
  assert.equal(track.src,'audio/'+name+'.mp3');
  assert.equal(track.loop,true);
@@ -62,8 +62,8 @@ assert.equal(ambient.volume,.25*gain*.46);
 musicCtx.sceneID=11;musicCtx.soundMix();
 assert.equal(ambient.volume,0);assert.equal(tracks.royal.volume,.29*.46);
 musicCtx.mode='panel';musicCtx.opts.music=false;musicCtx.soundMix();
-assert.equal(ambient.volume,0);assert(tracks.wind.volume>0);
-musicCtx.opts.sound=false;musicCtx.soundMix();assert.equal(tracks.wind.volume,0);
+assert.equal(ambient.volume,0);assert.equal(tracks.wind,undefined);
+musicCtx.opts.sound=false;musicCtx.soundMix();assert.equal(tracks.wind,undefined);
 musicCtx.opts.sound=musicCtx.opts.music=true;musicCtx.soundMix();musicCtx.listen();
 assert.equal(ambient.volume,.25*gain);assert.equal(ambient.plays,1);
 console.info('Ossetian Tunes loops alone in menus and exploration, with combat, dialogue, hall, flute and mute levels preserved');

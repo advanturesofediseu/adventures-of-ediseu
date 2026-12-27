@@ -68,6 +68,9 @@ function initGPU(){
   if(style.x==0.){
    float f=max(0.,1.-length(uv));
    a*=f*f;
+  }else if(style.x==4.){
+   float a0=atan(uv.y,uv.x);
+   a*=1.-smoothstep(.4,.96,length(uv)+.066*sin(a0*6.+style.y));
   }else if(style.x==1.){
    float t=.5+.5*uv.y;
    float w=.49*sqrt(max(0.,1.-uv.y*uv.y))*(1.3-.7*t);
@@ -102,12 +105,12 @@ function initGPU(){
   lights[cursor++]=(rgb&255)/255;lights[cursor++]=alpha;
   lights[cursor++]=d;lights[cursor++]=shape;lights[cursor++]=bend
  }
- function flushFire(additive=false,refract=false){
+ function flushFire(additive=false,refract=false,smoke=false){
   if(!cursor)return;
   gl.useProgram(fx);gl.bindVertexArray(fireVAO);gl.bindBuffer(gl.ARRAY_BUFFER,fireBuffer);
   gl.bufferData(gl.ARRAY_BUFFER,lights,gl.STREAM_DRAW,0,cursor);
   gl.enable(gl.DEPTH_TEST);gl.depthMask(false);if(refract)gl.disable(gl.BLEND);else gl.enable(gl.BLEND);
-  gl.blendFuncSeparate(gl.ONE,additive?gl.ONE:gl.ONE_MINUS_SRC_COLOR,gl.ZERO,gl.ONE);
+  gl.blendFuncSeparate(gl.ONE,smoke?gl.ONE_MINUS_SRC_ALPHA:additive?gl.ONE:gl.ONE_MINUS_SRC_COLOR,gl.ZERO,gl.ONE);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,cursor/11);
   gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);cursor=0
  }
@@ -157,6 +160,8 @@ function initGPU(){
  uniform mat4 joints[26];
  flat out float treeFade,lodBlend;
  uniform vec3 eye; uniform vec2 basis,proj; uniform float horizon,shininess,actor,cut,kind;
+ uniform vec4 solar,windField;uniform vec3 sunColor,upperSky,lowerSky;uniform float time,clothMotion;
+ out vec3 bounce;
  out vec2 texUV; out float dist,light; out vec3 worldPos;
  void main(){
  mat4 model=instanced?instances:singleModel;
@@ -170,14 +175,24 @@ function initGPU(){
   if(pos.y<.145&&model[3].x<368.&&model[3].z> -1088.)p.y+=(groundAt(vec2(p.x,-p.z))-model[3].y)*(1.-smoothstep(.074,.145,pos.y));
   treeFade=smoothstep(176.,205.,length(model[3].xz-eye.xz));
  }
+ float gust=sin(time*2.47+p.x*.39-p.z*.28)+.41*cos(p.z*.71+time*4.18);
+ if(planted||cut>0.||clothMotion>0.){
+  float amount=clothMotion>0.?smoothstep(.45,2.,pos.y)*(.12+.054*cos(pos.x*3.)):min(.36,max(0.,pos.y)*.042);
+  p.xz+=amount*windField.xy*gust;
+ }
  worldPos=p;vec3 v=p-eye;float s=-v.z;
  float x=v.x*basis.x-s*basis.y,d=v.x*basis.y+s*basis.x;
+ if(windField.z>.02&&d>18.&&kind!=10.){
+  x+=windField.z*.00092*d*sin(p.y*2.2+time*3.4+p.z*.18)*smoothstep(18.,72.,d)*(1.-smoothstep(4.,29.,p.y-eye.y));
+ }
  gl_Position=vec4(proj.x*x,(horizon*d+proj.y*v.y),1.00012*d-0.28,d);
  dist=d;texUV=uv;
  vec3 n=normalize(mat3(transform)*norm);
- float sun=dot(n,vec3(-.626,.692,.36)),view=n.z*basis.x-n.x*basis.y;
+ float sun=dot(n,solar.xyz),view=n.z*basis.x-n.x*basis.y;
  float rim=max(0.,1.-abs(view)),spec=max(0.,view*.86+n.y*.38-n.x*.32);
- light=(kind==1.||kind==2.)?(.83-.4*n.x+.23*n.z+.16*n.y):mix(.689,.703,actor)+.39*max(sun,0.)+.153*n.y+.16*max(view,0.)+.196*rim*rim;
+ vec3 hemi=mix(lowerSky,upperSky,clamp(.56+.39*n.y,0.,1.));
+ bounce=.38+hemi*.48+sunColor*(.41*solar.w*max(0.,sun));
+ light=(kind==1.||kind==2.)?(.85+.16*n.y):mix(.755,.8,actor)+.17*max(sun,0.)+.153*n.y+.16*max(view,0.)+.196*rim*rim;
  if(kind!=1.&&kind!=2.&&shininess>0.)light+=shininess*(.12+.47*pow(min(spec,1.),12.)+.29*pow(max(0.,dot(n,normalize(vec3(-basis.y-.626,.692,basis.x+.36)))),36.)+.07*rim);
  if(cut>0.)light=.79+.29*abs(sun);
  light*=1.-occlusion;
@@ -185,6 +200,8 @@ function initGPU(){
  const fs=`#version 300 es
  precision highp float;
  uniform vec4 birdShadows[5]; uniform int birdCount;
+ in vec3 bounce;
+ uniform vec4 solar,windField,hearths[6];uniform vec4 shades[12];uniform int shadeCount;uniform int hearthCount;uniform float clothMotion;uniform float wetness,candle;
  uniform vec4 shadow0,shadow1,bearShadow;uniform sampler2D image,soil,leaf,rock,grass; uniform vec3 tint,fog,eye; uniform float darkness,time,actor,cut,kind,mire;
  flat in float treeFade,lodBlend;
  in vec2 texUV;in float dist,light;in vec3 worldPos;out vec4 color;
@@ -285,7 +302,7 @@ function initGPU(){
    earth=mix(earth,vec3(.937,.741,.452)+ripple*.032,sand);
    earth+=mottling*.29+grit*.176;
    earth=mix(earth,mix(vec3(.29,.353,.392),vec3(.61,.316,.173),warm)+vein*.31+.039*sin(worldPos.y*2.2),exposed);
-   earth=mix(earth,vec3(.85,.92,.96),max(frost,(1.-warm)*smoothstep(.05,.32,mottling)));
+   earth=mix(earth,vec3(.85,.92,.96),frost*(1.-smoothstep(304.,351.,X)));
    earth*=.76+.24*smoothstep(2.,10.,dry);
    c=mix(c,earth,edge);
   }
@@ -339,6 +356,48 @@ function initGPU(){
   c*=1.+clamp((detail-.36)*.91,-.24,.24)*(1.-smoothstep(420.,975.,dist));
  }
  c*=tint*(kind==10.?1.25:((seaSurface||kind==5.)?1.07:light));
+ if(kind!=10.)c*=bounce;
+ if(kind==0.&&actor<.5&&worldPos.x>507.&&worldPos.x<935.&&worldPos.z< -1130.&&worldPos.z> -2016.){
+  vec2 surface=worldPos.xz+worldPos.y*vec2(.55,1.);
+  vec3 sandGrain=texture(rock,surface*.206).rgb;
+  c*=clamp(.76+sandGrain*.48,.72,1.21);
+  if(clothMotion>0.){
+   float thread=abs(fract(surface.x*1.63+surface.y*1.61)-.5);
+   c*=.92+.10*smoothstep(.05,.175,thread);
+  }
+  if(abs(worldPos.y-26.88)<.025&&abs(worldPos.x-724.)<10.5&&abs(worldPos.z+1580.)<8.){
+   vec2 q=worldPos.xz;
+   float waves=sin(q.x*4.+q.y*8.+time*1.5+2.*sin(q.x+time*.61))+cos(q.y*11.-time*1.96+sin(5.*q.x));
+   float bank=smoothstep(5.5,10.,length((q-vec2(724.,-1580.))*vec2(1.,1.35)));
+   c=mix(vec3(.045,.33,.41),vec3(.29,.69,.61),bank)*bounce;
+   c+=vec3(.84,.91,.93)*(.17*smoothstep(1.34,2.,waves)+.022*waves);
+  }
+ }
+ if(shadeCount>0&&dist<37.&&(kind==2.||actor>.5||kind==0.)){
+  float shade=0.;
+  for(int i=0;i<shadeCount;i++){
+   vec4 o=shades[i];
+   vec2 p=worldPos.xz-o.xy;
+   vec2 offset=solar.xz*o.z/max(.28,solar.y);
+   float d=length(p+offset);
+   float contact=1.-smoothstep(.6,1.28,length(p)/o.w);
+   float pattern=.76+.11*cos(7.*p.x+3.*p.y)+.06*cos(15.*p.y);
+   float a=(1.-smoothstep(.73,1.07,d/o.w))*pattern*solar.w;
+   shade=max(shade,max(.34*contact,a)*(1.-smoothstep(27.6+o.z,29.+o.z,worldPos.y)));
+  }
+  c*=1.-shade*.7*(1.-smoothstep(23.,37.,dist));
+ }
+ if(kind==1.||kind==2.)c*=1.-wetness*.19;
+ if(seaSurface||kind==5.){
+  vec3 refl=reflect(normalize(worldPos-eye),vec3(0.,1.,0.));
+  c+=vec3(.72,.83,1.)*.54*solar.w*pow(max(0.,dot(refl,solar.xyz)),36.);
+ }
+ if(dist<38.)for(int i=0;i<hearthCount;i++){
+  vec3 delta=worldPos-hearths[i].xyz;
+  float r2=dot(delta,delta);
+  c+=vec3(1.,.43,.098)*hearths[i].w*(.29+c)*max(0.,1.-r2/64.)/(1.+r2*.44);
+ }
+ if(candle>0.)c=mix(c,vec3(1.,.653,.29),candle);
  // Warm pools from the paired braziers and cool falloff above the galleries.
  if(kind==0. && abs(worldPos.x+104.)<25. && worldPos.z< -39. && worldPos.z> -108.5){
   float s=-worldPos.z;
@@ -359,6 +418,15 @@ function initGPU(){
  if(actor<.5){
  vec3 a=worldPos-shadow0.xyz,b=worldPos-shadow1.xyz;
  float occl=max(shadow0.w*exp(-dot(a,a)*1.52),shadow1.w*exp(-dot(b,b)*2.7));
+ if((kind==1.||kind==2.)&&dist<52.){
+  // Project a tapered silhouette away from the same vector as the sky disc.
+  vec2 axis=-solar.xz*1.8/max(.17,solar.y);
+  float d2=max(.0001,dot(axis,axis));
+  vec2 qa=a.xz-axis*clamp(dot(axis,a.xz)/d2,0.,1.);
+  vec2 qb=b.xz-axis*clamp(dot(axis,b.xz)/d2,0.,1.);
+  float shadow=max(shadow0.w*exp(-6.*dot(qa,qa)-a.y*a.y),shadow1.w*exp(-7.*dot(qb,qb)-b.y*b.y));
+  occl=max(occl,solar.w*shadow);
+ }
  if(bearShadow.w>0.&&(kind==2.||kind==8.)){
   vec3 q=worldPos-bearShadow.xyz;
   occl=max(occl,bearShadow.w*exp(-1.33*dot(q,q)));
@@ -395,15 +463,22 @@ function initGPU(){
   haze=mix(haze,1.,veil);
   if(kind==1.)c*=mix(vec3(1.),vec3(.54,.81,.65),mire);
  }
+ haze=1.-(1.-haze)*exp(-windField.w*max(0.,dist-1.8));
  color=vec4(mix(clamp(c,0.,1.),fog,haze),opacity);
  }`;
  const p=program(vs,fs),sky=program(`#version 300 es
  out vec2 uv;void main(){vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=q;gl_Position=vec4(q*2.-1.,1.,1.);}`,`#version 300 es
  precision highp float;in vec2 uv;uniform vec3 fog;uniform float darkness,time,horizon,yaw,focal,moon,mire,meteorScale,aurora;
+ uniform vec3 zenith,skyEdge,keyTint;uniform float cloudCover;
  uniform vec4 disc,meteor[3];uniform vec3 intensity;out vec4 color;
- void main(){float k=clamp((uv.y-(horizon+1.)*.5)*1.8,0.,1.);vec3 c=mix(fog,mix(vec3(.23,.43,.64),vec3(.027,.057,.10),darkness),k);float bearing=atan((uv.x-.5)/focal)+yaw+time*.003;
+ void main(){float k=clamp((uv.y-(horizon+1.)*.5)*1.8,0.,1.);vec3 c=mix(mix(fog,skyEdge,smoothstep(0.,.14,k)),zenith,smoothstep(.08,.85,k));float bearing=atan((uv.x-.5)/focal)+yaw+time*.003;
  float altitude=(uv.y-.5-.5*horizon)*11.;
- float cloud=sin(4.*bearing+sin(altitude)*1.5)+.48*sin(10.*bearing+altitude*1.67)+.24*sin(22.*bearing-altitude*2.9);c=mix(c,mix(vec3(.76,.81,.82),vec3(.17,.24,.29),darkness),smoothstep(.5,1.25,cloud)*k*.46);
+ float cloud=sin(4.*bearing+sin(altitude)*1.5)+.48*sin(10.*bearing+altitude*1.67)+.24*sin(22.*bearing-altitude*2.9);c=mix(c,mix(vec3(.76,.81,.82),vec3(.17,.24,.29),darkness),smoothstep(.64-cloudCover*2.,1.24,cloud)*k*(.18+.64*cloudCover));
+ if(moon>.5&&k>.07){
+  vec2 cell=vec2(atan((uv.x-.5)/focal)+yaw,altitude*.13)*218.;
+  float hash=fract(sin(dot(floor(cell),vec2(17.17,43.89)))*18461.113);
+  c+=vec3(.72,.81,1.)*step(.986,hash)*(1.-smoothstep(.04,.29,length(fract(cell)-.5)))*(1.-cloudCover)*k;
+ }
  if(aurora>0. && altitude>0.){
   float h=altitude/11.;
   for(int j=0;j<2;j++){
@@ -419,7 +494,7 @@ function initGPU(){
  if(disc.w>0.){
   float a=length(gl_FragCoord.xy-disc.xy)/disc.z;
   vec3 glow=mix(vec3(.27,.2,.12),vec3(.13,.17,.24),moon);
-  c+=disc.w*(exp(-a*.52)*glow+(1.-smoothstep(.93,1.05,a))*mix(vec3(.92,.81,.5),vec3(.68,.77,.92),moon));
+  c+=disc.w*(exp(-a*.52)*glow+(1.-smoothstep(.93,1.05,a))*keyTint);
  }
  for(int i=0;i<3;i++){
   if(intensity[i]<=0.)continue;
@@ -432,8 +507,8 @@ function initGPU(){
     +vec3(1.,.95,.74)*1.3*exp(-.35*b));
  }
  color=vec4(mix(c,fog,mire*.84),1.);}`);
- const u=(name)=>gl.getUniformLocation(p,name), uniforms=Object.fromEntries(['singleModel','instanced','heightMap','planted','mire','rigged','joints[0]','shadow0','shadow1','bearShadow','birdShadows[0]','birdCount','eye','basis','proj','horizon','shininess','actor','cut','kind','image','soil','leaf','rock','grass','tint','fog','darkness','time'].map(k=>[k,u(k)]));
- const su=Object.fromEntries(['aurora','mire','fog','darkness','time','horizon','yaw','disc','focal','moon','meteor[0]','meteor[1]','meteor[2]','meteorScale','intensity'].map(k=>[k,gl.getUniformLocation(sky,k)]));
+ const u=(name)=>gl.getUniformLocation(p,name), uniforms=Object.fromEntries(['shadeCount','shades[0]','solar','sunColor','upperSky','lowerSky','windField','clothMotion','wetness','hearths[0]','hearthCount','candle','singleModel','instanced','heightMap','planted','mire','rigged','joints[0]','shadow0','shadow1','bearShadow','birdShadows[0]','birdCount','eye','basis','proj','horizon','shininess','actor','cut','kind','image','soil','leaf','rock','grass','tint','fog','darkness','time'].map(k=>[k,u(k)]));
+ const su=Object.fromEntries(['zenith','skyEdge','keyTint','cloudCover','aurora','mire','fog','darkness','time','horizon','yaw','disc','focal','moon','meteor[0]','meteor[1]','meteor[2]','meteorScale','intensity'].map(k=>[k,gl.getUniformLocation(sky,k)]));
  const heights=gl.createTexture();gl.activeTexture(gl.TEXTURE5);
  gl.bindTexture(gl.TEXTURE_2D,heights);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,615,891,0,gl.RED,gl.FLOAT,rootHeights);
@@ -532,6 +607,11 @@ function initGPU(){
  gl.viewport(0,0,W,H);cursor=0;batches.length=0;ridges.length=0;serial++;ctx.clearRect(0,0,W,H);
  fog[0]=(cam.fog&255)/255;fog[1]=(cam.fog>>8&255)/255;fog[2]=(cam.fog>>16&255)/255;
  gl.clearColor(fog[0],fog[1],fog[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(sky);gl.uniform3fv(su.fog,fog);gl.uniform1f(su.darkness,darkness);gl.uniform1f(su.mire,mireMix);gl.uniform1f(su.time,now);gl.uniform1f(su.aurora,auroraStrength());gl.uniform1f(su.horizon,1-2*cam.hz/H);gl.uniform1f(su.yaw,yaw);
+ if(globalThis.weatherManager){
+  const c=weatherManager.sky;
+  gl.uniform3fv(su.zenith,c,9,3);gl.uniform3fv(su.skyEdge,c,12,3);
+  gl.uniform3fv(su.keyTint,c,0,3);gl.uniform1f(su.cloudCover,weatherManager.cloud)
+ }
  const body=projectSkyBody(now,yaw,skyDisc);
  const trails=meteors(yaw);
  gl.uniform1f(su.meteorScale,W/1150);
@@ -671,6 +751,19 @@ function initGPU(){
   const a=mode==='play'?(idx?(concert?.archer||saba):player):typeof descent!=='undefined'&&descent?(idx?(player.mounted?null:horseState):player):null;
   gl.uniform4f(uniforms[shadowNames[idx]],a?.x||0,a?floorLevel(a.x,a.s):0,-(a?.s||0),a?1:0)
  }gl.uniform3f(uniforms.eye,viewX,cam.y,-viewS);gl.uniform2f(uniforms.basis,U,V);gl.uniform2f(uniforms.proj,2*F/W,2*F/H);gl.uniform1f(uniforms.horizon,1-2*cam.hz/H);gl.uniform3fv(uniforms.fog,fog);gl.uniform1f(uniforms.darkness,darkness);gl.uniform1f(uniforms.mire,mireMix);gl.uniform1f(uniforms.time,now);
+ if(globalThis.weatherManager){
+  const w=weatherManager,c=w.sky,l=w.light,dir=w.windDirection;
+  gl.uniform4f(uniforms.solar,l[0],l[1],l[2],w.keyPower);
+  gl.uniform4f(uniforms.windField,dir.x*w.windStrength,-dir.s*w.windStrength,w.heat,roomMix?0:w.fogDensity);
+  gl.uniform3fv(uniforms.sunColor,c,0,3);gl.uniform3fv(uniforms.upperSky,c,3,3);gl.uniform3fv(uniforms.lowerSky,c,6,3);
+  const sc=canopyShadows(viewX,viewS);
+  gl.uniform1i(uniforms.shadeCount,sc);
+  if(sc)gl.uniform4fv(uniforms['shades[0]'],desertOccluders);
+  gl.uniform1f(uniforms.wetness,w.rain);
+  gl.uniform1i(uniforms.hearthCount,atmosphereLights.count);
+  if(atmosphereLights.count)gl.uniform4fv(uniforms['hearths[0]'],atmosphereLights.uniforms)
+ }
+ let lastCandle=-1,lastCloth=-1;
  // Texture units 1–5 are reserved for the terrain for this context.
  if(!landBound){
   for(let i=0;i<4;i++){gl.activeTexture(gl.TEXTURE1+i);bindMap(landscape[i],true)}
@@ -703,6 +796,11 @@ function initGPU(){
  }else gl.uniformMatrix4fv(uniforms.singleModel,false,mat,0,16);
  if(last!==info.source){bindMap(info.source);last=info.source}
  const kind=materials[info.source]||0,t=info.tint,shine=info.shine||0,cut=info.cut?1:0;
+ if(globalThis.weatherManager){
+  const flame=info.candle||0,cloth=info.windCloth?1:0;
+  if(flame!==lastCandle){gl.uniform1f(uniforms.candle,flame);lastCandle=flame}
+  if(cloth!==lastCloth){gl.uniform1f(uniforms.clothMotion,cloth);lastCloth=cloth}
+ }
  if(t!==lastTint||actor!==lastActor||hurt!==lastHurt||kind!==lastKind){
   const k=actor?.974:kind===1||kind===2?1:.93;
   gl.uniform3f(uniforms.tint,(t>>16)/255*k*(1-darkness*(actor?.24:.45)+hurt*.92),(t>>8&255)/255*k*(1-darkness*(actor?.136:.29)),(t&255)/255*k*(1.02+darkness*(actor?.1:.013)));

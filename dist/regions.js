@@ -185,6 +185,7 @@ function regionName(x,s){
    if((site.x-x)**2+(site.s-s)**2<radius*radius)return L(site.en,site.ka)
   }
  }
+ if(n===6&&Math.hypot((x-724)/181,(s-1580)/411)<1)return L('Sector 6 · Grand Bazaar','სექტორი 6 · დიდი ბაზარი');
  if(n===1)return Math.hypot(x-748,s-812)<54?L('Salkhino Keep','სალხინოს ციხე'):L('Elderspire Valleys','ელდერსპაირის ხეობები');
  if(n===8)return L('Sector 8 · Two Rivers','სექტორი 8 · ორი მდინარე');
  if(n===5)return L('Sector 5 · Arctic Lakes','სექტორი 5 · არქტიკული ტბები');if(n)return L('Sector ','სექტორი ')+n;
@@ -1057,6 +1058,15 @@ function resolveBarriers(p,ox,os){
  const large=p.mounted||p===horseState||p===companionMount;
  let r=large?(b.part==='jamb'?.77:.61):.39,dx=p.x-b.x,dz=p.s-b.s;
  if(Math.abs(dx)>b.w/2+r||Math.abs(dz)>b.d/2+r)continue;
+ if(b.obb){
+  const u=b.c*dx+b.v*dz,v=b.v*dx-b.c*dz;
+  const du=b.halfW+r-Math.abs(u),dv=b.halfD+r-Math.abs(v);
+  if(du>0&&dv>0){
+   const a=du<dv?Math.sign(u||1)*(du+.001):0,k=du>=dv?Math.sign(v||1)*(dv+.001):0;
+   p.x+=b.c*a+b.v*k;p.s+=b.v*a-b.c*k
+  }
+  continue
+ }
  if(Math.abs(ox-b.x)>b.w/2+r)p.x=ox;
  else if(Math.abs(os-b.s)>b.d/2+r)p.s=os;
  else if(b.w/2+r-Math.abs(dx)<b.d/2+r-Math.abs(dz))p.x=b.x+(dx>=0?1:-1)*(b.w/2+r+.01);
@@ -1072,7 +1082,7 @@ function renderStructures(indoor=false){
  if(!indoor)drawMire();
  if(!indoor&&typeof wildlands!=='undefined')wildlands.draw();
  const soft=typeof gpu==='undefined'||!gpu;
- for(let o of structures){if(indoor&&!o.palace&&o.g.name!=='Ksani Royal Palace · interior'&&(U>-.2||viewS>99||Math.abs(viewX+104)>8))continue;
+ for(let o of structures){if(o.desert&&((o.x-viewX)**2+(o.s-viewS)**2>(o.r+(soft?65:133))**2))continue;if(indoor&&!o.palace&&o.g.name!=='Ksani Royal Palace · interior'&&(U>-.2||viewS>99||Math.abs(viewX+104)>8))continue;
  if(!indoor&&o.outline&&(viewX-o.x)**2+(viewS-o.s)**2>=buildingRange(soft)**2)continue;
  let q=locationOf(o,viewRegions0);if(q.s< -o.r||q.s>((typeof gpu==='undefined'||!gpu)?185:341)+o.r||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+o.r)continue;
  const low=o.mosini?(viewX-o.x)**2+(viewS-o.s)**2>(soft?18:72)**2:q.s>(soft&&opts.adaptive&&typeof scale3!=="undefined"&&scale3<.56?25:soft?38:99);
@@ -1100,7 +1110,10 @@ function terrainHeight(x,s){
  const h=altitude(X,S);
  if(!edge)return h;
  const shelf=seaSmooth((x-shoreX(s))/132);
- const peak=seaY-3+(massif(x,s)-seaY+3)*shelf;
+ // The dry horizon is a second mesh beyond the walkable northern edge.
+ const basin=seaSmooth((x-185)/310)*seaSmooth((1805-x)/365)*seaSmooth((s-2180)/185);
+ const mesa=73+27*cos(x*.012+s*.007)+14*sin(.021*x-.015*s)+7*cos(.035*s+.025*x);
+ const peak=seaY-3+((basin===1?mesa:massif(x,s)*(1-basin)+mesa*basin)-seaY+3)*shelf;
  return h+(peak-h)*seaSmooth(edge/365)
 }
 const landReach=1500;
@@ -1184,7 +1197,7 @@ function makeMountains(){
   if(x<368&&s>=-96&&s<1088)continue;
   const rolling=x<624&&s<1344&&s>=-96;
   const riverTile=typeof wildlands!=='undefined'&&wildlands.riverTile(x,s,w,h);
-  const pitch=riverTile?4:rolling||s>=-736&&s< -96&&x<880?8:16;
+  const pitch=riverTile?4:rolling||x>230&&x<1600&&s>985&&s<2240||s>=-736&&s< -96&&x<880?8:16;
   distant.push({x:x+w/2,s:s+h/2,r:Math.hypot(w,h)/2,w,h,
    mesh:terrainPatch(x,s,w,h,pitch),near:null,
    detail(){if(pitch===4)return this.mesh;return this.near??=terrainPatch(x,s,w,h,4)}})
@@ -1238,6 +1251,10 @@ function clearPoint(x,s,r,obs,overWater=false){
  for(let k=0;k<obs.length;k++){
   const b=obs[k];
   let dx=x-b.x,dz=s-b.s;
+  if(b.obb){
+   if(Math.abs(dx*b.c+dz*b.v)<b.halfW+r&&Math.abs(dx*b.v-dz*b.c)<b.halfD+r)return false;
+   continue
+  }
   if(b.hit?dx*dx+dz*dz<(r+b.hit)**2:Math.abs(dx)<b.w/2+r&&Math.abs(dz)<b.d/2+r)return false
  }
  return true
@@ -1303,6 +1320,7 @@ function floorLevel(x,s){
  return s>1419&&s<1969&&typeof snowVillage!=='undefined'?snowVillage.level(x,s,ground):ground
 }
 function terrainLevel(x,s){
+ if(x>710&&x<738&&s>1569&&s<1634&&globalThis.desertVillage){const h=desertVillage.deck(x,s);if(h!=null)return h}
  if(typeof wildlands!=='undefined'&&x>1811&&x<1817&&s>1362&&s<1368){
   const h=wildlands.stairs(x,s);if(h!=null)return h
  }
@@ -3013,6 +3031,10 @@ function buildMartviliHomes(){
     for(const j of [-1,1])box(pivot,oak,-side*.411,j*.45,ajar?-.054:.054,.79,.09,.044)
    }
    if(ajar){
+    if(typeof windowInk==='function'){
+     const glass=windowInk(cottagePoint(a,wx,front-.51),a.y+1.95,1);
+     box(shell,glass,wx,1.95,front-.51,1.71,1.32,.028,'Candlelit pane')
+    }
     const linen=ink('ksani-cast',932,1350,1108,1783,.01,i%2?0xc4ad84:0x936758);
     for(const side of [-1,1])grid(details,'Gathered linen',linen,14,8,(u,v)=>{
      const reach=.17+.31*(1-v)**3+.065*sin(6*v);
@@ -3116,11 +3138,13 @@ function createElder(o){
  return r
 }
 function drawHousehold(o){
+ const reaction=globalThis.npcWeather?.units.get(o);
+ if(reaction?.state==='SLEEP_NIGHT')return;
  const r=o.rig||(o.rig=createElder(o)),t=now+o.a.i*4.1,look=sin(t*.63),pour=seaSmooth((sin(t*.89)+.54)*.74);
  r.body.position.set(o.x,o.watch?o.a.y+.04:floorLevel(o.x,o.s),-o.s);
  r.body.rotation.y=o.angle;
  const receiving=o.receiving>0&&!o.talk;
- const busy=o.work&&!o.talk&&!receiving;
+ const busy=o.work&&!o.talk&&!receiving&&!globalThis.npcWeather?.reacting(o);
  if(o.gifts&&!r.gift)r.gift=oval3(r.arms[1].hand,'Gift',paint(0xb52821),0,-.07,.075,.089,.093,.089);
  if(r.gift)r.gift.visible=receiving&&o.accepted;
  if(r.jug)r.jug.visible=busy;
@@ -3137,6 +3161,7 @@ function drawHousehold(o){
    arm.shoulder.rotation.set(.36*sin(o.stride+pi*i)*o.pace-.1,0,i?.13:-.13);
    arm.elbow.rotation.x=receiving&&i?-1.36:o.talk&&i?-.99-.28*sin(t*3):-.19
   }
+  if(reaction)npcWeather.poseRig(reaction,r);
   r.body.updateMatrixWorld(true);drawTree(r.body,true);return
  }
  const bend=o.watch?.18+.027*sin(t*1.41):.17+.25*pour;
@@ -3306,6 +3331,11 @@ function villageTick(dt,p){
   if(distance(p,a)>41)continue;
   const d=distance(o,p);
   o.talk=Math.max(0,o.talk-dt);
+  const ai=globalThis.npcWeather?.units.get(o);
+  if(ai&&!o.receiving&&!o.talk&&npcWeather.reacting(o)){
+   const d=npcWeather.step(ai,dt);o.stride+=5.4*d;o.pace=dt?d/dt:0;
+   o.work=false;o.goal=home;o.wait=0;continue
+  }
   let step=0,facing=a.dir*pi/2;
   if(o.talk>0&&d<4){
    facing=Math.atan2(p.x-o.x,o.s-p.s)
@@ -3342,7 +3372,7 @@ function villageTick(dt,p){
 function nearbyElder(p){
  if(!p||p.s<280||p.s>495||combat||p.mounted||p.eagle||p.flight||p.attack||p.dodge||p.traverse||rideTransition||p.tavern||p.launch||offshore||voyage)return;
  for(const {household:o} of martviliResidents){
-  if(distance(p,o)>2.48)continue;
+  if(distance(p,o)>2.48||globalThis.npcWeather?.units.get(o)?.state==='SLEEP_NIGHT')continue;
   const {a}=o;
   if(o.work&&o.watch&&a.dir*(p.x-a.x)>=a.d/2&&Math.abs(p.s-o.s)<1.04)return o;
   if(freeLine(p,o,.07))return o

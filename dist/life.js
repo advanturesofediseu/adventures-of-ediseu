@@ -99,7 +99,7 @@ function updateAmbient(){
  if(cascade<49)stream=.49*(1-seaSmooth(cascade/49));
  const type=player.tavern?(opts.dub===2?'':'pub'):Math.abs(x+65)<9&&s>956&&s<974?'royal':
   cascade<49?'stream':winterMix(x,s)>.5?'snow':voyage?'stream':inRoyalHall(x,s)?'royal':shore<surfRange?'surf':
-  stream>0?'stream':shadeForest(s)>.65?'forest':'';
+  stream>0?'stream':'';
  const volume=type==='stream'?stream:type==='surf'?.32*(1-seaSmooth(shore/surfRange)):.32;
  if(type===ambientKind){
   if((type==='surf'||type==='stream')&&worldAmbience&&worldAmbience.volume!==volume)worldAmbience.volume=volume;
@@ -335,6 +335,9 @@ function dockHorse(h,p){
 function mountTick(dt,p=player,h=horseState){
  if(!h)return false;
  const main=p===player;
+ if(h.state==='waiting'&&!p.mounted&&globalThis.currentWeather==='sandstorm'){
+  h.speed=0;steerYaw(h,Math.atan2(windDirection.x,-windDirection.s),dt*1.42)
+ }
  if((h.state==='coming'||h.state==='aligning')&&inCottage(p)){haltCall(h);p.whistle=0}
  p.whistle=Math.max(0,(p.whistle||0)-dt);
  if(combat){
@@ -418,6 +421,7 @@ function terrainSound(a){
  if(fortWeight(a.x,a.s)>.8||canyonWeight(a.s)>.5&&Math.abs(a.x-riverX(a.s))<27)return 'stone';
  if(a.x<shoreX(a.s)+20)return 'gravel';
  if(polarPool(a.x,a.s)||typeof wildlands!=='undefined'&&wildlands.wet(a.x,a.s))return 'water';
+ if(a.x>304&&a.s>1040&&a.x<1582)return 'gravel';
  if(winterMix(a.x,a.s)>.35)return 'snow';
  return shadeForest(a.s)>.5?'forest':'grass'
 }
@@ -544,7 +548,7 @@ function townStep(a,dt,crowd){
   let angle=d<6?Math.atan2(a.x-player.x,player.s-a.s):pi;
   steerYaw(a,angle,dt*2.05);return
  }
- let n=a.variant,loop=schedules[n],night=cos(now*.0046)<-.25;
+ let n=a.variant,loop=schedules[n],night=globalThis.isNight??(cos(now*.0046)<-.25);
  a.pause=Math.max(0,(a.pause||0)-dt);
  const guard=a.role.toLowerCase().includes('guard')||a.role==='Watchman',senior=n===5||n===7;
  if(!crowd)crowd=gatherCrowd();
@@ -596,6 +600,17 @@ function lifeTick(dt){
  if(!combat)for(let a of folk)townStep(a,dt,crowd);
  for(let a of wild){
  const d2=(a.x-player.x)**2+(a.s-player.s)**2;if(d2>42*42)continue;
+ const refuge=globalThis.npcWeather?.units.get(a);
+ if(refuge?.action==='trees'&&!a.joy){
+  const q=refuge.goal,dx=q.x-a.x,ds=q.s-a.s,len=Math.hypot(dx,ds),step=Math.min(len,dt*2.8);
+  if(len>.13&&refuge.state!=='HUDDLE'){
+   const x=a.x,s=a.s;move(a,dx/len*step,ds/len*step);
+   a.speed=step/(dt||1);a.stride=(a.stride||0)+step*9;
+   steerYaw(a,Math.atan2(-dx,ds),dt*5);
+   if(Math.hypot(a.x-x,a.s-s)<step*.05)npcWeather.arrive(refuge)
+  }else{a.speed=0;npcWeather.arrive(refuge)}
+  continue
+ }
  if(typeof isForestFox==='function'&&isForestFox(a)&&foxTick(a,d2,dt))continue;
  let wander=now*.16+a.phase,homeD=Math.hypot(a.homeX-a.x,a.homeS-a.s);
  let flee=d2<7*7&&homeD<19&&(!(typeof isForestFox==='function'&&isForestFox(a))||combat||player.mounted||player.attack),rest=!flee&&homeD<6&&cos(wander)>.57;
@@ -851,6 +866,7 @@ function drawParkedHorse(h){
  r.g.position.set(h.x,plane.y,-h.s);r.g.rotation.set(plane.pitch,pi+h.angle,plane.roll,'YXZ');r.g.updateMatrixWorld();actorTier=gpu?0:2;drawTree(r.g,true,0);drawSteed(r);actorTier=0
 }
 function drawLife(dt){
+ if(typeof drawCaravans==='function')drawCaravans();
  if(typeof woodYard!=='undefined')woodYard.draw();
  if(typeof headwaters!=='undefined'){headwaters.draw();snowVillage.draw();if(typeof household!=="undefined")household.draw()}
  if(typeof treasure!=='undefined'&&!player.tavern)treasure.draw();
@@ -866,7 +882,7 @@ function drawLife(dt){
  for(let a of wild){
  let p=locationOf(a,viewLife3);if(p.s<.3||p.s>24||Math.abs(p.x)>p.s*.85)continue;
  if(typeof isForestFox==='function'&&isForestFox(a)){drawTree(poseFox(a).g,true);continue}
- let r=a.rig??=littleCreature(a);let stride=a.stride||0;
+ let r=a.rig??=littleCreature(a);r.g.scale.y=globalThis.npcWeather?.units.get(a)?.state==='HUDDLE'?.72:1;let stride=a.stride||0;
  r.g.position.set(a.x,altitude(a.x,a.s)+Math.abs(sin(stride))*.07*Math.min(1,a.speed),-a.s);r.g.rotation.y=pi+a.angle;
  r.head.rotation.y=.22*sin(now*1.3+a.phase);r.tail.rotation.y=.35*sin(now*3+a.phase);
  r.legs.forEach((l,i)=>l.rotation.x=.58*sin(stride+(i%2===0?0:pi)+(i>1?pi:0))*Math.min(1,a.speed));r.g.updateMatrixWorld();actorTier=gpu?0:2;drawTree(r.g,true,0);actorTier=0
@@ -1394,6 +1410,9 @@ function pastureTick(elapsed){
   const a=pastures[i];
   const d2=(a.x-player.x)**2+(a.s-player.s)**2,close=d2<3.2**2;
   let dt=elapsed;
+  if(globalThis.npcWeather?.units.get(a)?.action==='rump'){
+   steerYaw(a,Math.atan2(windDirection.x,-windDirection.s),dt*1.43);a.speed=0;continue
+  }
   const mate=!a.mother&&i%2===0&&pastures[i+1];
   // Pairs that graze together may later be joined by one foal.
   if(mate&&!mate.mother&&!a.foal&&pastures.length<wildCapacity){

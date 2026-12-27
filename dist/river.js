@@ -170,8 +170,9 @@ const riverTour=(()=>{
   const a=boat.s-bend;
   if(a>39||a< -14||typeof riverAnimals==='undefined')return;
   const t=voyage.bank.time;
-  const inwards=seaSmooth((a-15)/18),retreat=seaSmooth((-a-1)/12);
-  const x=center(bend)-5.02,drink=seaSmooth((18-a)/4)*(1-seaSmooth(-a/3));
+  const cover=t<0?(globalThis.npcWeather?.cover||0):0;
+  const inwards=Math.max(cover,seaSmooth((a-15)/18)),retreat=seaSmooth((-a-1)/12);
+  const x=center(bend)-5.02,drink=(1-cover)*seaSmooth((18-a)/4)*(1-seaSmooth(-a/3));
   const drag=seaSmooth((t-1.83)/2.82),fall=seaSmooth((t-1.26)/.57);
   if(!thicket){
    const stand=joint(null,'Riverside firs');
@@ -189,7 +190,7 @@ const riverTour=(()=>{
    riverAnimals.pose(stag,now*2+dx*3,walking,drink*(1-fall),fall,0);
    const tilt=.42*drink*(1-fall);
    stag.root.rotation.set(tilt,pi/2+pi*seaSmooth(-a/2)*(t<0?1:0),0,'YXZ');
-   stag.root.position.set(dx,floorLevel(dx,bend),-bend);
+   stag.root.position.set(dx,floorLevel(dx,bend),-bend);stag.root.scale.y=1-.22*cover;
    stag.root.updateMatrixWorld(true);
    if(drink>0&&fall===0){
     const muzzle=hold.setFromMatrixPosition(stag.nose.matrixWorld);

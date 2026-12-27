@@ -65,6 +65,7 @@ function snowyMesh(j,lod,v){
 const roofs=[];
 function snowHouse(id,x,s,w,d,h,kind='house'){
  const g=joint(null,id),y=altitude(x,s);
+ const pane=typeof windowInk==='function'&&h>3.1?windowInk({x,s:s-d/2-.21},y+h-1.38,5):litGlass;
  const wall=kind==='tower'?ink('grove',128,525,210,825,.03,0xbeb8b4):ink('colchis',649,648,1230,1230,.04,0xa6a3a1);
  const piece=(m,a,b,c,W,H,D,t=1)=>block3(g,id,m,a,b,c,W,H,D,t);
  let vault=kind==='rail',tower=kind==='tower';
@@ -98,7 +99,7 @@ function snowHouse(id,x,s,w,d,h,kind='house'){
     let u=len*.29*i;
     if(h>3.1){
      block3(f,'Shutter',blackIron,u,h-1.44,z+.04,.67,1.23,.12);
-     block3(f,'Amber window',litGlass,u,h-1.38,z+.11,.45,.85,.05);
+     block3(f,'Amber window',pane,u,h-1.38,z+.11,.45,.85,.05);
      block3(f,'Mullion',wood3,u,h-1.4,z+.15,.073,.92,.043);
      block3(f,'Sill',snowCap,u,h-1.95,z+.09,.8,.13,.31)
     }
@@ -179,45 +180,11 @@ function buildWinter(){
  }
  for(let [x,s] of [[-139,779],[-139,787],[-157,779],[-177,787],[-197,787],[12,751],[-49,769],[-100,756]])lamps.push({x,s})
 }
-// Seeded snow trajectories stay in sync with the wind. Precompute the
-// time-invariant phase terms and batch the tiny flakes into three paths.
-const snowfall=[];
-function snowLayer(layer){
- const flakes=Array.from({length:[380,193,60][layer]},(_,i)=>({
-  v:.067+.041*layer+.016*sin(i*13),r:.86+.31*sin(i*43),
-  x:i*.75232+.14*sin(i*3.619),y:i*.38197+.18*sin(i*4.173)+layer*.317
- }));
- return {color:['#d6e7f3','#ffffff','#f7fcff'][layer],flakes}
-}
 function winterWeather(){
  let f=winterMix(viewX,viewS);if(f<=.001)return;
  ctx.save();
  // Layers move at different speeds with the wind and camera yaw.
  if(viewS>956&&viewS<974&&Math.abs(viewX+65)<8.5||viewX> -42&&viewX< -8&&Math.abs(viewS-950)<3){ctx.restore();return}
- let gust=.5+.5*sin(now*.19+sin(now*.3)),squall=player?.winter===5?.24+.46*gust:.55+.42*gust;
- // Quiet intervals alternate with snowfall at the Arctic lakes.
- if(viewS>1040&&viewX<=304&&typeof household!=='undefined')squall*=household.snow();
- let a=Math.atan2(V,U);
- if(viewS>991&&typeof polarWind==='function')polarWind(polarMix(viewX,viewS),a);
- for(let layer=0;layer<3;layer++){
-  let size=Math.max(.73,H*(.00094+layer*.00124)),n=(layer===0?380:layer===1?193:60)*squall;
-  const {color,flakes}=snowfall[layer]??=snowLayer(layer);
-  ctx.fillStyle=color;ctx.beginPath();
-  ctx.globalAlpha=f*(layer===2?.58:.81);
-  const drift=.04*gust-a*2/Math.PI;
-  for(let i=0;i<n;i++){
-   const flake=flakes[i],t=now*flake.v,r=size*flake.r;
-   const y=((flake.y+t)%1)*H;
-   const x=((flake.x+t*.51+.055*sin(now*.72+layer+i*4)+drift)%1+1)%1*W;
-   if(r<1.2)ctx.rect(x-.69*r,y-.79*r,1.38*r,1.58*r);
-   else{
-    ctx.moveTo(x-.49*r,y-.87*r);ctx.lineTo(x+.27*r,y-.77*r);
-    ctx.lineTo(x+.76*r,y+.14*r);ctx.lineTo(x+.49*r,y+.87*r);
-    ctx.lineTo(x-.27*r,y+.77*r);ctx.lineTo(x-.76*r,y-.14*r);ctx.closePath()
-   }
-  }
-  ctx.fill()
- }
  ctx.globalCompositeOperation='screen';ctx.globalAlpha=1;
  for(let i=0;i<snowFires.length;i++){
   if((player?.winter||0)<[2,4,5][i])continue;
@@ -793,16 +760,6 @@ function crownWeather(){
  if(mode!=='play')return;
  let p=player,snow=winterMix(p.x,p.s)>.5;
  ctx.save();
- if(snow&&p.s>822&&p.s<910){
-  let gust=clamp(.42+.67*sin(now*.19),0,1);
-  ctx.globalAlpha=.19*gust;ctx.fillStyle='#d1eef7';ctx.fillRect(0,0,W,H);
-  ctx.globalAlpha=.52*gust;ctx.strokeStyle='#e4f7ff';ctx.beginPath();
-  for(let i=0;i<94;i++){
-   let x=W*((i*.31417+now*.75)%1),y=H*((i*.387+now*.18)%1);
-   ctx.moveTo(x,y);ctx.lineTo(x+W*.021,y+H*.005)
-  }
-  ctx.stroke()
- }
  if(snow)for(let a of [player,saba]){
   if(!a?.mounted||distance(a,p)>14)continue;
   let v=project({x:a.x-1.54*sin(a.angle),s:a.s+1.54*cos(a.angle)},1.61+(a.flight?.y-floorLevel(a.x,a.s)||0));
@@ -833,19 +790,23 @@ function leaveTracks(a){
  a.strideAt=a.odometer||0;
  let side=a.trackSide=-(a.trackSide||1),gap=side*(a.mounted?.193:.123);
  let x=a.x+gap*cos(a.angle),s=a.s+gap*sin(a.angle);
- snowTracks[trackIndex++%84]={x,s,angle:a.angle,time:now,mounted:a.mounted,y:floorLevel(x,s)+.035}
+ const idx=trackIndex++%84,o=snowTracks[idx]??={};
+ o.x=x;o.s=s;o.angle=a.angle;o.time=now;o.mounted=a.mounted;o.y=floorLevel(x,s)+.035;
+ o.sand=x>304&&x<2221&&s>1040;
+ o.snow=!o.sand&&winterMix(x,s)>.5
 }
 function drawTracks(){
  if(!trackStamp){
   trackStamp=joint(null,'Trail');
   oval3(trackStamp,'Print',paint(0x778996),0,0,0,.085,.013,.14,7,4);
+  oval3(trackStamp,'Sand',paint(0xa47643),0,0,0,.079,.011,.134,7,4);
   oval3(trackStamp,'Mud',paint(0x57412d),0,0,0,.085,.012,.14,7,4)
  }
  for(let o of snowTracks){
   if(now-o.time>28||distance(player,o)>18||locationOf(o,viewWinter0).s<.3)continue;
-  let snow=o.s>710;
-  trackStamp.children[0].visible=snow;trackStamp.children[1].visible=!snow;
-  trackStamp.scale.set(o.mounted?1.23:.8,1,o.mounted?.71:1);
+  const fade=o.sand?1-seaSmooth((now-o.time)/9):1;if(fade<=.005)continue;
+  trackStamp.children[0].visible=o.snow;trackStamp.children[1].visible=o.sand;trackStamp.children[2].visible=!o.snow&&!o.sand;
+  trackStamp.scale.set((o.mounted?1.23:.8)*fade,1,(o.mounted?.71:1)*fade);
   trackStamp.position.set(o.x,o.y,-o.s);trackStamp.rotation.y=o.angle;
   trackStamp.updateMatrixWorld();drawTree(trackStamp)
  }

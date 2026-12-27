@@ -73,6 +73,17 @@ const woodYard=(()=>{
   if(Math.abs(player.x-rack.x)>90||Math.abs(player.s-rack.s)>96)return;
   for(const b of trees)if(b.age<60)b.age+=dt;
   a.t+=dt;a.step=0;
+  const ai=globalThis.npcWeather?.units.get(a);
+  if(ai&&npcWeather.reacting(a)){
+   const step=npcWeather.step(ai,dt);
+   a.step=step/(dt||1);a.phase+=step*4;a.t=0;
+   if(a.mode!=='shelter'){a.savedTask=a.mode;a.mode='shelter'}
+   return
+  }
+  if(a.mode==='shelter'){
+   if(a.savedTask==='fell'){trees[a.index].fall=1;trees[a.index].age=0}
+   begin(a.load?'stack':'wait')
+  }
   const b=trees[a.index];
   switch(a.mode){
    case 'wait':
@@ -147,6 +158,12 @@ const woodYard=(()=>{
    leg.ankle.rotation.x=-leg.hip.rotation.x-leg.knee.rotation.x;
    arm.shoulder.rotation.set(chop?(i?-.4+.26*hit:-2.52+1.89*hit):i&&a.load?-1.62:.64*dir*stride-.14-bend,0,chop?(i?.24:.25):.16*dir);
    arm.elbow.rotation.x=chop?(i?-.85:-.53+.45*hit):i&&a.load?-1.32:-.28-.38*run
+  }
+  const ai=globalThis.npcWeather?.units.get(a);
+  if(ai){
+   npcWeather.poseRig(ai,r);r.axe.visible=ai.action!=='sleep';
+   if(ai.state==='SLEEP_NIGHT')return;
+   if(ai.state==='SHELTERED')r.arms[1].elbow.rotation.x+=.32*sin(now*4.4)
   }
   r.body.updateMatrixWorld();drawTree(r.body,true)
  }

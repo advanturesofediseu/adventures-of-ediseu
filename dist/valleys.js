@@ -757,15 +757,16 @@ const wildlands=(()=>{
     const X=cx+u,S=cs+v,a=joint(null,'Elderspire hamlet');
     block3(a,'Stone footing',ashlar,0,-.18,0,7.7,1.68,5.7);
     block3(a,'Plastered walls',paint(0xcbb290),0,h*.5,0,7.4,h,5.4);
+    const pane=typeof windowInk==='function'?windowInk({x:X,s:S-2.9},terrainLevel(X,S)+1.92,1):litGlass;
     for(const i of [-1,1]){
      for(const k of [-1,1]){
       block3(a,'Shutters',wood3,2.21*i,1.92,2.72*k,1.14,1.28,.15);
-      block3(a,'Warm pane',litGlass,2.21*i,1.92,2.81*k,.74,.98,.08);
+      block3(a,'Warm pane',pane,2.21*i,1.92,2.81*k,.74,.98,.08);
       block3(a,'Upright',bark3,3.59*i,h*.5,2.64*k,.28,h,.28)
      }
      block3(a,'Side beam',wood3,3.73*i,h-.16,0,.2,.27,5.6);
      block3(a,'Shutters',wood3,3.74*i,1.91,0,.17,1.65,1.77);
-     block3(a,'Warm pane',litGlass,3.84*i,1.91,0,.09,1.35,1.03);
+     block3(a,'Warm pane',pane,3.84*i,1.91,0,.09,1.35,1.03);
      block3(a,'Oak entry',wood3,0,1.22,i*2.76,1.56,2.5,.17);
      block3(a,'Lintel',bark3,0,2.54,i*2.81,1.96,.19,.23)
     }

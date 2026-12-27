@@ -19,7 +19,7 @@ const household=(()=>{
  const kids=['Semi','Qami','Iapheti'].map((name,i)=>({name,ka:['სემი','ქამი','იაფეთი'][i],baby:true,index:i}));
  let elapsed=0,clock=0,arrived=false,shelter=false,broth=0,nextHum=0,nextLaugh=0,storyEnd=0,flute=false;
  // A short squall every two minutes, driven by the same clock as the flakes.
- const snow=()=>seaSmooth((Math.cos(now*pi/60+1.75)-.48)/.3);
+ const snow=()=>globalThis.weatherManager?.snow??seaSmooth((Math.cos(now*pi/60+1.75)-.48)/.3);
  const observing=p=>p.s>1740&&snowVillage.coves.some(c=>distance(p,c)<40)||Math.abs(p.s-fire.s)<23&&Math.abs(p.x-fire.x)<23&&distance(p,fire)<13;
  const obstacles=[[fire,1.14],[pos(69.75,1451.32),.74],[pos(69.96,1443.57),.75],[pos(64,1439),.36]];
  // The mapped courtyard is between the four entrance tunnels. Route around the
@@ -164,7 +164,7 @@ const household=(()=>{
  function walk(a,dt){
   let b=a.path[0],moving=b&&a.greet<=0;
   const escort=a.escort||a.rescue;
-  const speed=a.home?1.28+1.14*a.swim:bedtime?(a.baby?1.03:1.34):escort?(a.rescue&&!a.rescue.back?1.98:.97):a.baby?.75:1.23;
+  const speed=(globalThis.isNight?.81:1)*(a.home?1.28+1.14*a.swim:bedtime?(a.baby?1.03:1.34):escort?(a.rescue&&!a.rescue.back?1.98:.97):a.baby?.75:1.23);
   if(a.rescue?.back&&distance(a,a.rescue.k)>1.1&&a.rescue.k.path.length)moving=false;
   const face=moving?b:a.greet>0?player:a.escort||a.rescue?.k||a.look;
   if(face){
@@ -398,11 +398,15 @@ const household=(()=>{
   for(const a of visitors){
    a.lag+=dt;
    if(a.lag>=.05||Math.abs(player.s-a.s)<55){
-    moveNeighbor(a,a.lag,nightMix>.43);a.lag=0
+    const ai=globalThis.npcWeather?.units.get(a);
+    moveNeighbor(a,a.lag,ai?ai.action==='hearth'||ai.action==='rescue':nightMix>.43);
+    if(ai&&a.task==='sleep')npcWeather.arrive(ai);a.lag=0
    }
   }
   clock+=dt;broth=Math.max(0,broth-dt);
-  const gather=snow()>.03||nightMix>.43;
+  const refuge=globalThis.npcWeather?.units.get(adults[0]);
+  const indoors=refuge?refuge.action==='rescue'||refuge.action==='hearth':nightMix>.43;
+  const gather=refuge?indoors:snow()>.03||nightMix>.43;
   if(gather!==shelter&&!bedtime){
    shelter=gather;
    if(gather)tellStory();
@@ -413,7 +417,13 @@ const household=(()=>{
    if(elapsed>89.99999){elapsed=90;arrive(true)}
   }
   if(distance(player,fire)>94&&!bedtime)return;
-  if((bedtime||nightMix>.43)&&nightRoutine(dt,nightMix>.43))return;
+  if((bedtime||indoors)&&nightRoutine(dt,indoors)){
+   if(refuge&&bedtime==='sleep'){
+    for(const a of adults)npcWeather.arrive(npcWeather.units.get(a));
+    for(const a of kids)npcWeather.arrive(npcWeather.units.get(a))
+   }
+   return
+  }
   const music=!!concert?.started;
   if(music&&!flute&&arrived)for(const k of kids)if(!k.escort)assign(k,'clap');
   flute=music;

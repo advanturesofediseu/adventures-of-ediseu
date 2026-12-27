@@ -71,6 +71,12 @@ function drawGeometry(object,actor,hurt){
  ambientR=(tint>>16)/255*k*(1-darkness*(actor?.24:.45)+hurt*.92);
  ambientG=(tint>>8&255)/255*k*(1-darkness*(actor?.136:.29));
  ambientB=(tint&255)/255*k*(1.02+darkness*(actor?.1:.013));
+ const env=globalThis.weatherManager,dir=env?.light;
+ if(env){
+  const c=env.sky,day=env.keyPower,wet=landPass?1-env.rain*.18:1;
+  ambientR*=wet*(.44+.43*c[3]+.22*c[0]*day);ambientG*=wet*(.44+.43*c[4]+.22*c[1]*day);ambientB*=wet*(.44+.43*c[5]+.22*c[2]*day);
+  if(info.candle){ambientR+=.49*info.candle;ambientG+=.21*info.candle}
+ }
  let count=xyz.length/3;if(verts.length<(count+6)*7)verts=new Float32Array((count+6)*7);
  const b=verts,offsetX=m[12]-viewX,offsetS=-m[14]-viewS,offsetY=cam.y-m[13];
  const sx=1/Math.hypot(m[0],m[1],m[2]),sy=1/Math.hypot(m[4],m[5],m[6]),sz=1/Math.hypot(m[8],m[9],m[10]);
@@ -89,10 +95,10 @@ function drawGeometry(object,actor,hurt){
  let inv=1/Math.max(.14,dist),px=W*.5+F*side*inv;
  b[d]=px;b[d+1]=cam.hz+F*Y*inv;b[d+2]=inv;b[d+3]=uv[2*n]*w*inv;b[d+4]=uv[2*n+1]*h*inv;b[d+6]=dist;
  if(b[d+1]<0)top++;if(b[d+1]>H)bottom++;if(px<0)left++;if(px>=W)right++;if(dist>.14)front++;
- if(info.source==='ground'||mountainPass){b[d+5]=.83-.4*normal[a]+.23*normal[a+2]+.16*normal[a+1];continue}
+ if(info.source==='ground'||mountainPass){b[d+5]=dir?.79+.37*env.keyPower*(dir[0]*normal[a]+dir[1]*normal[a+1]+dir[2]*normal[a+2]):.83-.4*normal[a]+.23*normal[a+2]+.16*normal[a+1];continue}
  x=normal[a];y=normal[a+1];z=normal[a+2];
  const nx=x*ax+y*bx+z*cx,ny=x*ay+y*by+z*cy,nz=x*az+y*bz+z*cz;
- let sun=-.626*nx+.692*ny+.36*nz,view=nz*U-nx*V;
+ let sun=dir?(nx*dir[0]+ny*dir[1]+nz*dir[2])*env.keyPower:-.626*nx+.692*ny+.36*nz,view=nz*U-nx*V;
  let rim=Math.max(0,1-Math.abs(view)),spec=Math.max(0,view*.86+ny*.38-nx*.32);
  spec=Math.min(1,spec);let sixth=spec*spec*spec;sixth*=sixth;
  let value=(actor?.703:.689)+.39*Math.max(sun,0)+.153*ny+.16*Math.max(view,0)+.196*rim*rim+gloss*(.12+.48*sixth*sixth+.07*rim);
@@ -260,7 +266,7 @@ function rasterTri(b,i,j,k){
    const dry=Math.abs(S-1430-.39*(X-930)-34*sin(.021*X)-9*(sin(S*.016)+.46*cos(X*.039+S*.026)));
    const shadow=.76+.24*seaSmooth((dry-2)/8);
    const relief=patch*.29+grit*.176+(d<48?8*sand*sin(X*4.2+S*2.8+2*sin(S*.74))*(1-seaSmooth((d-12)/36)):0);
-   const ice=Math.max(frost,(1-warm)*seaSmooth((patch-13)/69));
+   const ice=frost*(1-seaSmooth((X-304)/47));
    const rock=(slate&255)*.31+10*sin(Y*2.2);
    const soil=1-ice,flat=soil*(1-exposed),crag=soil*exposed;
    r+=edge*(shadow*(flat*(138+36*warm+65*sand+relief)+crag*(74+82*warm+rock)+ice*217)-r);
@@ -353,12 +359,12 @@ const mireHaze=Float32Array.from({length:512},(_,i)=>1-Math.exp(-i*.008));
 const landFog=new Uint8Array(1501),vistaFog=new Uint8Array(1501);
 const hazeLUT=new Int32Array(2048),fogTables=[new Int32Array(2048),new Int32Array(2048)],fogKeys=[-1,-1];
 function setHaze(hero=false){
- const i=+hero,key=Math.round(darkness*500);
+ const i=+hero,fog=globalThis.weatherManager?.fogDensity||0,key=Math.round(darkness*500)+Math.round(fog*5000)*1000;
  if(!hero&&fogKeys[0]!==key)for(let d=0;d<=1500;d++){
-  vistaFog[d]=255*(1-Math.exp(-d*(.00079+darkness*.005))*(1-seaSmooth((d-1120)/370)));
-  landFog[d]=255*(1-Math.exp(-d*(.00105+darkness*.0048))*(1-seaSmooth((d-1070)/420)));
+  vistaFog[d]=255*(1-Math.exp(-d*(.00079+darkness*.005+fog))*(1-seaSmooth((d-1120)/370)));
+  landFog[d]=255*(1-Math.exp(-d*(.00105+darkness*.0048+fog))*(1-seaSmooth((d-1070)/420)));
  }
  if(fogKeys[i]===key){hazeLUT.set(fogTables[i]);return}
- for(let j=0;j<hazeLUT.length;j++)hazeLUT[j]=256*(1-Math.exp(-Math.max(0,j/12-(hero?8:3.5))*(hero?.004+darkness*.018:.003+darkness*.028)))|0
+ for(let j=0;j<hazeLUT.length;j++)hazeLUT[j]=256*(1-Math.exp(-Math.max(0,j/12-(hero?8:3.5))*(fog+(hero?.004+darkness*.018:.003+darkness*.028))))|0
  fogTables[i].set(hazeLUT);fogKeys[i]=key
 }

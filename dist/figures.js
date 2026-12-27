@@ -1190,10 +1190,15 @@ function horsePose(h,phase,speed,t,rider=null){
  const reach=run*Math.min(.61,horseStride(speed)*contact*.5);
  let nod=.029*sin(t*1.34)+run*((1-gallop)*.061*cos(2*phase)+.127*gallop*cos(lead));
  h.neck.rotation.x=nod-.135*alert+.011*breath;h.head.rotation.x=-.498-.54*nod+.084*alert;
+ const ai=globalThis.npcWeather;
+ if(ai){
+  const u=ai.clock-ai.shakeAt;
+  h.head.rotation.y=u>=0&&u<.93?.23*sin(31*u)*sin(pi*u/.93):0
+ }
  if(h.ears){
   h.ears.forEach((ear,i)=>{
    let flick=Math.max(0,sin(t*2.2+i*2.9))**12;
-   ear.rotation.set(-.19*alert+.31*flick,.1*sin(t*1.2+i), (i?1:-1)*(.26*flick+.06*resting))
+   ear.rotation.set((globalThis.currentWeather==='sandstorm'?-1.03:0)-.19*alert+.31*flick,.1*sin(t*1.2+i), (i?1:-1)*(.26*flick+.06*resting))
   });
   h.crest.rotation.set(.06*run*sin(phase-.7),0,.044*sin(t*2.1)+run*.145*sin(phase-.43))
  }

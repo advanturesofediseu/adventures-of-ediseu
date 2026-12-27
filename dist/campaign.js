@@ -80,17 +80,17 @@ function soundMix(){
  const battle=!menuMusic&&combat;
  for(const name in library){
   let level=0;
-  if(name==='wind')level=hall?.03:ambientKind==='snow'?.38:.14;
-  else if(opts.music){
+  if(opts.music){
    if(name==='drums')level=battle?.36:0;
    if(name==='royal')level=hall?.29:0;
    if(name==='ossetian-tunes')level=(hall?0:battle?.07:.25)*ambientGain;
   }
-  if(concert?.started&&name!=='wind')level*=.08;
+  if(concert?.started)level*=.08;
   if(mode==='story')level*=.46;
   library[name].volume=opts.sound?level:0
  }
  if(voice)voice.muted=!opts.sound||opts.dub===2;
+ globalThis.audioEngine?.setEnabled(opts.sound&&mode==='play'&&!document.hidden);
  if(mix)mix.gain.value=opts.sound?.32:0;
  $('sound').classList.toggle('mute',!opts.sound);
  persistOptions()
@@ -98,13 +98,14 @@ function soundMix(){
 function listen(){
  if(!begun){begun=true;
  if(window.AudioContext){ac=new AudioContext();mix=ac.createGain();mix.connect(ac.destination)}
- for(const k of ['ossetian-tunes','wind','drums','royal']){
+ for(const k of ['ossetian-tunes','drums','royal']){
   const a=library[k]=new Audio('audio/'+k+'.mp3');
   a.loop=true;
   a.volume=0;a.play().catch(()=>{})
  }
  soundMix()}
- if(ac?.state==='suspended')ac.resume()
+ if(globalThis.audioEngine)audioEngine.init(ac);
+ else if(ac?.state==='suspended')ac.resume()
 }
 function silence(){if(voice)voice.pause();voice=null;barkTime=0;$('bark').hidden=true}
 function playLine(i){
@@ -2134,6 +2135,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>delete keys[e.code]);addEventListener('blur',()=>{drag=null;keys={};if(mode==='play')menu('pause')})
 addEventListener('pagehide',()=>{if(mode==='play')checkpoint()});
 document.addEventListener('visibilitychange',()=>{
+ globalThis.audioEngine?.setEnabled(!document.hidden&&mode==='play'&&opts.sound);
  last=0;fpsCount=fpsTime=0;
  for(let a of [...Object.values(library),voice,concert?.started&&fluteTrack].filter(Boolean)){if(document.hidden)a.pause();else if(a!==voice||!a.ended)a.play().catch(()=>{})}});
 addEventListener('contextmenu',e=>e.preventDefault());
@@ -2198,6 +2200,7 @@ function animate(t){
  if(resumed)simulationDebt=0;
  const releasePad=typeof pollPad==="function"?pollPad(dt):null;
  if(mode==='play'){
+  if(typeof tickEnvironment==='function'&&player)tickEnvironment(dt,player);
   if(resumed){fpsCount=0;fpsTime=0}
   else{
    fpsCount++;fpsTime+=raw;
