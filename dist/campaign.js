@@ -60,7 +60,7 @@ function restTick(dt,p){
 }
 
 let lastSavedOptions='';
-// Preserve the 60% mix and the original loudness trim for Ossetian Tunes.
+// Match the shared theme level in Siege, including the 60% music trim.
 const ambientGain=.60*10**(-2.8/20);
 function persistOptions(){
  const key=JSON.stringify(opts);
@@ -83,7 +83,7 @@ function soundMix(){
   if(opts.music){
    if(name==='drums')level=battle?.36:0;
    if(name==='royal')level=hall?.29:0;
-   if(name==='ossetian-tunes')level=(hall?0:battle?.07:.25)*ambientGain;
+   if(name==='megruli-nana-remix')level=(hall?0:battle?.07:.25)*ambientGain;
   }
   if(concert?.started)level*=.08;
   if(mode==='story')level*=.46;
@@ -98,7 +98,7 @@ function soundMix(){
 function listen(){
  if(!begun){begun=true;
  if(window.AudioContext){ac=new AudioContext();mix=ac.createGain();mix.connect(ac.destination)}
- for(const k of ['ossetian-tunes','drums','royal']){
+ for(const k of ['megruli-nana-remix','drums','royal']){
   const a=library[k]=new Audio('audio/'+k+'.mp3');
   a.loop=true;
   a.volume=0;a.play().catch(()=>{})

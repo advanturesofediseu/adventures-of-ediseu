@@ -9,7 +9,7 @@ function listen(){
  ac=new AudioContext();mix=ac.createGain();mix.connect(ac.destination);mix.gain.value=opts.sound?.34:0;
  }
  if(!background){
-  background=new Audio('audio/ossetian-tunes.mp3');
+  background=new Audio('audio/megruli-nana-remix.mp3');
   background.loop=true;
   background.volume=.25*.60*10**(-2.8/20);
   syncBackground()
