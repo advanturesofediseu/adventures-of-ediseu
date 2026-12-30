@@ -26,7 +26,7 @@ function updateVoices(){
  for(const [channel,v] of positionalVoices){
   if(channel.ended||channel.paused){positionalVoices.delete(channel);continue}
   const {at,range,level}=v.source;
-  v.write(player.tavern?0:level*nearGain(at,range),soundPan(at))
+  v.write(player.tavern?0:level*(opts.fxGain??1)*nearGain(at,range),soundPan(at))
  }
 }
 function nearGain(at,range){
@@ -45,6 +45,7 @@ function localSound(at,name,level,range,rate=1,pan=0){
 }
 function effect(name,volume=.6,rate=1,pan=0,source=null){
  if(!opts.sound||!begun)return;
+ volume*=opts.fxGain??1;
  const clip=effectCache.get(name);
  if(clip&&ac?.state==='running'){
   const src=ac.createBufferSource(),gain=ac.createGain(),stereo=(pan||source)&&ac.createStereoPanner?.();
@@ -98,7 +99,7 @@ function updateAmbient(){
  }
  if(cascade<49)stream=.49*(1-seaSmooth(cascade/49));
  const type=player.tavern?(opts.dub===2?'':'pub'):Math.abs(x+65)<9&&s>956&&s<974?'royal':
-  cascade<49?'stream':winterMix(x,s)>.5?'snow':voyage?'stream':inRoyalHall(x,s)?'royal':shore<surfRange?'surf':
+  cascade<49?'stream':winterMix(x,s)>.5?'snow':voyage?'stream':typeof kingPalace!=='undefined'&&kingPalace.inside(x,s)?'royal':shore<surfRange?'surf':
   stream>0?'stream':'';
  const volume=type==='stream'?stream:type==='surf'?.32*(1-seaSmooth(shore/surfRange)):.32;
  if(type===ambientKind){
@@ -112,11 +113,12 @@ function updateAmbient(){
  }
 }
 function resetLife(){
+ if(typeof fieldWildlife!=='undefined')fieldWildlife.reset();
  if(typeof resetPolarLife==='function')resetPolarLife();
  if(typeof resetBirds==='function')resetBirds();
  createVisitors();planTradeRoutes();
  horseState={x:player.x+1.8*cos(player.angle),s:player.s-2,angle:player.angle,phase:0,speed:0,state:player.mounted?'ridden':'waiting',rig:null};
- if(!player.mounted&&inRoyalHall(player.x,player.s)){horseState.x=-106;horseState.s=86;horseState.angle=0}
+ if(!player.mounted&&inRoyalHall(player.x,player.s)){horseState.x=-336;horseState.s=118;horseState.angle=0}
  if(!player.mounted&&!inRoyalHall(player.x,player.s)&&(palaceGround(horseState.x,horseState.s)||!clearPoint(horseState.x,horseState.s,.7,obstaclesNear(player.x,player.s,6))))parkHorse(horseState,player);
  if(!player.mounted)hitchOutside(horseState,player,-1);
  if(!player.mounted&&inAudience(player.x,player.s))Object.assign(horseState,{x:-69,s:952,angle:0});
@@ -126,10 +128,10 @@ function resetLife(){
  ['Giorgi','გიორგი',5,8,'Stable keeper','მეჯინიბე',touch?'Tap Ride beside your horse to mount, or from farther away to call it.':'Press E beside your horse to mount, or from farther away to call it.',touch?'ცხენთან შეეხე „ცხენს“ შესაჯდომად, შორიდან კი მის დასაძახებლად.':'ახლოს E ღილაკით ცხენზე შეჯდები, შორიდან კი დაუძახებ.'],
  ['Tamar','თამარი',-12,35,'Healer','მკურნალი','The old seals still hold a secret. Take a remedy for the journey.','ძველი ბეჭდები საიდუმლოს ინახავს. წამალი წაიღე.'],
  ['Lado','ლადო',18,65,'Watchman','გუშაგი','The watchtower road is dangerous. Keep your blade ready.','კოშკის გზა საშიშია. მზად იყავი.'],
- ['Davit','დავითი',-105,62,'Royal guard','სამეფო მცველი','Welcome to Ksani. Keep the peace within these walls.','კეთილი იყოს შენი მობრძანება ქსანში.'],
- ['Mariam','მარიამი',-111,76,'Merchant','ვაჭარი','The market is open. Take a remedy before the long journey.','ბაზარი ღიაა. წამალი წაიღე.'],
- ['Ilia','ილია',-96,85,'Court noble','დიდებული','Old stories tell of a prison beneath the mountains.','ძველი ამბები მთის ქვეშ საპყრობილეზე მოგვითხრობს.'],
- ['Nika','ნიკა',-102,88,'Royal guard','სამეფო მცველი','The path west leads into the forests of Colchis.','დასავლეთის გზა კოლხეთის ტყეში მიდის.'],
+ ['Davit','დავითი',-280,105,'Royal guard','სამეფო მცველი','Welcome to Gonio. Keep the peace within these walls.','კეთილი იყოს შენი მობრძანება გონიოში.'],
+ ['Mariam','მარიამი',-338,98,'Merchant','ვაჭარი','The market is open. Take a remedy before the long journey.','ბაზარი ღიაა. წამალი წაიღე.'],
+ ['Ilia','ილია',-323,119,'Court noble','დიდებული','Old stories tell of a prison beneath the mountains.','ძველი ამბები მთის ქვეშ საპყრობილეზე მოგვითხრობს.'],
+ ['Nika','ნიკა',-330,121,'Royal guard','სამეფო მცველი','The path east leads into the forests of Colchis.','აღმოსავლეთის გზა კოლხეთის ტყეში მიდის.'],
  ['Sandro','სანდრო',106,405,'Guide','მეგზური','The canyon is deep. Follow the eastern ledge to the cave.','კანიონი ღრმაა. აღმოსავლეთ ბილიკს გაჰყევი.'],
  ['Gela','გელა',shoreX(344)+17,344,'Fisherman','მეთევზე','The sea carries strange voices when the mist comes in.','ნისლში ზღვა უცნაურ ხმებს გვაწვდის.'],
  ['Tea','თეა',shoreX(326)+24,326,'Fisher','მეთევზე','Safe travels, wanderer.','მშვიდობიანი მგზავრობა.']
@@ -150,6 +152,11 @@ function resetLife(){
   let q=a.royal?null:safeSpot(a,.61,12);if(q)Object.assign(a,q,{homeX:q.x,homeS:q.s});
   a.placed=true;a.angle=pi;a.speech=a.north?null:20+(a.royal?10:a.variant)
  }
+ if(typeof addGonioPeople==='function')addGonioPeople();
+ if(typeof tsikhisdziri!=='undefined')tsikhisdziri.residents();
+ if(typeof kingPalace!=='undefined'){kingPalace.guards();kingPalace.court()}
+ if(typeof highroad!=='undefined')highroad.residents();
+ if(typeof emerald!=='undefined')emerald.residents()
  for(const a of wild)a.joy=0;
  // Retain all seven antlered animals and the original fox territories.
  if(!wild.length)for(let i=0;i<62;i++){
@@ -168,6 +175,14 @@ function resetLife(){
 }
 // Resuming indoors must not create a horse in the room or block the door.
 function hitchOutside(h,p,side){
+ const house=typeof highroad!=='undefined'&&(highroad.inside(p.x,p.s)||highroad.inside(h.x,h.s));
+ if(house){
+  const curb=highroad.place(house,side*2.5,7.5);
+  Object.assign(h,safeSpot(curb,.83,2)||curb,{angle:house.yaw});return true
+ }
+ if(typeof kingPalace!=='undefined'&&kingPalace.inside(p.x,p.s)){
+  Object.assign(h,kingPalace.at(side*7.5,9),{angle:Math.PI});return true
+ }
  if(typeof riverTour!=="undefined"&&!p.mounted){
   const upper=distance(p,riverTour.start)<6,lower=distance(p,riverTour.exit)<5;
   if(upper||lower){
@@ -190,7 +205,7 @@ function parkHorse(h,p){
   let spot=safeSpot(q,.69,2);if(spot&&!palaceGround(spot.x,spot.s)){Object.assign(h,spot);return}
  }
 }
-function palaceGround(x,s){return inRoyalHall(x,s)||inAudience(x,s)}
+function palaceGround(x,s){return typeof highroad!=="undefined"&&!!highroad.inside(x,s)||inRoyalHall(x,s)||inAudience(x,s)||typeof kingPalace!=='undefined'&&kingPalace.inside(x,s)}
 function haltCall(h){
  if(!h||h.transition||h.state==='ridden')return;
  Object.assign(h,{state:'waiting',speed:0,dock:null,route:null,blocked:0,finalBearing:null,request:null})
@@ -500,13 +515,17 @@ function talk(){
  if(!combat&&typeof woodYard!=='undefined'&&woodYard.greet())return;
  if(combat)return;
  let a=interlocutor();if(!a){announce(L('No one nearby','ახლოს არავინ არის'));return}
- a.talking=5;silence();if(!a.model)playLine(a.speech);
+ a.talking=5;silence();if(!a.model&&!a.palaceWatch&&!a.highroad&&a.speech!=null)playLine(a.speech);
+ // Resolve the quest beat before huntDialogue changes the objective.
+ const dali=a.model==='Dali'&&!a.highlander;
+ const beat=dali&&[0,15,31].includes(player.hunt)?player.hunt:1;
  let msg=a.model?huntDialogue(a):L(a.en,a.lineKa);
+ if(dali&&typeof sideSpeech==='function')a.talking=Math.max(a.talking,sideSpeech('d'+beat));
  const label=L(a.name,a.ka)+' · '+L(a.role,a.roleKa);
  if(a.portrait==null)announce(label,2.5);else announce('',0);
  $('bark').textContent=msg;
  if(a.portrait!=null)portraitCaption($('bark'),a.portrait,label);
- $('bark').hidden=false;barkTime=7;
+ $('bark').hidden=false;barkTime=Math.max(7,a.talking);
  if(a.gift&&!a.given){let gifts=storage.get(winterSlot?'winterGifts':'gifts',[]);const key=a.giftKey||a.name;if(!gifts.includes(key)){potions++;storage.set(winterSlot?'winterGifts':'gifts',[...gifts,key]);checkpoint()}a.given=true}
 }
 const schedules=[
@@ -537,6 +556,7 @@ function townStep(a,dt,crowd){
  if(d>29){a.sleep=(a.sleep||0)+dt;if(a.sleep<.18)return;dt=a.sleep;a.sleep=0}
  a.talking=Math.max(0,(a.talking||0)-dt);
  const personal=player.mounted?2.15:1.07,goal=player.angle;
+ if(a.palaceWatch||a.tsikhisdziri&&!a.tour){a.speed=0;steerYaw(a,d<4?Math.atan2(a.x-player.x,player.s-a.s):pi,dt*2.05);return}
  if(a.royal){
   a.speed=0;a.angle=pi;
   const look=clamp(Math.atan2(player.x-a.x,Math.max(.55,a.s-player.s)),-.62,.62);
@@ -548,7 +568,7 @@ function townStep(a,dt,crowd){
   let angle=d<6?Math.atan2(a.x-player.x,player.s-a.s):pi;
   steerYaw(a,angle,dt*2.05);return
  }
- let n=a.variant,loop=schedules[n],night=globalThis.isNight??(cos(now*.0046)<-.25);
+ let n=a.variant,loop=a.tour||schedules[n],night=globalThis.isNight??(cos(now*.0046)<-.25);
  a.pause=Math.max(0,(a.pause||0)-dt);
  const guard=a.role.toLowerCase().includes('guard')||a.role==='Watchman',senior=n===5||n===7;
  if(!crowd)crowd=gatherCrowd();
@@ -586,6 +606,7 @@ function townStep(a,dt,crowd){
  if(a.stall>.75){a.path=null;a.pause=.34;a.stall=0}
 }
 function lifeTick(dt){
+ if(typeof fieldWildlife!=='undefined')fieldWildlife.tick(dt);
  const crowd=gatherCrowd();
  leaveTracks(player);leaveTracks(saba);visitorTick(dt,crowd);crownTick(dt,crowd);tradeTick(dt);pastureTick(dt);
  if(player.mounted&&!player.flight&&!(player.landed>now)){
@@ -597,7 +618,14 @@ function lifeTick(dt){
    breathClock=2.5+rand()*1.9
   }
  }
- if(!combat)for(let a of folk)townStep(a,dt,crowd);
+ if(typeof kingPalace!=='undefined')kingPalace.court();
+ if(!combat)for(let a of folk){
+  if((a.x-player.x)**2+(a.s-player.s)**2>110**2){
+   a.distantTime=(a.distantTime||0)+dt;
+   if(a.distantTime<.1)continue
+  }
+  townStep(a,a.distantTime||dt,crowd);a.distantTime=0
+ }
  for(let a of wild){
  const d2=(a.x-player.x)**2+(a.s-player.s)**2;if(d2>42*42)continue;
  const refuge=globalThis.npcWeather?.units.get(a);
@@ -744,6 +772,7 @@ function citizenHead(torso,id){
 // Cut the wool and armour from the two remaining swatches in the face atlas.
 // Clothes are bound to the same joints used by walking, pouring and drinking.
 function villagerRig(a){
+ if(a.gonioId!=null)return gonioRig(a);
  const id=a.portrait??0,[name,,build,,,,tone,base,accent]=ksaniCast[id];
  const woman=citizenGender(id)==='female',guard=/guard|watchman/i.test(a.role||''),court=/noble|queen|priestess/i.test(a.role||'');
  const seated=a.seated,smith=a.woodcutter||/smith/i.test(a.role||''),cloak=guard||court||a.highlander||a.north||['Guide','Herbalist','Shepherd','Huntress'].includes(a.role);
@@ -866,6 +895,7 @@ function drawParkedHorse(h){
  r.g.position.set(h.x,plane.y,-h.s);r.g.rotation.set(plane.pitch,pi+h.angle,plane.roll,'YXZ');r.g.updateMatrixWorld();actorTier=gpu?0:2;drawTree(r.g,true,0);drawSteed(r);actorTier=0
 }
 function drawLife(dt){
+ if(typeof fieldWildlife!=='undefined')fieldWildlife.draw();
  if(typeof drawCaravans==='function')drawCaravans();
  if(typeof woodYard!=='undefined')woodYard.draw();
  if(typeof headwaters!=='undefined'){headwaters.draw();snowVillage.draw();if(typeof household!=="undefined")household.draw()}
@@ -881,7 +911,11 @@ function drawLife(dt){
  }}
  for(let a of wild){
  let p=locationOf(a,viewLife3);if(p.s<.3||p.s>24||Math.abs(p.x)>p.s*.85)continue;
- if(typeof isForestFox==='function'&&isForestFox(a)){drawTree(poseFox(a).g,true);continue}
+ if(typeof isForestFox==='function'&&isForestFox(a)){
+  const previous=actorTier;
+  if(!gpu&&mode==='play'&&opts.detail===4&&typeof autoPixels!=='undefined'&&autoPixels<100)actorTier=characterTier(a,actorRange2(a));
+  drawTree(poseFox(a).g,true);actorTier=previous;continue
+ }
  let r=a.rig??=littleCreature(a);r.g.scale.y=globalThis.npcWeather?.units.get(a)?.state==='HUDDLE'?.72:1;let stride=a.stride||0;
  r.g.position.set(a.x,altitude(a.x,a.s)+Math.abs(sin(stride))*.07*Math.min(1,a.speed),-a.s);r.g.rotation.y=pi+a.angle;
  r.head.rotation.y=.22*sin(now*1.3+a.phase);r.tail.rotation.y=.35*sin(now*3+a.phase);
@@ -908,7 +942,7 @@ function partnerHorse(){
    }
   }
   parkHorse(h,a)
-  if(inRoyalHall(h.x,h.s))Object.assign(h,{x:-108,s:86})
+  if(inRoyalHall(h.x,h.s))Object.assign(h,{x:-339,s:119})
  }
  return h
 }
@@ -946,7 +980,7 @@ function autoClearRail(a,p){
 function trailConversation(dt){
  const a=saba;
  if(a)a.talking=Math.max(0,(a.talking||0)-dt);
- if(!a||combat||mode!=='play'||a.wait||rideTransition||a.flight||player.flight||distance(player,a)>7||barkTime>0||voice&&!voice.ended&&!voice.paused)return;
+ if(!a||combat||mode!=='play'||a.wait||rideTransition||a.flight||player.flight||distance(player,a)>7||barkTime>0||globalThis.guardianChapter?.speaking||voice&&!voice.ended&&!voice.paused)return;
  if(a.answerAt){
   if(now<a.answerAt)return;
   $('bark').textContent=''+L('Ediseu','ედისეუ')+' · '+L(...a.reply);

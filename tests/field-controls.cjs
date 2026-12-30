@@ -36,10 +36,17 @@ keys={KeyW:true,ShiftLeft:true};action('Space');step(52);assert(player.s>503);bu
 console.info('Running jump over rails and rock, torso cutoff and unknown solids passed')
 load({...open,camp:0});player.eagle={height:60};lastHud=now;
 let marks=0;W=1280;H=720;viewX=850;viewS=500;cam={y:66,hz:360};F=750;
-ctx={save(){},restore(){},translate(x,y){assert(x>0&&x<W&&y>0&&y<H)},rotate(){},scale(){},strokeRect(){},fillRect(){if(this.fillStyle==='#ffcf61')marks++}}
+const turns=[];
+ctx={save(){},restore(){},translate(x,y){assert(x>0&&x<W&&y>0&&y<H)},
+ rotate(a){turns.push(a)},scale(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},stroke(){},
+ fill(){if(this.fillStyle==='#fff1bc')marks++}}
 drawMap=()=>{};
 for(const sign of [1,-1]){U=sign;V=0;hud(null)}
 assert.equal(marks,2)
+turns.length=0;U=1;V=0;
+for(const x of [850,760,940])drawGoalMarker({x,s:510})
+assert.deepEqual(turns,[pi/2,-pi/2])
+assert.equal(marks,5)
 console.info('Gold mission marker at max altitude in both directions passed')
 mode='map';globalThis.requestAnimationFrame=cb=>cb();
 const atlas=$('atlas');atlas.getBoundingClientRect=()=>({left:10,top:20,width:500,height:390});atlas.setPointerCapture=()=>{}

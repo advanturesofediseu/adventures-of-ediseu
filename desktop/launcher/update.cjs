@@ -1,4 +1,5 @@
 'use strict';
+const {setTimeout:delay}=require('node:timers/promises');
 const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('node:crypto');
 const {githubManifest}=require('./github.cjs');
 const origin='https://adventures-of-ediseu.adeptmoat32.chatgpt.site';
@@ -70,12 +71,25 @@ class Updates{
   try{st={...st,...await json(this.pointer)}}catch(e){if(e.code!=='ENOENT'&&!(e instanceof SyntaxError))throw e}
   this.state=st;
   try{this.active=await this.open(st.id)}catch{this.active=base;this.recovery='Recovered the bundled game.'}
-  if(this.active.m.version<base.m.version)this.active=base;
-  if(st.trying&&st.previous){
-   try{this.active=await this.open(st.previous)}catch{this.active=base}
+  // A new installer can supersede both a pending trial and its rollback.
+  // Check the version floor *after* resolving every candidate, including
+  // a previous release from an interrupted first boot.
+  let previous=null;
+  if(st.previous)try{
+   const candidate=await this.open(st.previous);
+   if(candidate.m.version>=base.m.version)previous=candidate
+  }catch{}
+  const superseded=this.active.m.version<base.m.version;
+  if(superseded)this.active=base;
+  else if(st.trying&&st.previous){
+   this.active=previous||base;
    this.recovery='The last launch did not finish. Restored the previous version.'
   }
-  if(this.recovery||st.id!==this.active.id)await this.persist({id:this.active.id,previous:null,trying:false,trial:false,auto:false});
+  const high=Math.max(st.high,base.m.version,this.active.m.version);
+  if(this.recovery||superseded||st.id!==this.active.id)
+   await this.persist({id:this.active.id,high,previous:null,trying:false,trial:false,auto:false});
+  else if(high!==st.high||st.previous&&!previous)
+   await this.persist({high,previous:previous?.id||null});
   for(const d of await fs.readdir(this.root)){
    if(/^[a-f0-9-]{36}$/.test(d)&&d!==this.state.id&&d!==this.state.previous)
     await fs.rm(path.join(this.root,d),{recursive:true,force:true}).catch(()=>{})
@@ -135,6 +149,11 @@ class Updates{
   const res=await this.get(urlFor(f),{redirect:'error',credentials:'omit',signal:AbortSignal.any([signal,AbortSignal.timeout(120000)]),
     headers:start?{Range:'bytes='+start+'-','Accept-Encoding':'identity'}:{}});
   if(res.status===200)start=0;
+  else if(res.status===408||res.status===429||res.status>=500||res.status===416&&start){
+   await res.body?.cancel();
+   if(res.status===416)await fs.rm(file,{force:true});
+   throw Object.assign(Error('Download interrupted. Retry to resume.'),{transient:true})
+  }
   else if(res.status!==206||!res.headers.get('content-range')?.startsWith('bytes '+start+'-'))throw Error('Download interrupted. Retry to resume.');
   const out=await fs.open(file,start?'a':'w');
   try{
@@ -149,12 +168,40 @@ class Updates{
  async install(plan,signal,progress){
   const {target,local,need,total}=plan;
   const id=crypto.randomUUID(),dir=path.join(this.root,id);
-  let received=0;
+  // Files with identical bytes share a partial. Only one writer per hash.
+  // Keep short updates sequential. Batch large voice packs four at a time.
+  const batches=new Map();
   for(const f of need){
-   signal.throwIfAborted();
-   local.set(f.name,await this.fetchFile(f,signal,n=>progress(received+n,total)));
-   received+=f.bytes
+   if(!batches.has(f.sha))batches.set(f.sha,[]);
+   batches.get(f.sha).push(f)
   }
+  const queue=batches.values(),stop=new AbortController();
+  const combined=AbortSignal.any([signal,stop.signal]);
+  let received=0;
+  const work=async()=>{
+   for(const group of queue){
+    const f=group[0];let last=0;
+    const advance=n=>{
+     received+=Math.max(0,n-last)*group.length;last=Math.max(last,n);
+     progress(received,total)
+    };
+    for(let attempt=0;;attempt++){
+     combined.throwIfAborted();
+     try{
+      const file=await this.fetchFile(f,combined,advance);
+      for(const item of group)local.set(item.name,file);
+      break
+     }catch(e){
+      combined.throwIfAborted();
+      if(attempt>=2||!(e.transient||e.name==='TimeoutError'||e instanceof TypeError&&e.cause))throw e;
+      await delay(650*(1<<attempt),undefined,{signal:combined})
+     }
+    }
+   }
+  };
+  const workers=Array.from({length:batches.size>=8?4:1},work);
+  try{await Promise.all(workers)}
+  catch(e){stop.abort();await Promise.allSettled(workers);throw e}
   signal.throwIfAborted();await fs.mkdir(dir);
   try{
    for(const f of target.m.files){

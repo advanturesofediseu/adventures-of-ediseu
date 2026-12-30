@@ -56,7 +56,7 @@ const lines=[
  ]
 ];
 const chapterNames=[
- ['The King’s Summons','მეფის მოწოდება'],['The Forgotten Canyon','დავიწყებული კანიონი'],['The Forest of Dali','დალის ტყე'],['The Black Sea Coast','შავი ზღვის სანაპირო'],['The City of Gold','ოქროს ქალაქი'],['The Siege of Ksani','ქსნის ალყა'],['The Mountain of Amirani','ამირანის მთა'],['The Final Battle','უკანასკნელი ბრძოლა'],['The Fate of Georgia','საქართველოს ბედი']
+ ['Meet the King · Sector 3','შეხვდი მეფეს · სექტორი 3'],['The Forgotten Canyon','დავიწყებული კანიონი'],['The Forest of Dali','დალის ტყე'],['The Black Sea Coast','შავი ზღვის სანაპირო'],['The City of Gold','ოქროს ქალაქი'],['The Siege of Gonio','გონიოს ალყა'],['The Mountain of Amirani','ამირანის მთა'],['The Final Battle','უკანასკნელი ბრძოლა'],['The Fate of Georgia','საქართველოს ბედი']
 ];
 const extraDialogue=[
  ['King','არდაზი ამირანის ჯაჭვების გაწყვეტას ცდილობს. იპოვე დაკარგული ბეჭდები და დაიცავი სამეფო.','Ardazi seeks to break Amirani’s chains. Find the lost seals and protect our kingdom.'],

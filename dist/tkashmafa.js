@@ -175,10 +175,10 @@ function queenTick(a,dt){
  a.running+=((covered>0?1:0)-a.running)*(1-Math.exp(-dt*9));
  a.stride=(a.stride+covered/3)%1;
  face(a,p.x-a.x,p.s-a.s,dt);
- if(a.appearance>1&&p.attack<.289&&p.attack>.14&&!p.struck&&d<2.96&&freeLine(p,a,.03)){
-  p.struck=true;bell(1240);sparksAt(a);
+ if(a.appearance>1&&d<(p.unarmed?1.8:2.96)&&bladeBeat(p)&&freeLine(p,a,.03)){
+  p.struck=true;bell(1240);if(!p.unarmed)sparksAt(a);
   spellImpact(a,a,queenGround(a)+1.52);
-  announce(L('Your blade passes through her','შენი ხმალი მას ვერ ვნებს'),1.1)
+  announce(p.unarmed?L('Your fist passes through her','მუშტი მას ვერ ვნებს'):L('Your blade passes through her','შენი ხმალი მას ვერ ვნებს'),1.1)
  }
  const next=(a.casts+1)*2,stop=a.elapsed+dt;
  if(a.elapsed<next-.83&&stop>=next-.83)tone(285,.79,.041,'sine',794,.38);

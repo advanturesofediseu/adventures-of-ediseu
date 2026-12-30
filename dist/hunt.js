@@ -7,8 +7,8 @@ function createVisitors(){
  const people=[
  ['Stablehand','Beka','ბექა','მეჯინიბე',pathX(17)-3,17,'A tired horse needs a walk. Ease off the reins before the climb.','დაღლილი ცხენი ნაბიჯით ატარე. აღმართამდე სადავე მიუშვი.'],
  ['Shepherd','Tedo','თედო','მწყემსი',pathX(87)+4,87,'The goats came down before dawn. Something stirred above the snow line.','თხები გათენებამდე ჩამოვიდნენ. თოვლში რაღაც შეირხა.'],
- ['Blacksmith','Goga','გოგა','მჭედელი',-99,72,'Wait for the last instant to raise your guard. Then strike.','ხმალი ბოლო წამს მოიგერიე და მაშინვე შეუტიე.'],
- ['Palace-Guard','Zviad','ზვიადი','სასახლის მცველი',-103,82,'Leave your horse outside. The king receives visitors beyond the courtyard.','ცხენი გარეთ დატოვე. მეფე ეზოს მიღმა გელოდება.'],
+ ['Blacksmith','Goga','გოგა','მჭედელი',-327,96,'Wait for the last instant to raise your guard. Then strike.','ხმალი ბოლო წამს მოიგერიე და მაშინვე შეუტიე.'],
+ ['Palace-Guard','Zviad','ზვიადი','სასახლის მცველი',-335,121,'Leave your horse outside. The king receives visitors beyond the courtyard.','ცხენი გარეთ დატოვე. მეფე ეზოს მიღმა გელოდება.'],
  ['Merchant','Nino','ნინო','ვაჭარი',western(190)+2,190,'My carts cross the river at three places. Each crossing has a story.','ჩემი ურმები მდინარეს სამ ადგილას კვეთენ. ყველა ხიდს თავისი ამბავი აქვს.'],
  ['Herbalist','Mzia','მზია','მკურნალი',pathX(254)+3,254,'Take this. The roots are bitter, but they close a wound.','აიღე. მწარე ფესვია, მაგრამ ჭრილობას ახორცებს.'],
  ['Huntress','Lile','ლილე','მონადირე',pathX(329)-3,329,'Beyond the seal, look beside the northern road for a woman with golden hair.','ბეჭდის მიღმა, ჩრდილოეთის გზასთან, ოქროსთმიან ქალს მოძებნე.'],
@@ -35,6 +35,7 @@ function interlocutor(){
  return best
 }
 function huntDialogue(a){
+ if(a.hollowId!=null)return riverfolk.speak(a);
  if(a.highlander)return exchangeLine(a);
  let p=player;
  if(a.model==='Herbalist'&&!p.herb){p.herb=true;potions++;checkpoint();bell(665)}

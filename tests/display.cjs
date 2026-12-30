@@ -53,3 +53,44 @@ vm.runInNewContext('classicFrame=false',test)
 test.resizeGame()
 assert.equal(test.screenCanvas.width,1920)
 console.info('Passed 4:3 and full display switching')
+
+// Only sustained low delivery on fully automatic settings can change
+// pixel count. Respect a frame cap, manual output and a suspended tab.
+vm.runInNewContext('let slowSamples=0,fastSamples=0;',test)
+Object.assign(test.opts,{detail:4,resolution:0,pixelScale:0,limit:0})
+test.resizeGame()
+function samples(n,fps,dt=1/fps){
+ test.fpsAvg=fps
+ while(n--)test.scaleQuality(dt)
+ return test.screenCanvas.height
+}
+assert.equal(samples(1,19),1080)
+assert.equal(samples(1,19),1080)
+assert.equal(test.sceneDetail(),1)
+assert.equal(samples(2,25),918)
+assert.equal(samples(4,20),810)
+assert.equal(test.sceneDetail(),0)
+assert.equal(samples(100,12),810)
+assert.equal(samples(9,60),810)
+assert.equal(samples(31,60),1080)
+assert.equal(test.sceneDetail(),2)
+test.opts.limit=30
+assert.equal(samples(30,30),1080)
+test.document.hidden=true
+assert.equal(samples(20,10),1080)
+test.document.hidden=false
+assert.equal(samples(20,10,.55),1080)
+test.opts.resolution=720;test.resizeGame()
+assert.equal(samples(10,15),720)
+test.opts.resolution=0;test.opts.pixelScale=85;test.resizeGame()
+assert.equal(samples(10,12),918)
+test.opts.detail=2;test.opts.pixelScale=0;test.resizeGame()
+assert.equal(samples(10,12),1080)
+console.info('Auto quality, bounded recovery, explicit preferences and pause passed')
+Object.assign(test.opts,{detail:4,adaptive:true,resolution:0,pixelScale:0,limit:0})
+test.gpu=null;test.resizeGame()
+assert.equal(samples(12,4),360)
+assert.equal(samples(50,60),600)
+test.opts.resolution=720;test.resizeGame()
+assert.equal(samples(10,4),720)
+console.info('Software rendering under load, recovery and manual resolution passed')

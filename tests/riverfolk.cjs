@@ -15,7 +15,7 @@ Object.assign(ctx.document,{createElement:element,getElementById(id){
  return elements.get(id)
 }})
 Object.assign(ctx,{clearTimeout(){},setTimeout(){}})
-const files=['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure','steppe','valleys','feline','cats','river-animals','river','OasisCraft','RiverHouse','RiverfolkRig','RiverfolkHollow','RiverfolkMap']
+const files=['world','raster','lines','figures','village','GonioPeople','Gonio','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','inventory','foraging','satchel','polar','birds','koxi','fox','eagle','igloos','household','headwaters','treasure','steppe','valleys','feline','cats','river-animals','river','OasisCraft','RiverHouse','RiverfolkRig','RiverfolkHollow','RiverfolkMap']
 vm.runInNewContext(files.map(read).join('\n')+read('campaign').split("$('leaveBoat').onclick")[0]+`
 world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions()
 {
@@ -23,7 +23,7 @@ const rf=riverfolk;
 rf.build();
 assert.equal(rf.homes.length,9);
 assert.equal(rf.residents.length,7);
-assert.equal(rf.lighting.filter(q=>q.kind==='smoke').length,9);
+assert.ok(rf.lighting.filter(q=>q.kind==='smoke').length>=16);
 assert.ok(rf.lighting.filter(q=>q.kind==='lamp').length>=11);
 assert.equal(waypointName(rf.pin),rf.pin.en);
 assert.equal(regionName(rf.pin.x,rf.pin.s),rf.pin.en);
@@ -73,6 +73,52 @@ for(const a of rf.residents){
  }
  assert(talk,'No conversation approach for '+a.job)
 }
+// Update 133. Survey the expansion against the real ground lattice.
+assert.equal(rf.population.length,86);
+assert.equal(rf.buildings.length,16);
+for(const a of rf.crowd){
+ if(!a.stall)assert(pointOpen(a.x,a.s,.19),'blocked NPC '+a.hollowId);
+ assert(rf.deck(a.x,a.s)!=null,'off deck '+a.hollowId);assert(a.ka&&a.lineKa&&a.roleKa);
+}
+for(const j of rf.jobs)for(const a of [j.start,j.goal]){
+ assert(pointOpen(a.x,a.s,.4)&&rf.deck(a.x,a.s)!=null,j.en);
+}
+for(const [l,b,r,t] of rf.terraces){
+ let peak=-1,pos=[];
+ for(let x=l;x<=r;x+=.4)for(let s=b;s<=t;s+=.4){
+  const a=xyz(x,s),h=ground(a.x,a.s)-floorLevel(a.x,a.s);
+  if(h>peak){peak=h;pos=[x,s]}
+ }
+ assert(peak<=.05,'exposed terrain '+[peak,...pos])
+}
+for(let x=-18;x<-4;x+=.15)assert(pointOpen(rf.X+x,rf.S-1.85,.4),'bridge conflict '+x)
+opts.sound=false;
+player=Object.assign(actor('ediseu'),xyz(-31,3),{hp:100,stamina:100});mode='play';
+const oldCheckpoint=checkpoint;checkpoint=()=>{};
+for(const j of rf.jobs){
+ for(const a of [j.start,j.goal,j.start]){
+  Object.assign(player,a);assert(rf.use(player),j.en)
+ }
+}
+assert.equal(player.hollow.done,255);assert(!rf.use(player));
+checkpoint=oldCheckpoint;
+for(let i=0;i<5;i++){opts.crowd=i+1;assert.equal(rf.budget()[1],[18,24,35,50,65][i])}
+globalThis.timeManager={timeOfDay:12};
+const originalDraw=drawTree;let draws=0;drawTree=o=>{draws++;assert(o.matrixWorld.elements.every(Number.isFinite))};
+W=960;H=540;F=530;
+for(const [x,s,angle] of [[-40,2,1.55],[-17,3,-1.6],[-24,6,0],[-32,-13,0],[0,5,-1.67]]){
+ viewX=rf.X+x;viewS=rf.S+s;V=Math.sin(angle);U=Math.cos(angle);now+=1;
+ rf.actors()
+}
+assert(draws>90);
+drawTree=originalDraw;
+for(let j=0;j<300;j++)rf.tick(.05,player);
+assert.equal(rf.crowd.filter(a=>!a.hidden).length,79)
+timeManager.timeOfDay=23;
+for(let j=0;j<220;j++)rf.tick(.05,player);
+assert(rf.crowd.filter(a=>!a.hidden).length<40)
+timeManager.timeOfDay=12;
+delete globalThis.timeManager;
 for(let j=0;j<3100;j++){
  rf.tick(.05,xyz(-35,-43));
  for(const a of rf.residents)if(a.route){
@@ -81,7 +127,7 @@ for(let j=0;j<3100;j++){
  }
 }
 for(const a of rf.residents)if(a.route)assert(a.travel>15);
-for(const obj of structures.filter(o=>o.x>1190&&o.x<1250&&o.s>480&&o.s<570)){
+for(const obj of structures.filter(o=>o.x>1168&&o.x<1250&&o.s>480&&o.s<570)){
  obj.g.traverse(o=>{
   if(!o.isMesh)return;
   for(const a of Object.values(o.geometry.attributes))assert(a.array.every(Number.isFinite));

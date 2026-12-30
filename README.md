@@ -6,9 +6,15 @@ An open-world adventure through the forests, coast and mountains of mythical Geo
 
 ![Ediseu and the mountain fortress](dist/cover.webp)
 
+## Update 152
+
+In Sector 3, walk south from Royal Village and press E inside the Chidaoba circle. J grips, K braces and Space throws on the gold cue. On foot, switch between sword and bare hands with U or hold Guard and tap Strike on a touchscreen.
+
+[Wrestle Givi](https://adventures-of-ediseu.adeptmoat32.chatgpt.site/?wrestling) · [Try the Enguri rooftops](https://adventures-of-ediseu.adeptmoat32.chatgpt.site/?parkour)
+
 ## Run locally
 
-From the repository root, restore the two large character models once per checkout, then start a local server with Python 3. The first command joins the local parts and verifies each original file with SHA-256. It needs no network or account. Run it before testing, packaging or copying the game folder.
+From the repository root, restore the models and chapter audio after each checkout or pull, then start a local server with Python 3. The first command joins the local parts and verifies each original file with SHA-256. It needs no network or account. Run it before testing, packaging or copying the game folder.
 
 ```sh
 python tools/restore-models.py
@@ -22,7 +28,8 @@ Open [the game](http://127.0.0.1:8000/) in a WebGL-capable browser. On Windows y
 | Folder | Contents |
 | --- | --- |
 | `dist/` | Playable browser game, JavaScript, 3D models, textures, fonts and audio |
-| `model-parts/` | Original King and Saba models split for transfer |
+| `model-parts/` | Large models split for transfer |
+| `audio-parts/` | Local dialogue and chapter audio restored using the release inventory |
 | `android/` | Offline Android app, launcher activity and public certificate fingerprint |
 | `desktop/` | Windows launcher, local saves, custom icon and installer sources |
 | `tests/` | Game and updater checks |
@@ -33,6 +40,8 @@ Open [the game](http://127.0.0.1:8000/) in a WebGL-capable browser. On Windows y
 Run these checks with a current Node.js installation.
 
 ```sh
+node tests/atlas-weather.cjs
+node tests/chidaoba.cjs
 node tests/minimap.cjs
 node tests/touch.cjs
 node tests/release.cjs
@@ -55,9 +64,9 @@ Choose the x64 Setup EXE for Windows or the signed APK for Android from [the lat
 
 ### Building and publishing
 
-Restore the models first. Follow the [desktop release instructions](desktop/RELEASE.md) for the Windows toolchain and signed game feed. The normal PC export now builds, checks and publishes both packages, their SHA-256 checksums and the Windows update manifest together. The release tag stays `pc-vMAJOR.MINOR.PATCH` for installed launchers. See the [production audit](PRODUCTION-AUDIT.md) for the performance checklist.
+Restore the models and audio first. Follow the [desktop release instructions](desktop/RELEASE.md) for the Windows toolchain and signed game feed. The normal PC export now builds, checks and publishes both packages, their SHA-256 checksums and the Windows update manifest together. The release tag stays `pc-vMAJOR.MINOR.PATCH` for installed launchers. See the [production audit](PRODUCTION-AUDIT.md) for the performance checklist.
 
-For Android, install JDK 17 or 21, Android SDK Platform 36 and Build Tools 36.0.0. Set `ANDROID_HOME` to the SDK directory. Point `EDISEU_ANDROID_KEYSTORE` at the original private PKCS#12 keystore (alias `ediseu`) and `EDISEU_ANDROID_PASSWORD_FILE` at its separate passphrase file. Keep both files and the PC signing key outside the repository. Only the Android public certificate fingerprint is tracked here.
+For Android, install JDK 21, Android SDK Platform 36 and Build Tools 35.0.1 on Linux. Set `ANDROID_HOME` to the SDK directory. Point `EDISEU_KEYSTORE` at the original private PKCS#12 keystore (alias `ediseu`) and `EDISEU_PASSFILE` at its separate passphrase file. Keep both files and the PC signing key outside the repository. Only the Android public certificate fingerprint is tracked here.
 
 ```sh
 # Build and check just the Android package locally

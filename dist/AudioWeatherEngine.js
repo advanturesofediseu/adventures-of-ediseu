@@ -146,14 +146,19 @@ class AudioWeatherEngine {
   // also feed the wind bus, or the separate rain, drone and wildlife buses.
   this.windMix=s===6?this.sector6Wind:1-(1-this.desertWind)*(rock?1:dry);
   const snow=w==='snowfall'||w==='snow',howl=arctic&&(w==='blizzard'||w==='freezingfog');
-  const storm=w==='storm'||w==='distantstorm',sand=w==='sandstorm',wind=/wind|dust/.test(w);
-  const wet=!arctic&&!rock&&(/rain|mist/.test(w)||storm);
+  const storm=s===9||w==='storm'||w==='distantstorm',sand=w==='sandstorm',wind=/wind|dust/.test(w);
+  const wet=s!==9&&!arctic&&!rock&&(/rain|mist/.test(w)||storm);
   const rain=wet?(s===8?.44:storm?1.3:1):0;
   this.layer('leaves',forest*(storm?.51:wet?.17:.23),650,250,storm?.42:.084,storm?.47:.15);
   this.layer('air',arctic?(howl?.068:snow?.012:.026):0,howl?2400:5200);
   this.layer('sand',dry*(sand?.61:wind?.36:.044),2100,900,sand?.49:.16,sand?.57:.22);
-  this.layer('bass',howl?.41:sand?.52:storm?.14:snow?.09:.018,howl?175:sand?300:198,howl?75:55,.14,sand?.65:.26);
-  this.layer('howl',howl?.83:rock?(wind?.46:.27):snow?.14:sand?.42:0,howl?700:450,howl?400:200,.094,rock?.49:.28,howl?9:rock?4:1.6);
+  this.layer('bass',s===9?.205:howl?.41:sand?.52:storm?.14:snow?.09:.018,howl?175:sand?300:198,howl?75:55,.14,sand?.65:.26);
+  this.layer('howl',s===9?.084:howl?.83:rock?(wind?.46:.27):snow?.14:sand?.42:0,howl?700:450,howl?400:200,.094,rock?.49:.28,howl?9:rock?4:1.6);
+  // Rain tails from the valley should not cross the dry storm boundary.
+  if(this.dryHollow!==(s===9)){
+   this.dryHollow=s===9;
+   this.rainGain.gain.setTargetAtTime(s===9?0:1,this.ctx.currentTime,.035)
+  }
   this.layer('patter',rain*(.32+.2*dry),3150,370,.12,.035);
   this.layer('rainBed',rain*forest*.42,450,120,.11,.04);
   this.layer('drone',dry*(night?.018:.033),night?88:133);

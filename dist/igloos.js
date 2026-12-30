@@ -27,6 +27,7 @@ const snowVillage=(()=>{
  const residents=people.concat(neighbors);
  const snow=[0xd1e5f2,0xdef0f9,0xf1fafc,0xe9f3ff,0xdbeaf8].map(t=>paint(t,.06));
  const seam=paint(0x90b2cd),shade=paint(0x263647),ivory=paint(0xecd2a0,.3);
+ ivory.coat=1;
  // A shallow bevel around every block leaves packed blue snow between courses.
  // Both the bed routes and collision probes use the same doorway coordinates.
  const rooms=[];
@@ -77,6 +78,7 @@ const snowVillage=(()=>{
   const g=joint(null,'Sleeping chamber');
   const fur=paint(0xf3dabc),rust=paint(0x9d4837),umber=paint(0x58362b),golden=paint(0xe5ad5b);
   const timber=paint(0x784934),felt=paint(0x325362),coals=paint(0xff782d);
+  timber.coat=1;
   rod(g,'Packed floor',paint(0xb2becc),[0,-.74,0],[0,-.012,0],3.27,3.24,36);
   oval3(g,'Hide rug',umber,0,.005,.35,1.66,.033,1.56,22,4);
   oval3(g,'Wool',rust,0,.025,.35,1.52,.029,1.4,22,4);

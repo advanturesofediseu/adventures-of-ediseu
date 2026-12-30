@@ -1,5 +1,5 @@
 const viewTavern0={}, viewTavern1={}, viewTavern2={};
-// McLaren’s Pub occupies the western row of Ksani's market. Keep
+// McLaren’s Pub occupies the western row of Gonio's market. Keep
 // the outdoor player and horse coordinates intact while inside.
 const innLines=[
  ['I put all my gold into horses. It’s a stable investment.','ცხენს ვკითხე, კიდევ ერთს დალევ-მეთქი? თავი დამიქნია. მას მერე უარს ვეღარ ამბობს.'],
@@ -52,7 +52,7 @@ const pubPairs=[
  {names:[['Ako','აკო'],['Tina','თინა']],lines:[
   ['I traded my boots for a map of the old road.','ჩექმები ძველი გზის რუკაში გავცვალე.'],
   ['And how do you plan to walk it?','იმ გზაზე ფეხშიშველი აპირებ სიარულს?'],
-  ['The map says there’s a cobbler in Ksani.','რუკაზე წერია, ქსანში მეწაღეაო.'],
+  ['The map says there’s a cobbler in Gonio.','რუკაზე წერია, გონიოში მეწაღეაო.'],
   ['There is. He’s wearing your boots.','კი, არის. შენი ჩექმები აცვია.'],
   ['Then I know they’ll fit.','ის მაინც ვიცი, რომ მომერგება.'],
   ['Ask him if he needs a map.','ჰკითხე, რუკა ხომ არ გჭირდებაო.']]},
@@ -175,13 +175,14 @@ function innTick(t,dt,draw){
    $('bark').textContent=L('Gates','გეითსი')+'  ·  '+L(...innLines[t.round]);$('bark').hidden=false;barkTime=7
   }
  }
- pubConversation(t);
+ if(!globalThis.guardianChapter?.inPub)pubConversation(t);
  if(!draw)return;
  paintInn(t,Math.min(.12,now-lastDraw));lastDraw=now;
  $('zone').textContent=ramName();$('task').textContent=L('Gates · Bartender','გეითსი · მედუქნე');
  const label=atExit(t)?L('Leave pub','გასვლა'):atCounter(t)?L('Free beer','უფასო ლუდი'):'';
  $('boatAction').textContent=t.pour&&!atExit(t)?'':label;
  $('hint').textContent=t.pour?L('Gates is pouring…','გეითსი ლუდს ასხამს…'):atCounter(t)||atExit(t)?(touch?'':'E   ')+label:L('Walk to the bar for a free beer','უფასო ლუდისთვის დახლთან მიდი')
+ if(globalThis.guardianChapter?.active)guardianChapter.pubHint(t)
 }
 const oak=ink('soils',642,650,1234,1234,.04,0xaf794c),walnut=paint(0x452615),copper=paint(0xcb8544,.43),ale=paint(0xdd8a17,.36),cream=paint(0xffecbc);
 function mug(g,x,y,z,full=true){
@@ -236,7 +237,7 @@ function ramSign(){
   box(cloth,side*1.65,1.58,.34,.64,2.21,.085);
   for(let y of [.76,1.52,2.28])box(gold,side*1.65,y,.396,.22,.22,.042).rotation.z=.785
  }
- putStructure(bakeScenery(g),-119.59,71,pi/2,altitude(-122,71),5)
+ putStructure(bakeScenery(g),-347.59,99,pi/2,altitude(-350,99),5)
 }
 function buildInn(){
  const room=joint(null,'McLaren’s Pub'),lights=[];
@@ -465,6 +466,11 @@ function drawGates(room,t){
  gates.torso.rotation.x=.042+.12*lift+.015*sin(now*2);
  gates.head.rotation.y=clamp(t.x*.14,-.62,.62)*(1-lift);
  gates.head.rotation.x=.24*lift+.05*sin(now*(barkTime>0?8:2));
+ if(globalThis.guardianChapter?.inPub){
+  const cue=guardianChapter.cueIndex;
+  if([136,137,145,146].includes(cue)){gates.head.rotation.x+=.29;gates.head.rotation.y=cue<145?-.27:.14}
+  else if(t.barman)gates.head.rotation.x+=.065*t.barman+.028*sin(now*4.7)
+ }
  const [arm,rest]=gates.arms;
  arm.shoulder.rotation.x=-.6-.84*lift;arm.elbow.rotation.x=-.66+.08*lift;
  rest.shoulder.rotation.x=-.72;rest.elbow.rotation.x=-.94;
@@ -489,7 +495,8 @@ function drawGates(room,t){
 function paintInn(t,dt){
  const room=innSet??=buildInn();
  const focus=seaSmooth(t.focus||0);
- const angle=heading+Math.atan2(-sin(heading+.12),cos(heading+.12))*focus;
+ const ringShot=globalThis.guardianChapter?.inPub&&guardianChapter.cueIndex===146;
+ const angle=ringShot?0:heading+Math.atan2(-sin(heading+.12),cos(heading+.12))*focus;
  U=cos(angle);V=sin(angle);
  const off=.83,originX=clamp(t.x+U*off,-7.9,7.9),originS=clamp(t.s-V*off,-4.75,4.75);
  let boom=2.86;
@@ -499,6 +506,7 @@ function paintInn(t,dt){
  if(U<-.001&&Math.abs(originX)<3.06)boom=Math.max(.08,Math.min(boom,(2.23-originS)/-U));
  viewX=(originX-boom*V)*(1-focus)+.21*focus;viewS=(originS-boom*U)*(1-focus)+1.72*focus;
  darkness=.14;cam={y:(1.67+.14*boom)*(1-focus)+1.68*focus,hz:H*(.39+.04*focus),fog:0x1c2833};
+ if(ringShot){viewX=.14;viewS=1.72;cam.y=1.49;cam.hz=H*.32}
  if(gpu)gpu.begin(angle);
  else{depth.fill(0);pixels.fill(0xff152134);setHaze()}
  drawTree(room.shell);drawGates(room,t);
@@ -514,7 +522,8 @@ function paintInn(t,dt){
   r.body.updateMatrixWorld(true);drawPatron(r,locationOf(patrons[i]))
  });
  if(focus<.15&&locationOf(t,viewTavern1).s>1.26)animateFigure(t,dt);
- if(gpu)gpu.flush();else ctx.putImageData(frame,0,0);
+ if(globalThis.guardianChapter?.inPub)guardianFilm.counter(t,dt);
+ presentWorld('pub');
  ctx.save();ctx.globalCompositeOperation='screen';
  for(let light of room.lights){
   const q=locationOf(light,viewTavern2);if(q.s<.67)continue;

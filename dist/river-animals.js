@@ -53,12 +53,15 @@ const riverAnimals=(()=>{
   palette.set(key,m);return m
  }
  // Merge only local mesh children, never the joints that animate them.
- function finish(g,material){
+ function finish(g,material,far=false){
   const chunk=joint(null,g.name);
   for(let i=g.children.length-1;i>=0;i--){
    const c=g.children[i];
-   if(c.isMesh){c.userData.ink=material;chunk.add(c)}
-   else finish(c,material)
+   if(c.isMesh){
+    if(far)c.geometry=simplifyFigure(c,2)||c.geometry;
+    c.userData.ink=material;chunk.add(c)
+   }
+   else finish(c,material,far)
   }
   if(!chunk.children.length)return;
   if(chunk.children.length===1){g.add(chunk.children[0]);return}
@@ -113,14 +116,15 @@ const riverAnimals=(()=>{
    form(ear,'Outer ear',m.sepia,[[.185,.002,.003,-.023],[.15,.036,.02,-.01],[.081,.06,.03,0],[.012,.043,.034,0],[-.026,.027,.02,0]],9);
    form(ear,'Inner ear',m.cream,[[.163,.002,.002,.005],[.105,.035,.013,.018],[.051,.042,.017,.018],[.019,.019,.005,.022]],8);
    form(ear,'Ear hollow',m.leg,[[.127,.003,.002,.025],[.058,.021,.006,.032],[.034,.006,.004,.033]],6);
-   if(deer){rack(head,m,s);continue}
+   if(deer){if(!r.unantlered)rack(head,m,s);continue}
    form(head,'Cheek ruff',m.cream,[[.015,.039,.067,.026,s*.116],[-.039,.06,.085,.003,s*.128],[-.105,.037,.043,-.024,s*.124],[-.155,.002,.003,-.064,s*.14]],9);
    rod(head,'Canine',m.ivory,[.046*s,-.066,.198],[s*.044,-.112,.19],.011,.002,7);
    rod(r.mandible,'Lower canine',m.ivory,[.041*s,-.026,.148],[s*.042,.01,.145],.009,.002,6)
   }
  }
  function limb(r,m,s,rear){
-  const d=r.deer,upper=d?(rear?.423:.39):(rear?.301:.27),lower=d?(rear?.46:.444):(rear?.31:.294);
+  const d=r.deer,upper=r.tur?(rear?.355:.32):d?(rear?.423:.39):(rear?.301:.27);
+  const lower=r.tur?(rear?.38:.36):d?(rear?.46:.444):(rear?.31:.294);
   const hip=joint(r.spine,rear?'Haunch':'Shoulder',s*(d?.136:.122),0,rear?(d?-.413:-.336):(d?.387:.303));
   const knee=joint(hip,'Knee',0,-upper,0),foot=joint(knee,'Ankle',0,-lower,0);
   const w=d?.037:.044,L=upper;
@@ -214,5 +218,6 @@ const riverAnimals=(()=>{
    foot.rotation.x=-pitch+(rear?-flex:flex)+.36*swing*pace+.29*limp
   }
  }
- return {make,pose}
+ // The free-roaming ungulates share the same split hooves and facial anatomy.
+ return {make,pose,barrel,limb,face,finish}
 })();

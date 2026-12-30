@@ -54,6 +54,9 @@ function bindTouchControls(){
     },430);
     return
    }
+   if(code==='KeyJ'&&keys.KeyK&&typeof changeStyle==='function'&&!player?.bout&&!player?.eagle){
+    action('KeyU');return
+   }
    keys[code]=true;action(code)
   };
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=release
@@ -77,6 +80,7 @@ function bindTouchPrompts(){
   if(!p||mode!=='play'||combat||concert||rideTransition||voyage||offshore||p.tavern||
     p.hp<=0||p.flight||p.launch||p.eagle||p.dive||p.bathing||p.traverse||p.rear||p.freshWater||
     p.petCat||p.petPenguin||p.petBear||p.petFox||p.attack||p.dodge||p.hurt)return null;
+  if(typeof blackthorn!=='undefined'){const n=blackthorn.nearby(p);if(n)return n}
   const landing=riverLanding(p);
   if(landing>=0&&!p.mounted)return landings[landing];
   const goal=availableCrownGoal();
@@ -111,7 +115,8 @@ function bindTouchPrompts(){
   const target=offer(p,speaker,elder,local);
   if(!target){clear();return}
   let key='KeyT',text=L('Tap to talk','შეეხე საუბრისთვის'),who='';
-  if(target===local){key='KeyE';who=L(local.name,local.ka)}
+  if(target.night){key='KeyE';who=L(target.en,target.ka);text=blackthorn.verb(target)}
+  else if(target===local){key='KeyE';who=L(local.name,local.ka)}
   else if(target===elder){key='KeyE';who=L(...elder.name)}
   else if(target===woodYard.worker)who=L('Koxi','კოქსი');
   else if(target===speaker)who=L(speaker.name,speaker.ka);

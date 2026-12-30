@@ -28,6 +28,7 @@ function buildDesertVillage(scene,terrainHeightFn,villageCenter=C){
  const adobe=plaster(0xe2b47d),ochre=plaster(0xc98f57),linen=cloth(0xfff1ce),clay=dye(0xc36140,'oasisClay'),
   indigo=cloth(0x45567b),gold=cloth(0xeba22b),wood=dye(0x70432a,'oasisWood'),frond=paint(0x537338),
   leaf=paint(0x91a747),shade=dye(0x94623a,'oasisWood'),sand=dye(0xe9bc7b,'oasisSand'),water={...paint(0x338b91,.31),spring:true};
+ wood.coat=clay.coat=1;
  const fabric=[gold,clay,indigo,linen].map(m=>({...surface(m,'oasisCloth'),windCloth:true}));
  const shadows=[],proto=new Map(),lots=[],shelters=[],market=[],horses=[],people=[],paths=[],towers=[];
  function cover(p,kind){

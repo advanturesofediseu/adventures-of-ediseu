@@ -83,6 +83,9 @@ for(const [id,key] of [['DualSense Wireless Controller','□'],['Xbox Wireless C
  g.axes=[0,0,0,0]
  for(let i of [0,1,3,5,10,11,12,13,14]){tap();tap(i)}
  assert.equal(calls.join(','),'Space,KeyE,KeyT,KeyJ,KeyY,Tab,KeyH,KeyR,KeyL')
+ tap();tap(6,11);assert.equal(calls.pop(),'KeyU')
+ player.bout={};tap();tap(4);assert.equal(calls.pop(),'KeyK')
+ delete player.bout
  action=real
  const original=back;let paused=false;back=()=>paused=true
  tap();tap(9);assert(paused);paused=false
@@ -95,6 +98,12 @@ for(const [id,key] of [['DualSense Wireless Controller','□'],['Xbox Wireless C
  let pin
  canvas.onclick=e=>pin=e
  tap();tap(8);assert.equal(mode,'map')
+ for(const id of ['mapActions','atlasZoom','clearPin','storyPin','mapNext'])$(id).dataset??={}
+ padPrompts()
+ assert.equal($('atlasZoom').dataset.key,padState.style==='ps'?'△':'Y')
+ assert.equal($('mapNext').dataset.key,padState.style==='ps'?'○':'B')
+ let aimed=0;$('storyPin').click=()=>aimed++;
+ tap();tap(11);assert.equal(aimed,1)
  tap();tap(15);tap(0)
  assert(pin.clientX>620);assert.equal(pin.clientY,350)
  tap();tap(1);assert.equal(mode,'play')

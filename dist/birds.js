@@ -41,7 +41,7 @@ function plantRoosts(place){
  for(const a of islands)roosts.push({x:a.x+7,s:a.s,island:a});
  for(let n=1;n<=9;n++){
   const x=304+639*((n%5)-1),s=n>=5?1040:-48;
-  const sites=n===5?[[-57,1376],[29,1778]]:
+  const sites=n===9&&typeof blackthorn!=='undefined'?[[2482,1304],[2651,1673]]:n===5?[[-57,1376],[29,1778]]:
     [[x+278+42*sin(n*4),s+212+83*cos(n*2)],[x+476+97*sin(n*3),s+774+140*sin(n*2)]];
   for(const [X,S] of sites){
    stand(X,S,[[7,-4,10],[-10,7,8],[-13,-9,12],[12,13,9],[16,10,6]],n===5)

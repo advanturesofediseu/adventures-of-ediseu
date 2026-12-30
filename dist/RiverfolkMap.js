@@ -88,7 +88,7 @@ const riverfolkMap=(()=>{
    house(c,-19,24,.88);house(c,3,30,1);house(c,22,15,1.03);house(c,-8,10,1.25);c.restore()
   }
   c.beginPath();c.arc(0,0,6,0,7);c.fillStyle='#ffda85';c.fill();c.strokeStyle='#4a2d18';c.lineWidth=2;c.stroke();
-  c.scale(1,-1);c.textAlign='center';c.font='bold 49px Georgia,Kartuli,serif';c.lineWidth=7;c.strokeStyle='#302416';c.lineJoin='round';c.fillStyle='#ffe4a3';
+  c.scale(1,-1);c.textAlign='center';c.font='bold 49px Kartuli,Georgia,serif';c.lineWidth=7;c.strokeStyle='#302416';c.lineJoin='round';c.fillStyle='#ffe4a3';
   const word=L(o.en,o.ka),y=zoom<3?58:69;
   c.strokeText(word,0,y,486);c.fillText(word,0,y,486);c.restore()
  }
@@ -104,12 +104,38 @@ const riverfolkMap=(()=>{
     c.strokeStyle=color;c.lineWidth=a.w*2+pad;c.stroke()
    }
   }
-  for(const [x,s,,rot] of [...riverfolk.homes,riverfolk.shop]){
+  c.fillStyle="#6c5946";for(const [x,s,r,t] of riverfolk.terraces)c.fillRect(x,s,r-x,t-s);
+  for(const s of [-2,7])for(const x of [-36,-31,-26,-21]){
+   c.fillStyle=s<0?'#69523c':'#555845';c.fillRect(x-1.7,s-1,3.4,2)
+  }
+  for(const [x,s,,rot] of [...riverfolk.homes,riverfolk.shop,...riverfolk.buildings]){
    c.save();c.translate(x,s);c.rotate(rot);c.strokeStyle='#352412';c.lineWidth=1;
-   c.fillStyle='#d1a261';c.fillRect(-4,-3,8,6);c.strokeRect(-4,-3,8,6);
-   c.fillStyle='#767937';c.fillRect(-4,0,8,2.7);c.restore()
+   c.fillStyle='#9d8163';c.fillRect(-4,-3,8,6);c.strokeRect(-4,-3,8,6);
+   c.fillStyle='#5a513e';c.fillRect(-4,0,8,2.7);c.restore()
   }
   c.restore()
  }
- return {chart,detail,label}
+ function notices(c,player,zoom){
+  if(zoom<3)return;
+  const q=player?.hollow;
+  c.save();
+  const river=player?.guardian?.river;
+  if(river?.pin&&typeof riverTales!=='undefined'){
+   for(const a of riverTales.entries(river)){
+    c.fillStyle=a.n?'#92f3ea':'#95d5d8';c.strokeStyle='#173030';c.lineWidth=2/zoom;
+    const k=5/zoom;c.fillRect(a.p.x-k,a.p.s-k,2*k,2*k);c.strokeRect(a.p.x-k,a.p.s-k,2*k,2*k)
+   }
+   if(riverTales.done(river,0)){
+    c.beginPath();c.moveTo(X-18,S+12);c.lineTo(X-4,S+4);c.strokeStyle='#b4eadf';c.lineWidth=4/zoom;c.stroke()
+   }
+  }
+  for(const j of riverfolk.jobs){
+   if(q?.done&j.bit)continue;
+   const active=q?.active&j.bit,p=active&&!(q?.taken&j.bit)?j.goal:j.start;
+   c.fillStyle=active?'#99ffed':'#ffe196';c.strokeStyle='#392313';c.lineWidth=2.1/zoom;
+   c.beginPath();c.arc(p.x,p.s,(active?7:4.5)/zoom,0,7);c.fill();c.stroke()
+  }
+  c.restore()
+ }
+ return {notices,chart,detail,label}
 })();

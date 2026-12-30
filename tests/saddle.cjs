@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 process.chdir(require('node:path').resolve(__dirname,'../dist'))
 const source=['figures','cast','eagle'].map(n=>fs.readFileSync(n+'.js','utf8')).join('\n')
-const env={T:require(process.cwd()+'/three.js'),Blob,TextDecoder,console,assert,
+const env={roomMix:0,caveMix:0,T:require(process.cwd()+'/three.js'),Blob,TextDecoder,console,assert,
  read:path=>{const b=fs.readFileSync(path);return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}}
 vm.runInNewContext(source+`
 const {sin,cos,PI:pi}=Math,clamp=(a,b,c)=>Math.max(b,Math.min(c,a)),textures={},mode='play',gallopSpeed=13.8;

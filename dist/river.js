@@ -284,7 +284,7 @@ const riverTour=(()=>{
   const rise=3.76-1.26*under+Math.max(0,-b.trim)*zoom;
   bankCamera(b,yaw,zoom,rise,.245+.105*under);
   headwaters.draw();draw();
-  if(gpu)gpu.flush();else ctx.putImageData(frame,0,0);
+  presentWorld('river');
   weather();
   $('zone').textContent=L('Highland Falls · River tour','მთის ჩანჩქერი · მდინარის ტური');
   $('task').textContent=L('Martvili bridge','მარტვილის ხიდი')+' · '+Math.ceil(b.s-end)+L(' m',' მ');

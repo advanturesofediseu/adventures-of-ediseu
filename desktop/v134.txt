@@ -1,0 +1,3 @@
+Update 134 · Motion blur
+Camera turns and travel now have a light motion blur across gameplay and in-game cinematics. The center of the view is protected and text stays sharp. The effect stops with the camera.
+Choose Graphics → Motion blur to switch between Off, Low, Medium and High. Touch devices start on Low and desktop starts on Medium. Off skips the effect entirely.

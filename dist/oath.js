@@ -9,6 +9,9 @@ const oathMenu=(()=>{
  let opening=!!page?.classList.contains('at-start'),requested=false,decoded=false;
  let buttons=[],labels=[],open=!opening,motion=1,last=-Infinity,drag=null,swiped=false,ready=false;
  let heading='',message='',kind='title',dirty=true,light,prevPad='',prevStatus='',status;
+ // The menu uses canvas. Repaint even if a Georgian glyph was first
+ // requested after the title plate was decoded or the language changed.
+ document.fonts?.load?.('600 34px Kartuli','ქართული ᲥᲐᲠᲗᲣᲚᲘ').then(()=>{dirty=true}).catch(()=>{});
  const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion:reduce)');
  // Rasterize the selection light once. No full-screen filters or particle pass.
  function glowMap(color){
@@ -126,7 +129,7 @@ const oathMenu=(()=>{
   // Match dynamic headings and options to the save menus. Keep small
   // explanatory lines mixed-case and readable at console resolution.
   c.font=size>=30?'600 '+size+'px Cinzel, Kartuli, Georgia, serif':
-   size+'px Georgia, "Times New Roman", Kartuli, serif';
+   size+'px Kartuli, Georgia, "Times New Roman", serif';
   c.shadowColor='#150900';c.shadowBlur=size>=30?3:1;
   c.textAlign='center';c.textBaseline='middle';
   c.fillStyle='#110600';c.fillText(label,x,y+2,width);
@@ -151,7 +154,9 @@ const oathMenu=(()=>{
  function guide(pad){
   c.globalAlpha=.85;
   if(kind==='title'){
-   copy(245,854,55,53,547,656,.96);copy(245,762,173,54,651,656,1.04,.91);
+   copy(245,854,55,53,547,656,.96);
+   if(opts.ka)text('არჩევა',651,656,24,'#f4e5cd',140);
+   else copy(245,762,173,54,651,656,1.04,.91);
   }else{
    if(pad==='xb'){
     text('A',445,656,32,'#aadd80',42);text('B',690,656,32,'#fb8169',42)

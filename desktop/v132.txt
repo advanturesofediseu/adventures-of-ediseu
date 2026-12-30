@@ -1,0 +1,3 @@
+Update 132 · Performance and the morning at the inn
+Ediseu now braces against the mattress and sits up when Gates calls.
+Reduced rendering work in the mountains, forests, Riverfolk Hollow and the Drowned Bell fight. Set Graphics quality, Resolution and Render scale to Auto to let the game adjust under load. Existing manual settings stay in place.

@@ -11,6 +11,7 @@ function padGuide(){
   [L('Move · look','მოძრაობა · კამერა'),'L · R'],
   [L('Jump / dodge · mount / interact','ახტომა / არიდება · შეჯდომა / მოქმედება'),'✕ · ○ / A · B'],
   [L('Gather / fish · talk / boat','შეგროვება / თევზაობა · საუბარი / ნავი'),'□ · △ / X · Y'],
+  [L('Sword / bare hands','ხმალი / ხელჩართული ბრძოლა'),'L2 / LT + R3'],
   [L('Attack · guard','შეტევა · დაცვა'),'R1 · L1 / RB · LB'],
   [L('Sprint · grip','სირბილი · მოჭიდება'),'R2 · L2 / RT · LT'],
   [L('Eagle · heal · Saba · bag','არწივი · მკურნალობა · საბა · ჩანთა'),'↑ ↓ ← →'],
@@ -28,7 +29,8 @@ function deadStick(x=0,y=0,out=[0,0]){
 }
 function padMap(dt,x,y,hit,first){
  if(first){padState.mapX=.5;padState.mapY=.5}
- if(!(first||x||y||hit(0)||hit(2)||hit(3)))return;
+ if(!(first||x||y||hit(0)||hit(2)||hit(3)||hit(11)))return;
+ if(hit(11))$('storyPin').click();
  if(hit(3))toggleAtlas(!wideAtlas);
  if(hit(2))setWaypoint(null);
  const a=$('atlas'),p=padState;
@@ -64,6 +66,11 @@ function padMenu(dt,x,y,hit,first){
   return
  }
  if(mode==='story'){
+  if(globalThis.guardianChapter?.busy){
+   if(dir)guardianChapter.choose(dir);
+   if(hit(9))guardianChapter.pause();else if(hit(1))guardianChapter.skip();else if(hit(0))guardianChapter.advance();
+   return
+  }
   if(sceneID===29){
    if(hit(0))nextScene('river');else if(hit(3))nextScene('watch')
   }else if(hit(0)||hit(9))nextScene();
@@ -176,6 +183,8 @@ function pollPad(dt){
  }
  if(down[4])keys.KeyK=true;
  if(down[5])keys.KeyJ=true;
+ padCommands[4]=player.bout?'KeyK':null;
+ padCommands[11]=down[6]?'KeyU':'Tab';
  padCommands[10]=player.mounted?'KeyB':'KeyY';
  for(let i=0;i<padCommands.length&&mode==='play';i++)if(padCommands[i]&&hit(i))action(padCommands[i]);
  return releaseHolds
@@ -185,6 +194,17 @@ function pollPad(dt){
 // and flight. Do not repeatedly translate already converted button names.
 let previousHint='',originalHint='',hintStyle='';
 function padPrompts(){
+ if(mode==='map'){
+  const bar=$('mapActions');
+  if(bar.dataset.pad!==padState.style){
+   bar.dataset.pad=padState.style;
+   $('atlasZoom').dataset.key=padHint('△','Y','Z');
+   $('clearPin').dataset.key=padHint('□','X','X');
+   $('storyPin').dataset.key=padHint('R3','RS','O');
+   $('mapNext').dataset.key=padHint('○','B','M')
+  }
+  return
+ }
  if(mode==='panel'||mode==='pause'){
   const guide=$('oathGuide');
   if(guide?.dataset&&guide.dataset.pad!==padState.style)guide.dataset.pad=padState.style;
@@ -207,9 +227,9 @@ function padPrompts(){
  if(style){
   const ps=style==='ps';
   const tokens={'W / S':'L ↕','A / D':'L ↔',WASD:'L',Mouse:'R',Space:ps?'✕':'A',Shift:ps?'R2':'RT',
-   Tab:'R3',J:ps?'R1':'RB',K:ps?'L1':'LB',H:'↑',R:'↓',L:'←',I:'→',E:ps?'○':'B',F:ps?'□':'X',
+   Tab:'R3',U:ps?'L2 + R3':'LT + R3',J:ps?'R1':'RB',K:ps?'L1':'LB',H:'↑',R:'↓',L:'←',I:'→',E:ps?'○':'B',F:ps?'□':'X',
    T:ps?'△':'Y',M:ps?'Create':'View',G:ps?'L2':'LT',Y:'L3',B:'L3',S:'L ↓',V:ps?'Options':'Menu'};
-  previousHint=originalHint.replace('RMB / K','K').replace(/\b(W \/ S|A \/ D|WASD|Mouse|Space|Shift|Tab|[JKHRLIEFTMGYBSV])\b/g,k=>tokens[k])
+  previousHint=originalHint.replace('RMB / K','K').replace(/\b(W \/ S|A \/ D|WASD|Mouse|Space|Shift|Tab|[UJKHRLIEFTMGYBSV])\b/g,k=>tokens[k])
  }
  if(previousHint!==hint.textContent)hint.textContent=previousHint
 }

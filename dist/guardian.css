@@ -1,0 +1,94 @@
+/* The pre-chapter prologue aperture and title treatment from 97–98. */
+body.guardian-film :is(#scene,footer,#embers,#backdrop,#grain){display:none!important}
+body.guardian-film #shade{background:radial-gradient(ellipse,transparent 44%,#0a071161 104%)}
+#chronicle{
+ --window:min(100vw,133.333333vh);--pad:calc((100vh - var(--window)*.5625)*.5);
+ --bar:calc(var(--pad)*var(--mask,1));position:fixed;inset:0;z-index:115;isolation:isolate;
+ overflow:hidden;text-align:center;color:#fff6e3;font:normal 18px Georgia,Kartuli,serif;
+ display:grid;align-items:center;justify-items:center;cursor:auto
+}
+body.classic #chronicle{width:var(--window);margin:auto}
+#chronicle[hidden],#chronicle [hidden]{display:none!important}
+#chronicle .glass,#chronicle::after{position:absolute;inset:0;pointer-events:none}
+#chronicle .glass{z-index:-1;border-block:var(--bar) solid black;background:linear-gradient(0deg,#0006,transparent 29%)}
+#chronicle::after{content:'';background:#000;opacity:var(--veil,0)}
+#chronicle :is(.slug,.slate){position:absolute;top:calc(var(--pad) + var(--window)*.08);width:100%;text-transform:uppercase;font:normal clamp(12px,calc(var(--window)*.015),20px)/1.12 Cinzel,Kartuli,serif;letter-spacing:.24em;color:#ffdb95;text-shadow:0 1px 5px #160e01,0 1px 9px #231503}
+#chronicle .slug strong,#chronicle .slate{display:block;font:normal clamp(24px,calc(var(--window)*.048),74px)/1.18 Cinzel,Kartuli,serif;letter-spacing:.12em;color:#fff2d4;text-shadow:0 2px 6px #1f1309,0 2px 18px #15100b;margin-top:.1em}
+#chronicle .slate{top:44%;font-size:clamp(20px,calc(var(--window)*.038),58px)}
+#chronicle .slate small{display:block;margin-top:.7em;font:normal clamp(12px,1.6vw,21px) Georgia,Kartuli,serif;letter-spacing:.04em}
+#chronicle .slug strong::after,#chronicle .slate::after{content:'';display:block;height:1px;width:21%;margin:.29em auto;background:linear-gradient(90deg,transparent,#e3b16c,#fff6d2,#e3b16c,transparent)}
+#chronicle .speech{position:absolute;left:50%;transform:translate(-50%,50%);bottom:max(4vh,calc(var(--bar)*.5));width:min(90%,44em);text-wrap:balance;font:normal clamp(14px,min(2.7vh,2.25vw),30px)/1.28 Georgia,Kartuli,serif;text-shadow:0 1px 4px #000}
+#chronicle .keys{position:absolute;right:2%;top:calc(var(--pad)*.5);transform:translateY(-50%);display:flex;align-items:center;gap:6px;opacity:var(--mask,1);z-index:2}
+#chronicle button{width:auto;height:auto;min-width:auto;cursor:pointer;border:none;background:transparent}
+#chronicle .keys button{padding:.46em .6em;color:#ddc595;font:600 clamp(11px,1.9vh,18px) Cinzel,Kartuli,serif;letter-spacing:.055em}
+#chronicle.reading{background:#030506a8}
+#chronicle .page button{border:1px solid #c9934a70;color:#f1dec1;padding:6px 12px;font:normal 16px Georgia,Kartuli,serif}
+#chronicle button:hover,#chronicle button:focus-visible{background:#6a3723;color:white}
+#chronicle .page{place-self:center;width:min(90%,640px);max-height:80%;overflow:auto;box-sizing:border-box;padding:clamp(16px,4vw,44px);background:linear-gradient(120deg,#201e19f7,#0e1012fc);border:1px solid #b7945b;box-shadow:0 0 0 5px #171512,0 0 0 6px #a07749,0 20px 90px #000b;font:18px/1.46 Georgia}
+#chronicle .page h2{color:#f2d095;font:normal 27px Georgia;margin:0 0 18px}
+#chronicle .page button{margin:6px;min-height:42px}
+#chronicle .sigil{font-size:50px;line-height:1.2;color:#e0b475;margin:12px}
+#chronicle .page p{margin:12px auto;white-space:pre-line;text-align:inherit;font:inherit}
+#chronicle .keys button:hover,#chronicle .keys button:focus-visible{background:none;color:white}
+@media(hover:hover){#chronicle .keys:not(:hover):not(:focus-within) button:not(:nth-child(2)){opacity:0}}
+@media(max-height:500px){#chronicle .speech{font-size:clamp(11px,3.13vh,15px);width:96%}#chronicle .keys button{padding:.25em .38em}}
+@media(max-aspect-ratio:1/1){#chronicle .speech{font-size:clamp(14px,3.8vw,23px)}#chronicle .keys{right:0;left:0;justify-content:center}}
+
+body.guardian-film :is(#hud,#utilities,#toast,#bark,#hint,#controls,#radar,#stick){display:none!important}
+#chronicle:not(.reading)::before{position:absolute;content:'';inset:var(--bar) 0;pointer-events:none;background:radial-gradient(ellipse at 50% 41%,transparent 41%,#08061061 108%);z-index:-1}
+#chronicle[data-scene="hearth"] .glass,#chronicle[data-scene="room"] .glass{background:radial-gradient(ellipse at 43% 55%,rgba(255,113,23,calc(.15 * var(--light))),transparent 53%),linear-gradient(0deg,#10070347,transparent 42%)}
+#chronicle[data-scene="summit"] .glass{background:linear-gradient(180deg,#0d1c3038,transparent 34%,transparent 66%,#07112057)}
+#chronicle .speech{font-kerning:normal;max-width:min(93vw,calc(var(--window)*.94));line-height:1.19}
+#chronicle .keys{transition:opacity .18s}
+#chronicle[data-paused="1"] .keys button{opacity:1!important}
+#chronicle .page button:focus-visible{outline:2px solid #ddc595}
+#chronicle .slate{padding-inline:4%;box-sizing:border-box}
+#chronicle.reading .page{overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:600px){#chronicle .speech{width:96%;max-width:96%}#chronicle .slug strong{font-size:clamp(16px,4.7vw,27px)}}
+
+@media(min-aspect-ratio:16/10){
+ #chronicle .keys{top:max(20px,calc(var(--pad)*.5))}
+ #chronicle .speech{bottom:max(8vh,calc(var(--bar)*.5))}
+}
+#chronicle .slug{top:calc(var(--pad) + var(--window)*.048)}
+#chronicle .slug strong{font-size:clamp(20px,calc(var(--window)*.041),62px)}
+
+/* Keep subtitles and viewfinder in the safe frame on wide monitors. */
+#chronicle .glass{background:radial-gradient(ellipse at 50% 45%,transparent 44%,#100b123b 91%),linear-gradient(0deg,#0005,transparent 24%)}
+#chronicle .speech{max-width:min(86vw,1040px);text-wrap:balance;line-height:1.24;text-shadow:0 1px 4px black,0 0 13px #000b}
+@media(min-aspect-ratio:21/9){
+ #chronicle .glass{box-shadow:inset max(0px,calc(50vw - 116vh)) 0 #000,inset min(0px,calc(116vh - 50vw)) 0 #000}
+}
+#chronicle[data-scene="return"] .glass{background:linear-gradient(180deg,#6b96ae0e,transparent 57%,#080f1d33)}
+
+/* The pass title sits in the dark valley above the two walkers. */
+#chronicle[data-scene="pass"] .slate{
+ top:42%;transform:translateY(-50%);margin:0;line-height:1;
+ font-size:calc(var(--window)*.017);text-shadow:0 2px 5px #061222,0 0 18px #061122de;
+}
+#chronicle[data-scene="pass"] .slate span{
+ display:flex;align-items:center;justify-content:center;gap:1em;
+ font-weight:600;letter-spacing:.27em;padding-left:.27em;color:#ffedc5
+}
+#chronicle[data-scene="pass"] .slate span::before,#chronicle[data-scene="pass"] .slate span::after{
+ content:"";height:1px;width:4.2em;background:linear-gradient(90deg,transparent,#efc882)
+}
+#chronicle[data-scene="pass"] .slate span::after{transform:scaleX(-1)}
+#chronicle[data-scene="pass"] .slate::after{display:none}
+#chronicle[data-scene="pass"] .slate strong{
+ display:block;margin-top:.14em;font-size:4.6em;letter-spacing:.16em;padding-left:.16em;
+ font-weight:700;color:#fffaec
+}
+#chronicle[data-scene="pass"] .slate strong[lang="ka"]{font-size:3.28em;letter-spacing:0;padding:0;margin-top:.23em}
+#chronicle[data-scene="pass"][data-paused="0"] .keys:not(:hover):not(:focus-within){opacity:0}
+#chronicle[data-paused="0"] .keys{opacity:calc(var(--mask,1) * (1 - var(--veil,0)))}
+/* The glass sits below ink and captions, and vanishes on a cut or skip. */
+#chronicle[data-scene="vision"] .glass {
+ background:radial-gradient(ellipse 49% 71% at 50% 46%, transparent 26%, #62889e24 55%, #172841b0 88%, #071327ed);
+ backdrop-filter:saturate(.52) contrast(1.14) brightness(1.09);
+}
+#chronicle[data-scene="vision"] .glass::before {
+ content:""; position:absolute; inset:0;
+ backdrop-filter:blur(3px);
+ mask-image:radial-gradient(ellipse 30% 64% at 50% 47%, transparent 49%, black 100%);
+}

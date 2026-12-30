@@ -12,6 +12,14 @@ for(const lock of [true,false]){
   code.match(/^function back\(\).*$/m)[0]+
   '\nfunction resume(){ mode="play";captureLook() }\n'+
   slice("document.addEventListener('pointerlockchange'","addEventListener('pagehide'"),c)
+ const clicks=[];
+ c.$=id=>({click:()=>clicks.push(id)});
+ for(const code of ['KeyZ','KeyX','KeyO']){
+  const e={code,preventDefault(){},target:{tagName:'BODY'}};
+  handlers.keydown(e);handlers.keydown({...e,repeat:true});
+  handlers.keydown({...e,target:{tagName:'SELECT'}})
+ }
+ assert.deepEqual(clicks,['atlasZoom','clearPin','storyPin']);
  const esc={code:'Escape',preventDefault(){},target:{tagName:'SELECT'}}
  handlers.keydown(esc);handlers.pointerlockchange()
  handlers.keydown({...esc,repeat:true});assert.equal(c.mode,'play')

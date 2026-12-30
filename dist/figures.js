@@ -10,10 +10,15 @@ const rigs=new WeakMap();
 // Key by actor, not a shared mesh or pooled rig. No changes to save data.
 const characterDetails=new WeakMap();
 function characterTier(actor,d2){
- if(mode==='inspect'||mode==='story'||actor===player)return 0;
+ if(mode==='inspect'||mode==='story')return 0;
+ // On software rendering, only use lighter rigs once automatic resolution
+ // has stepped down. Keep close-ups, faces and the moving cape intact.
+ const reduced=mode==='play'&&!gpu&&typeof autoPixels!=='undefined'&&autoPixels<100&&
+  opts.detail===4&&opts.adaptive&&!opts.pixelScale&&!opts.resolution;
+ if(actor===player)return reduced&&d2>9?1:0;
  const prev=characterDetails.get(actor);
- const near=gpu?(prev===0?28:24):(prev===0?20:17);
- const far=gpu?(prev===2?46:52):(prev===2?31:36);
+ const near=gpu?(prev===0?28:24):reduced?(prev===0?9:7):(prev===0?20:17);
+ const far=gpu?(prev===2?46:52):reduced?(prev===2?17:21):(prev===2?31:36);
  const tier=d2<=near*near?0:d2<=far*far?1:2;
  if(tier!==prev)characterDetails.set(actor,tier);
  return tier
@@ -33,7 +38,10 @@ const bronze=paint(0xc69a53,.88),gold=paint(0xe9bf73,.98),blackIron=paint(0x3129
  skin=ink('hero',265,37,304,55,.04),
  trim=ink('mantle',225,606,322,635,.46),steel=ink('guards',1356,57,1439,92,.57),
  dark=ink('hero',188,533,251,556),strap=ink('hero',276,263,298,284,.12);
-const atlasSize={'ksani-cast':[1536,1792],ediseuSkin:[384,192],ediseuBeard:[384,192],saba9:[1774,887],"saba-turnaround":[1962,801],"king-turnaround":[1942,809],"saba-front":[608,1080],"saba-left":[608,1080],"saba-right":[608,1080],colchis:[1254,1254],soils:[1254,1254],hero:[576,832],mantle:[576,832],profile:[576,832],guards:[1672,941],monster:[1536,1024],riders:[1536,1024],grove:[1254,1254],land:[1254,1254],solid:[1,1],ground:[2048,4096]};
+// Polished metal and waxed hide use separate highlight responses.
+for(const m of [bronze,gold,blackIron,silver,chain,trim,steel])m.coat=2;
+for(const m of [leather,boot,strap])m.coat=1;
+const atlasSize={kinship:[1024,512],knuckles:[1024,512],'ksani-cast':[1536,1792],ediseuSkin:[384,192],ediseuBeard:[384,192],saba9:[1774,887],"saba-turnaround":[1962,801],"king-turnaround":[1942,809],"saba-front":[608,1080],"saba-left":[608,1080],"saba-right":[608,1080],colchis:[1254,1254],soils:[1254,1254],hero:[576,832],mantle:[576,832],profile:[576,832],guards:[1672,941],monster:[1536,1024],riders:[1536,1024],grove:[1254,1254],land:[1254,1254],solid:[1,1],ground:[2048,4096]};
 function grid(g,name,mat,w,h,point,reverse=false,wrap=false){
  const geo=new T.BufferGeometry(),xyz=[],uv=[],idx=[],size=atlasSize[mat.source];geo.userData.grid=[w,h,reverse];
  for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
@@ -198,6 +206,19 @@ function makeHead(g){
   p[2]+=(nose+brow+cheek)*clamp(q*4,0,1)/396
  }
  const skull=form(h,'Face',face,fine.map(([v,w,d,z])=>[(129-v)/396,w/396,d/396,z/396,0,(v-18)/101]),96,relief);
+ // Only move the eyelid and pupil texels on the front of the face.
+ const eyelids=[],uvFace=skull.geometry.attributes.uv;
+ for(let j=0;j<fine.length;j++)for(let i=25;i<72;i++){
+  const n=j*97+i,d=Math.abs(skull.geometry.attributes.position.getX(n)*396);
+  const weight=Math.exp(-((d-15)**2)/47-((fine[j][0]-68)**2)/12);
+  if(weight>.022)eyelids.push([n,uvFace.getX(n),uvFace.getY(n),weight])
+ }
+ h.glance=(t,turn,closed=0)=>{
+  const blink=Math.max(closed,Math.max(0,cos(t*1.78+.39*sin(1.42*t)+.51))**162);
+  const look=.003*Math.tanh(7*sin(1.65*t))+.012*turn;
+  for(const [n,u,v,w] of eyelids)uvFace.setXY(n,u+look*w,v-.051*blink*w);
+  uvFace.needsUpdate=true
+ };
  // The duplicated pole and seam samples must light as one continuous surface.
  for(let i=0;i<=96;i++)skull.geometry.attributes.normal.setXYZ(i,0,1,0);
  // Relax the nape normals toward the neck and remove the hard rings
@@ -312,6 +333,98 @@ function tailor(r){
  }
  }
 }
+// A two-bone reach in chest coordinates. The wrist remains a child of the
+// lower arm, and a moving elbow pole keeps both hands clear of the face.
+function coatReach(arm,d,x,y,z,amount){
+ const {shoulder,elbow,hand}=arm;
+ const target=new T.Vector3(x,y,z).sub(shoulder.position);
+ const a=elbow.position.length(),b=hand.position.length();
+ const len=clamp(target.length(),Math.abs(a-b)+.001,a+b-.001);
+ target.normalize();
+ const along=(len*len+a*a-b*b)/(2*len);
+ const pole=new T.Vector3(d*.84,-.35,.68);
+ const upper=pole.addScaledVector(target,-target.dot(pole)).normalize()
+  .multiplyScalar(Math.sqrt(Math.max(0,a*a-along*along))).addScaledVector(target,along);
+ const lower=target.multiplyScalar(len).sub(upper);
+ const q=new T.Quaternion().setFromUnitVectors(elbow.position.clone().normalize(),upper.normalize());
+ shoulder.quaternion.slerp(q,amount);
+ lower.applyQuaternion(q.invert()).normalize();
+ elbow.quaternion.slerp(q.setFromUnitVectors(hand.position.clone().normalize(),lower),amount)
+}
+function stormCowl(r){
+ const g=joint(r.head,'Hood sewn to mantle');
+ const cloth=ink('mantle',163,168,398,558,.12,0xd3afaa);
+ // y, width, depth, depth offset, half aperture. The opening narrows
+ // into a projecting brow. Back folds disappear inside the shoulder wrap.
+ const rows=[[.333,.014,.023,-.051,0],[.318,.081,.132,-.038,0],
+  [.289,.114,.192,-.026,0],[.259,.126,.193,-.021,.31],
+  [.213,.131,.185,-.019,.64],[.145,.137,.178,-.02,.8],
+  [.067,.159,.176,-.028,.78],[.008,.188,.186,-.036,.74],
+  [-.047,.206,.196,-.053,.84],[-.12,.248,.208,-.059,.85]];
+ const surface=(v,i,j)=>{
+  const [y,w,h,z,gap]=rows[j],a=gap+v*(2*pi-2*gap);
+  const fold=.0019+.0084*(j/9)**2;
+  return [sin(a)*(w+fold*cos(9*a+j*.22)),y-.007*cos(3*a),z+h*cos(a)+fold*cos(7*a)]
+ };
+ grid(g,'Storm hood',cloth,32,9,(u,v,i,j)=>surface(u,i,j));
+ for(const d of [-1,1]){
+  for(let j=2;j<9;j++){
+   const a=surface(d<0?1:0,0,j),b=surface(d<0?1:0,0,j+1);
+   rod(g,'Bound edge',ink('mantle',200,201,386,478,.14,0x913e3e),a,b,.009,.009,7);
+   if(j<8)rod(g,'Ochre stitching',bronze,a.map((x,k)=>k===2?x+.008:x),b.map((x,k)=>k===2?x+.008:x),.0017,.0017,5)
+  }
+ }
+ const drops=joint(g,'Beads of rain');
+ for(let j=0;j<17;j++){
+  const a=(j%2?.95:1.62)+sin(7*j)*.265;
+  const y=.21-.014*j;
+  oval3(drops,'Water',paint(0xc2bbc2,.98),(j%2?1:-1)*(.133+.034*j/17)*sin(a),y,.18*cos(a)-.021,.0022,.0039+j%3*.001,.0023,5,3)
+ }
+ return {g,drops}
+}
+function rainMantle(r,a,dt){
+ if(a.greet){
+  const v=a.greet;
+  r.torso.rotation.x+=.112*v;r.head.rotation.x+=.159*v;
+  coatReach(r.arms[0],-1,-.23,.297+.063*sin(now*4.37),.55,v)
+ }
+ const outdoor=a===player?!a.tavern&&!a.swimming&&!a.eagle&&!roomMix&&caveMix<.45:
+  a.stageRole==='hero'&&!a.innGuest;
+ const rain=a.rainScene?1:outdoor?globalThis.weatherManager?.rain||0:0;
+ if(!r.hood&&rain<.12)return;
+ const hood=r.hood??=stormCowl(r);
+ const busy=a.bout||a.attack||a.guard||a.dodge||a.flight||a.mountBlend!=null&&!a.mounted||
+  a.song!=null||a.fishing||a.whistle>0||a.traverse||a.revel||a.greet||(!a.mounted&&(a.stow??.65)<.64);
+ const goal=rain>.21?1:rain<.065?0:hood.goal||0;
+ hood.goal=goal;
+ if(hood.lift==null)hood.lift=a.stageRole?goal:0;
+ if(a.stageRole)hood.lift=goal;
+ else if(!busy||!outdoor||hood.lift>0&&hood.lift<1)
+  hood.lift+=clamp(goal-hood.lift,-.79*dt,.81*dt);
+ const v=hood.lift,k=seaSmooth((v-.18)/.61),arc=sin(pi*k);
+ const grip=seaSmooth(v/.24)*(1-seaSmooth((v-.78)/.22));
+ const {g,drops}=hood;
+ g.visible=v>.17;
+ // Roll the crown up the back of the skull before drawing it over the brow.
+ g.scale.set(1,.13+.87*k,.51+.49*k);
+ g.position.set(.004*sin(4*now)*rain,-.091*(1-k)+.144*arc,-.177*(1-k)-.098*arc);
+ g.rotation.x=.43*(1-k)+.012*sin(3.41*now)*rain;
+ drops.visible=rain>.32&&!a.passWind;drops.position.y=-.012*((now*1.5)%1);
+ if(grip&&!busy&&!a.stageRole){
+  r.head.rotation.x+=.26*grip;
+  for(let j=0;j<2;j++){
+   const d=j?1:-1;
+   coatReach(r.arms[j],d,d*(.157+.046*(1-k)),.544+.26*k+.165*arc,-.121+.25*k,grip)
+  }
+ }
+ const wet=Math.round(16*rain);
+ if(wet!==hood.wet){
+  hood.wet=wet;
+  const f=wet/16,ink=r.cloak.userData.ink;
+  ink.tint=(255-48*f)<<16|(255-89*f)<<8|(255-70*f)|0;ink.shine=.19*f
+ }
+}
+
 function cape3(r){
  let g=r.torso,saba=r.saba;
  const fabric=saba?ink('saba9',966,231,1030,334):cloth;
@@ -704,11 +817,101 @@ function slashPose(combo,t,out=[]){
  for(let j=0;j<from.length;j++)out[j]=from[j]+(to[j]-from[j])*f;
  return out
 }
+// Body-local targets, +Z toward the opponent. A bent elbow stays outside
+// the ribs while the shoulder turns under a planted hand or closed fist.
+const palmLine=new T.Vector3(),palmUpper=new T.Vector3(),palmAxis=new T.Vector3(),
+ palmTorso=new T.Quaternion(),palmQ=new T.Quaternion(),palmElbow=new T.Quaternion();
+function reachPalm(r,i,x,y,z,weight=1,poleY=-1,poleZ=-.48,flare=.57){
+ const {shoulder,elbow,hand}=r.arms[i],torso=r.torso;
+ const inverse=palmTorso.copy(torso.quaternion).invert();
+ const line=palmLine.set(x,y,z).sub(torso.position).applyQuaternion(inverse).divide(torso.scale).sub(shoulder.position);
+ const a=elbow.position.length(),b=hand.position.length(),d=clamp(line.length(),Math.abs(a-b)+.005,a+b-.001);
+ line.normalize();
+ const h=(d*d+a*a-b*b)/(2*d);
+ const arm=palmUpper.set(i?flare:-flare,poleY,poleZ).applyQuaternion(inverse);
+ arm.addScaledVector(line,-arm.dot(line)).normalize().multiplyScalar(Math.sqrt(Math.max(0,a*a-h*h))).addScaledVector(line,h);
+ const fore=line.multiplyScalar(d).sub(arm).normalize();
+ palmQ.setFromUnitVectors(palmAxis.copy(elbow.position).normalize(),arm.normalize());
+ fore.applyQuaternion(inverse.copy(palmQ).invert());
+ palmElbow.setFromUnitVectors(palmAxis.copy(hand.position).normalize(),fore);
+ shoulder.quaternion.slerp(palmQ,weight);elbow.quaternion.slerp(palmElbow,weight)
+}
+const fightingStep={sway:0,drop:0,feet:[{},{}]};
+function fightFeet(r,a,lead,plant,lift,height,depth,width,turn){
+ const cycle=fightingStep,b=walkerBuild.ediseu;
+ cycle.sway=r.body.position.x/b.sx;
+ cycle.drop=depth;
+ for(let i=0;i<2;i++){
+  const side=i?1:-1,front=i===lead,f=cycle.feet[i];
+  const roll=front?lift*.91:turn*.51;
+  f.x=side*(.15+width*plant)-(front?side*.09*lift:0);
+  const z=front?.31*plant+.067*lift:-.056*plant;
+  f.z=z-r.body.position.z/b.sx;
+  const slope=a.footSlope;
+  f.y=.14*cos(roll)+.2*sin(roll)+(front?lift*height:0)+(slope?clamp(z*slope.forward+f.x*slope.cross,-.09,.09):0);
+  f.pitch=roll-Math.atan(slope?.forward||0);f.bank=Math.atan(slope?.cross||0);
+  const dx=f.x-cycle.sway-side*b.hip;
+  cycle.drop=Math.max(cycle.drop,b.height-f.y-Math.sqrt(Math.max(.04,.803**2-f.z*f.z-dx*dx)))
+ }
+ r.body.position.y=-cycle.drop*b.sy;
+ for(let i=0;i<2;i++){
+  solveStep(r.legs[i],cycle,i,b,.23);
+  r.legs[i].ankle.rotateY((i?1:-1)*(i===lead?.12:.58)*turn)
+ }
+}
+// Original Khevsuruli-inspired accents. Gather on one foot, open the
+// free arm, plant on the beat, then let the rear heel turn with the cut.
+function highlandCut(r,a,u,move){
+ const id=a.combo||0,high=id===2,low=id===5,back=id===1||low,point=id===3||id===6;
+ const gather=sin(pi*clamp(u/.445,0,1))**2;
+ const plant=seaSmooth((u-.19)/.25)*(1-seaSmooth((u-.69)/.31));
+ const open=seaSmooth(u/.22)*(1-seaSmooth((u-.63)/.37));
+ const turn=seaSmooth((u-.26)/.23)*(1-seaSmooth((u-.65)/.35));
+ const lead=back||id===4?0:1,sign=lead?1:-1;
+ const free=r.arms[1],twist=(back?-1:1);
+ r.torso.rotation.x+=(high?.27:low?.14:point?.09:-.10)*plant-.17*gather;
+ r.torso.rotation.z+=twist*(.14*gather-.10*plant);
+ r.head.rotation.x+=.10*gather-(high?.18:0)*plant;
+ free.shoulder.rotation.set(.34*gather+.41*turn,-.42*twist*open,.21+(point?.61:1.18)*open-.18*turn);
+ free.elbow.rotation.set(-.25-(point?.89:.54)*gather-.17*turn,0,.08*open);
+ free.hand.rotation.z=-.09-.29*open;
+ r.body.position.x=sign*(.077*plant-.102*gather);
+ r.body.position.z=(point?.326:.208)*plant-.038*gather;
+ const depth=.014+(low?.255:high?.196:point?.135:.092)*plant+(id===4?.15:.016)*gather;
+ fightFeet(r,a,lead,plant,gather,high?.287:id===4?.159:.05,depth,low?.18:.115,turn);
+ // The arm leads and the tip follows across the body.
+ r.arms[0].sword.rotation.z+=twist*(.27*turn-.19*gather)
+}
+function bareHands(r,a,u,move,t){
+ const id=a.combo||0,hook=id===2,rise=id===3,lead=(id===0||hook)?1:0;
+ const active=a.attack>0,ready=active||a.guard?1:clamp(a.fistReady||0,0,1);
+ const w=active?seaSmooth(u/.17)*(1-seaSmooth((u-.53)/.4)):0;
+ const load=active?sin(pi*clamp(u/.42,0,1))**2:0;
+ const extend=active?seaSmooth((u-.2)/.25)*(1-seaSmooth((u-.55)/.38)):0;
+ const side=lead?1:-1,k=hook?.72:rise?.43:.50;
+ const bob=sin(t*6)*.015*ready;
+ r.torso.rotation.set(.115*ready+.139*extend+.15*load-.12*a.hurt,
+  -.16*ready+side*(.29*load-k*extend),side*(.095*load-.08*extend)+bob);
+ r.head.rotation.set(.024*ready-.15*extend,-.79*r.torso.rotation.y,-bob);
+ r.body.position.z=.033*ready+.171*extend;
+ r.body.position.x=side*(.063*extend-.077*load);
+ if(active||move<.15)fightFeet(r,a,1,.52*ready+.37*extend,0,0,.014+.058*ready+.079*load+.046*extend+bob,.137,extend);
+ for(let i=0;i<2;i++){
+  const sign=i?1:-1,hit=i===lead?extend:0,coil=i===lead?load:0;
+  const x=sign*((a.guard?.115:.204)+(hook?.34:.09)*coil-(hook?.327:.142)*hit);
+  const y=1.627+(a.guard?.072:0)+bob-(rise?.332:.061)*coil+(rise?.178:hook?-.026:.012)*hit;
+  const z=(a.guard?.29:.35)+(.53*hit-.101*coil);
+  reachPalm(r,i,x,y,z,ready,-1+.87*(hook&&i===lead?w:0),-.53,hook&&i===lead?1.22:.33);
+  r.arms[i].hand.rotation.set(-.04*ready,0,sign*.12*ready);
+  r.arms[i].hand.scale.y=1-.18*ready
+ }
+}
+
 function pose(r,a,t){
  const mounted=!!a.mounted,move=clamp((a.gait??a.speed)/1.68,0,1),phase=a.phase,step=sin(phase)*move,lift=cos(phase)*move;
  const seat=mounted?saddleMotion(a,r.ride??={}):null;
  const cycle=a.name==='ediseu'&&onFoot(a)?walkCycle(a,walkerBuild.ediseu,poseCycle):null;
- const run=cycle?cycle.run:clamp(((a.gait??a.speed)-2.35)/3,0,1),attack=clamp(1-a.attack/(a.cutDuration||.49),0,1),poseKey=slashPose(a.combo,attack,bladeSample);
+ const run=cycle?cycle.run:clamp(((a.gait??a.speed)-2.35)/3,0,1),attack=clamp(1-a.attack/(a.cutDuration||.49),0,1),poseKey=slashPose(a.combo,a.unarmed?1:attack,bladeSample);
  const lunge=(a.combo===3||a.combo===6)&&a.attack>0?seaSmooth((attack-.21)/.24)*(1-seaSmooth((attack-.62)/.36)):0;
  let strike=a.attack>0?sin(pi*attack):0,wind=a.wind>0?1:0,guard=a.guard?1:0;
  let duck=a.dodge>0?sin(pi*a.dodge/.42):0,hurt=clamp(a.hurt*3,0,1);
@@ -800,7 +1003,8 @@ function pose(r,a,t){
   elbow.rotation.x+=sprint*(-1.29+.25*s*cos(phase-.67)-elbow.rotation.x);
   shoulder.rotation.y-=s*sprint*.13
  }
- hand.rotation.z=s*-.09;
+ if(r.weapon){hand.rotation.set(0,0,s*-.09,'XYZ');hand.scale.y=1}
+ else hand.rotation.z=s*-.09;
  if(!sword&&lunge){shoulder.rotation.x+=.72*lunge;shoulder.rotation.z+=.27*lunge;elbow.rotation.x-=.45*lunge}
  if(sword&&r.giant){shoulder.rotation.x-=1.02*swing;sword.rotation.set(-2.12+1.95*swing-.53*wind,0,-.65+.52*swing)}
  else if(sword){
@@ -841,6 +1045,10 @@ function pose(r,a,t){
  }
  if(a.mountBlend!=null&&!mounted)stirrupPose(r,a);
  if(r.weapon){
+  if(!mounted&&a.mountBlend==null&&!a.traverse&&!a.dodge&&!a.launch&&!a.atSea&&!a.bout&&!a.beat&&!a.freshWater&&a.song==null){
+   if(a.unarmed&&(a.attack||a.guard||a.fistReady))bareHands(r,a,attack,move,t);
+   else if(a.attack&&!a.unarmed)highlandCut(r,a,attack,move)
+  }
   weaponPose(r,a);
   if(a.song!=null)playPipe(r,a.song);
   else if(r.pipe)r.pipe.g.visible=false
@@ -878,7 +1086,9 @@ function cloakMotion(r,a,t,move,run,strike,cutYaw){
   c.vTip+=step*(129*(c.bend-c.tip)-13*c.vTip);c.tip+=step*c.vTip;
   c.vSide+=step*(102*(side-c.side)-14*c.vSide);c.side+=step*c.vSide
  }
- const pressure=.16*walk+.35*rush+ride*(.05+.23*clamp(speed/6.3,0,1))+.39*gallop+.21*air+.79*wind;
+ const weather=globalThis.weatherManager;
+ const gustWind=a.passWind??(weather&&!a.innGuest?weather.windStrength*(weather.rain||0):0);
+ const pressure=.24*gustWind+.16*walk+.35*rush+ride*(.05+.23*clamp(speed/6.3,0,1))+.39*gallop+.21*air+.79*wind;
  c.wave+=dt*(2.4+8*pressure);
  const downwash=air?air*eagleFlap(wing,false):0;
  const seated=a.song==null?0:seaSmooth(a.song/1.14);
@@ -899,7 +1109,7 @@ function cloakMotion(r,a,t,move,run,strike,cutYaw){
   // Spread the wool over the cantle at rest as well as during a gallop.
   const angle=clamp(.758*ride*Math.min(1,6*f)+bend*(.45+.82*f)+f*(roll+gust),-.12,1.24);
   const co=cos(angle),si=sin(angle);
-  const sway=q*(c.side+.023*sin(1.64*t-3*f)+(.018+.048*pressure)*cos(travel)
+  const sway=q*(c.side+.17*(a.passWind||0)+.084*gustWind*sin(t*4.13-f*3.62)+.023*sin(1.64*t-3*f)+(.018+.048*pressure)*cos(travel)
    +(.03*walk+.042*rush)*sin(phase-lag*.65));
   const curl=f*(.16*c.side+.047*pressure*cos(1.26*travel)+.02*sin(t*2.4-lag));
   for(let col=0,j=row*stride;col<=w;col++,j+=3){
@@ -1211,6 +1421,11 @@ function horsePose(h,phase,speed,t,rider=null){
   const u=ai.clock-ai.shakeAt;
   h.head.rotation.y=u>=0&&u<.93?.23*sin(31*u)*sin(pi*u/.93):0
  }
+ if(rider?.greet){
+  const v=rider.greet;
+  h.neck.rotation.y+=.41*v;h.neck.rotation.x+=.145*v;
+  h.head.rotation.y=.17*v+.075*v*sin(t*7.7);h.head.rotation.x-=.11*v
+ }
  if(h.ears){
   h.ears.forEach((ear,i)=>{
    let flick=Math.max(0,sin(t*2.2+i*2.9))**12;
@@ -1322,6 +1537,7 @@ function settleRidingCloak(r,a,pitch){
 // Dialogue is additive to the normal walk, weight transfer and breathing.
 // Only cinematic actors own these props, so nothing leaks back into combat.
 function filmPose(r,a){
+ r.head.glance?.(now,a.beat.turn);
  const b=a.beat,head=r.head.rotation,spine=r.torso.rotation;
  spine.x+=b.lean;spine.y+=.32*b.turn;
  head.x+=b.nod-.3*b.lean;head.y+=.72*b.turn;
@@ -1341,13 +1557,19 @@ function filmPose(r,a){
   r.arms[1].elbow.rotation.x-=.58*b.lift;
   return
  }
+ if(a.passWind){
+  // Keep the gloved right fist beside the bit while the left arm swings freely.
+  coatReach(r.arms[0],-1,-.50,.035+.022*cos(a.phase*2),-.144+.052*cos(a.phase),1);
+ }
  const arm=r.arms[1];
  arm.shoulder.rotation.x-=.65*b.lift+.96*b.reach;arm.shoulder.rotation.z+=.19*b.lift;
  arm.elbow.rotation.x-=.97*b.lift+.21*b.reach;
  if(r.head.beard)r.head.beard.rotation.x+=.072*b.speech;
+ if(r.relic)r.relic.visible=false;
  if(!b.prop)return;
+ r.props??={};r.relic=r.props[b.prop];
  if(!r.relic){
-  const paper=b.prop==='map',g=r.relic=joint(r.torso,'Evidence',0,.19,.39);
+  const paper=b.prop==='map',g=r.relic=r.props[b.prop]=joint(r.torso,'Evidence',0,.19,.39);
   if(paper){
    const vellum=paint(0xd5b479),edge=paint(0x987044);
    oval3(g,'Vellum',vellum,0,0,0,.219,.009,.143,20,5);
@@ -1358,7 +1580,7 @@ function filmPose(r,a){
    button3(g,'Sun',gold,0,0,.015,.031)
   }
  }
- r.relic.position.y=.174+.115*b.lift;
+ r.relic.visible=true;r.relic.position.y=.174+.115*b.lift;
  r.relic.rotation.x=(b.prop==='map'?-.56:.46)+.083*sin(now*1.6);
  for(let n=0;n<2;n++){
   const d=n?1:-1,hand=r.arms[n];
@@ -1368,6 +1590,7 @@ function filmPose(r,a){
 }
 function animateFigure(a,dt){
  let view=locationOf(a,viewFigures0);if(view.s<.18||Math.abs(view.x)>view.s*W/(2*F)+(a.boss?3:1.93))return;
+ if((a.stageRole==='badri'||a.stageRole==='usupi')&&castModels[a.stageRole])return brotherStage.draw(a,dt);
  if(a.queen)return drawQueen(a);
  if(a.model&&a.portrait==null)return drawResident(a,dt,actorRange2(a));
  if(a.royal||a.name==='saba'||a.name==='stranger')return drawCast(a,dt,Math.sqrt(actorRange2(a)));
@@ -1384,6 +1607,10 @@ function animateFigure(a,dt){
   a.phase=a.walkPhase??(a.phase+2*pi*metres/walkStride(walkerBuild.ediseu,a.gait))%(2*pi)
  }else if(!a.mounted||a!==player||typeof a.ridePhase!=='number')a.phase=(a.phase+2*pi*metres/stride)%(2*pi);else a.phase=a.ridePhase%(2*pi);
  if(a.revel){a.phase=a.revel.phase;a.gait=a.speed}
+ if(r.wrestled){
+  r.body.rotation.set(0,0,0);r.wrestled=false;
+  if(r.weapon){r.weapon.mount.visible=true;r.cloak.visible=true}
+ }
  pose(r,a,a.revel?.clock??now);if(a.beat)filmPose(r,a);if(a===player)vaultPose(r,a);
  if(a.petBear){
   const w=strokeMix(a.petBear.stroke);
@@ -1431,11 +1658,11 @@ function animateFigure(a,dt){
   const mount=a===player?horseState:companionMount;
   if(mount)y+=(mountGrade(mount).y-y)*a.mountBlend
  }
- root.position.set(a.x,y,-a.s);
+ root.position.set(a.x,y+(a.stageY||0),-a.s);
  // Pitch through the hoof contact points while traversing slopes.
  let pitch=0,roll=0;
  if(a.mounted){
-  const plane=r.mount.plane||mountGrade(a);root.position.y=plane.y;pitch=plane.pitch;roll=plane.roll;
+  const plane=a.innGuest&&a.stageRole?{y:0,pitch:0,roll:0}:r.mount.plane||mountGrade(a);root.position.y=plane.y;pitch=plane.pitch;roll=plane.roll;
   if(a.rear){let v=.71*sin(pi*a.rear/1.18)**2;pitch-=v;root.position.y+=.61*sin(v);r.torso.rotation.x+=v*.41}
   r.body.rotation.x-=pitch*.48;r.body.rotation.z=-roll*.52+(a.bank||0);
   // Apply bank and pitch about the pelvis.
@@ -1462,9 +1689,17 @@ function animateFigure(a,dt){
   r.head.beard.rotation.x-=.72*tilt;
   r.head.plait.rotation.set(-.38-.55*tilt+.036*sin(now*3.5),0,.049*sin(a.phase)*clamp(a.speed/3,0,1))
  }
+ if(a.bout){
+  r.wrestled=true;
+  if(r.weapon){r.weapon.mount.visible=false;r.cloak.visible=false}
+  chidaoba.posture(r,a)
+ }
  settleRidingCloak(r,a,pitch);
  root.rotation.set(pitch,pi+a.angle,a.fall*1.48+roll,'YXZ');
- root.scale.setScalar(scale);root.updateMatrixWorld();
+ root.scale.setScalar(scale);if(a.stageRole||a.keeper)guardianArt.costume(r,a,root);
+ if(a.name==='ediseu'&&r.weapon&&(a===player||a.stageRole==='hero'))rainMantle(r,a,Math.min(.09,dt));
+ if(a.wake)guardianFilm.wakePose(r,a);
+ root.updateMatrixWorld();
  if(a.petBear)strokeBear(r,a.petBear);
  if(a.petCat)villageCats.stroke(r,a.petCat);
  if(a.petFox)strokeFox(r,a.petFox);

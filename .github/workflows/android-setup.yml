@@ -44,7 +44,8 @@ jobs:
           grep -F "certificate SHA-256 digest: $(cat expected)" signer.txt
           "$tools/aapt2" dump badging "$apk" > manifest.txt
           grep -F "versionName='${tag#pc-v}'" manifest.txt
-          if grep -q '^uses-permission' manifest.txt; then exit 1; fi
+          # v93 and later use the signed, HTTPS content feed.
+          if grep '^uses-permission' manifest.txt | grep -vFx "uses-permission: name='android.permission.INTERNET'"; then exit 1; fi
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
       - name: Launch the game and check an in-place reinstall

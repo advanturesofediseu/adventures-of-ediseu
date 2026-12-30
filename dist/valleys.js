@@ -262,6 +262,7 @@ const wildlands=(()=>{
   return y+(slope-y)*seaSmooth((s-980)/28)*seaSmooth((1104-s)/24)*(1-seaSmooth((d-11)/64))
  }
  function wet(x,s){
+  if(x>2221&&x<2860&&s<1040&&typeof emerald!=='undefined')return emerald.wet(x,s);
   if(x>943&&x<1582&&s<1040&&typeof riverfolk!=='undefined')return riverfolk.wet(x,s);
   if(deck(x,s)!=null)return false;
   if(s>=1040&&(x>340&&x<550&&s<=2128||x>580&&x<838&&s<1104))return shore(x,s,false)<3&&terrainLevel(x,s)<surface(x,s,false)-.035;
@@ -323,7 +324,7 @@ const wildlands=(()=>{
    waters.push({mesh,x:(min+max)*.5,s:a+32,r:(max-min)*.5+48})
   }
  }
- const sandstone=ink('colchis-stone',3,3,622,622,.03,0xffbc78);
+ const sandstone=ink('rubbleWall',-.5,-.5,511.5,511.5,.03,0xffbc78);
  const ochre=ink('soils',16,649,612,1215,0,0xdf7944);
  function fort(){
   const x=748,s=812,y=level(s)+31.85;
@@ -393,6 +394,7 @@ const wildlands=(()=>{
   const shadow=paint(0x291b19),red=paint(0xb13023),linen=paint(0xffcb80),blue=paint(0x24716c);
   const cobble=ink('colchis-stone',4,7,618,611,0,0xc3a27d);
   const TAU=pi*2;
+  tile.coat=blue.coat=1;
   // Independent of simulation time and the random scenery stream.
   function castle(far){
    const g=joint(null,'Sunken Oasis · Caravan Citadel');
@@ -725,7 +727,13 @@ const wildlands=(()=>{
   for(let i=0;i<(far?5:9);i++){
    const a=i*2.4,r=i?.32+.09*cos(i*5):0,X=sin(a)*r,Z=cos(a)*r,h=.94-.35*r+.03*sin(i*7);
    rod(g,'Fork',bark3,[-.04,.37,0],[X,h,Z],.03,.009,5);
-   oval3(g,'Flat crown',ink('grove',623,265,901,543,0,i%2?0xa2a554:0x838b40),X,h,Z,.34,.125,.29,far?5:9,far?3:5,
+   if(!far&&textures.walnutLeaves&&typeof emerald!=='undefined'){
+    for(let j=0;j<8;j++){
+     const k=j*2.4+a,u=X+.22*cos(k),v=Z+.22*sin(k),m=h-.03+.036*sin(i+j);
+     rod(g,'Thorn twig',bark3,[X,h-.03,Z],[u,m,v],.006,.002,4);
+     emerald.craft.sprayMesh(g,{...emerald.craft.spray,tint:0xeaca7a},u,m-.03,v,.39,.155,k,.57)
+    }
+   }else oval3(g,'Flat crown',ink('grove',623,265,901,543,0,i%2?0xa2a554:0x838b40),X,h,Z,.34,.125,.29,far?5:9,far?3:5,
     (p,a,b)=>{p[1]+=.024*cos(a*3+b)})
   }
   return umbrella[lod]=bakeScenery(g)
@@ -735,7 +743,7 @@ const wildlands=(()=>{
    const g=joint(null,'Wind-cut sandstone'),y=terrainLevel(x,s);
    for(let j=0;j<4;j++){
     const t=j/4,base=j?h*t:-12,size=r*(1-.68*t);
-    const mat=j%2?ochre:ink('soils',16,649,612,1215,0,0xffa367);
+    const mat=ink('quarry',-.5,-.5,511.5,511.5,.012,j%2?0xd77343:0xffb880);
     form(g,'Sedimentary band',mat,[[h*t+h*.26,.01,.01],[h*t+h*.254,.78*size,.78*size],[h*t+h*.224,.91*size,.91*size],[base,size,size]],11,
      (p,a)=>{p[0]*=1+.085*sin(4*a+x);p[2]*=1+.13*cos(a*3+s);p[1]+=.48*cos(a*2+s)})
    }
@@ -745,10 +753,23 @@ const wildlands=(()=>{
  }
  function canvasTent(X,S,i){
   const a=joint(null,'Caravan bivouac');
-  form(a,'Canvas',paint(i>0?0x9c4f32:0xdfb673),[[3.51,.09,.09],[1.31,2.96,2.96],[-.87,3.24,3.24]],10,undefined,.42,2*pi-.42);
+  const linen=paint(i>0?0xb25739:0xddb776),rope=paint(0xb39871);
+  form(a,'Canvas',linen,[[3.51,.09,.09],[2.16,1.6,1.6],[1.31,2.96,2.96],[.94,3,3],[-.87,3.24,3.24]],30,
+   (p,t,j)=>{p[1]-=.066*sin(t*10)**2*(j>0);p[0]*=1+.009*cos(t*10);p[2]*=1+.009*cos(t*10)},.42,2*pi-.42);
+  form(a,'Copper crown',bronze,[[3.94,.01,.01],[3.78,.109,.109],[3.68,.066,.066],[3.52,.078,.078],[3.34,.32,.32]],12);
+  for(const side of [-1,1]){
+   const X=side*1.22;
+   rod(a,'Door post',wood3,[X,-.17,2.78],[X,1.65,2.78],.065,.055,8);
+   for(const y of [.25,1.22,1.59])rod(a,'Bronze binding',bronze,[X,y-.055,2.78],[X,y+.055,2.78],.084,.084,10);
+   const chest=joint(a,'Lacquered coffer',side*2.2,.22,2.52);chest.rotation.y=-side*.72;
+   block3(chest,'Planking',wood3,0,0,0,.91,.51,.48);
+   block3(chest,'Lid',wood3,0,.31,0,.97,.13,.53);
+   for(const p of [-.31,.31])block3(chest,'Forged strap',blackIron,p,.053,0,.053,.635,.54);
+   block3(chest,'Clasp',bronze,0,.19,.27,.11,.16,.059);
+  }
   for(let j=0;j<10;j++){
    const t=j*.6283;
-   rod(a,'Guy rope',wood3,[2.88*sin(t),1.4,2.88*cos(t)],[4*sin(t),-.41,4*cos(t)],.024)
+   rod(a,'Guy rope',rope,[2.88*sin(t),1.4,2.88*cos(t)],[4*sin(t),-.41,4*cos(t)],.024)
   }
   boundary(X,S,5.66,5.66,3.5);
   putStructure(bakeScenery(a),X,S,0,terrainLevel(X,S),9)
@@ -904,6 +925,9 @@ const wildlands=(()=>{
   iceTextures();
   const first=barriers.length;
   guides();fort();village();crossing(bridgeX,bridgeS);crossing(upperX,upperS);stacks();landmarkScenes();seedTrees();
+  if(typeof highroad!=='undefined')for(let i=plants.length-1;i>=0;i--){
+   const p=plants[i];if(p.x>1900&&highroad.near(p.x,p.s,5.5))plants.splice(i,1)
+  }
   for(const p of plants)boundary(p.x,p.s,p.r,p.r,p.h*.82);
   for(let i=first;i<barriers.length;i++)barriers[i].wildland=true;
   if(atlasSize.current){waterMesh(false);waterMesh(true)}
@@ -922,8 +946,10 @@ const wildlands=(()=>{
    const dx=p.x-viewX,ds=p.s-viewS,d=dx*V+ds*U;
    if(d< -p.h||Math.abs(dx*U-ds*V)>d*fov+p.h||dx*dx+ds*ds>limit*limit)continue;
    const far=d>(fast?54:22);
+   if(!far&&typeof treeFoot==='function')treeFoot(p);
    const m=p.kind===1?acacia(far):p.kind===2?islandPlant(0,far):
     libraryMesh(p.kind===4?13:p.kind===3?1:p.v===1?10:0,far?2:d>(fast?21:9)?1:0,p.v);
+   if(fast?.plant&&p.kind!==1&&p.kind!==2){submitGrove(m,p);continue}
    m.position.set(p.x,p.y,-p.s);m.rotation.set(0,p.rot,0);m.scale.setScalar(p.h);
    m.updateMatrixWorld();drawTree(m)
   }

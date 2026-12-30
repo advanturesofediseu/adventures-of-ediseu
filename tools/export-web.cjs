@@ -54,7 +54,7 @@ try{
  for(const file of files){
   if(file.endsWith('.glb')||file.endsWith('.woff2')||art.includes(file)&&!raw.has(file))continue;
   if(file.endsWith('.html')){
-   const html=fonts(read(file))
+   const html=fonts(read(file)).replace(/(\.js)\?v=[0-9a-f]{10}"/g,'$1"')
     .replace(/(src|href)="([^"#]+?\.(?:webp|png|css))"/g,'$1="assets/$2"')
     .replace("connect-src 'self'","font-src data:; connect-src 'none'")
     .replace(/((?:img|media|style|script)-src 'self')/g,'$1 file:')

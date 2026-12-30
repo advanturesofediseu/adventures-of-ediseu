@@ -53,6 +53,11 @@ async function test(){
  a.forcePreset(7,'dryWind');at('howl',.46*.30)
  a.forcePreset(5,'blizzard');at('howl',.83)
  a.forcePreset(1,'clear');at('leaves',.23)
+ a.forcePreset(9,'storm');at('patter',0);at('rainBed',0);
+ assert.equal(a.rainGain.gain.value,0);
+ assert.equal(a.effects.thunder.gate.value,1);
+ assert.equal(a.effects.roll.gate.value,1);
+ a.forcePreset(1,'rain');assert.equal(a.rainGain.gain.value,1);at('patter',.32)
  a.setMasterVolume(.45);a.toggleMute();assert.equal(a.masterGain.gain.value,0)
  a.toggleMute();assert.equal(a.masterGain.gain.value,.45)
  a.dispose();assert.equal(a.ctx,null)

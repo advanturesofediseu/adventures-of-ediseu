@@ -143,3 +143,21 @@ renderer.flushFire()
 assert.deepEqual(fireCalls,[false,['TRIANGLE_STRIP',4,2],true])
 assert.equal(traces.at(-1)[9],6)
 console.info('Passed batched fire submission and depth write restoration')
+
+// Mountain submissions must never merge with the opaque valley page.
+const order=[]
+gl.drawArrays=()=>order.push('sky')
+gl.multiDrawElementsWEBGL=undefined
+gl.getExtension=()=>({multiDrawElementsWEBGL(t,count,first,k,offset,j,n){
+ order.push([...count.slice(first,first+n)])
+}})
+const pages=vm.runInNewContext(read('gpu')+';initGPU();gpu',{...scene})
+const ridge=[patch(-21),patch(-31)]
+for(const m of ridge)m.userData.ink.source='mountain'
+const wall=patch(14)
+wall.userData={ink:{source:'slate',tint:0xffffff},staticArchitecture:true,cullRigid:true}
+pages.begin(0)
+for(const m of [ridge[0],patch(-40),wall,ridge[1]])pages.queue(m,false,0)
+pages.flush()
+assert.deepEqual(order,[[3],'sky',[6]])
+console.info('Opaque and blended pages, offscreen rigid wall and sky ordering passed')

@@ -1,5 +1,5 @@
 // Reader for the embedded single-skin characters. No external URLs.
-const castFiles={King:'Colchis-King-V2(1).glb',saba:'Saba-Archer(1).glb',stranger:'Guard-Captain.glb'},castModels={};
+const castFiles={badri:'Badri.glb',usupi:'Usupi.glb',Amirani:'Amirani.glb',King:'Ediseu-King-V2.glb',saba:'Saba-Archer(1).glb',stranger:'Guard-Captain.glb'},castModels={};
 async function readCast(key,bytes,decode=async blob=>{
  const im=await createImageBitmap(blob);
  try{return sample(im,0,0,im.width,im.height,im.width,im.height)}finally{im.close()}
@@ -18,12 +18,17 @@ async function readCast(key,bytes,decode=async blob=>{
   textures[source(i)]={...await decode(new Blob([new Uint8Array(bytes,start,v.byteLength)],{type:img.mimeType})),repeat:true}
  }));
  if(key==="Onyx"||key==="Tusheti")return bindSteed(key,g,get,source);
+ if(key==='Amirani')return amiraniStage.bind(g,get,source);
  if(!g.skins)return bindResident(key,g,get,source);
  const nodes=g.nodes.map(n=>{
-  let b=joint(null,n.name);if(n.translation)b.position.fromArray(n.translation);if(n.rotation)b.quaternion.fromArray(n.rotation);if(n.scale)b.scale.fromArray(n.scale);return b
+  // V2 uses glTF humanoid names for the pelvis and upper arms.
+  const name=key==='King'?(n.name==='Hips'?'Pelvis':n.name.replace(/^UpperArm\./,'Arm.')):n.name;
+  let b=joint(null,name);if(n.translation)b.position.fromArray(n.translation);if(n.rotation)b.quaternion.fromArray(n.rotation);if(n.scale)b.scale.fromArray(n.scale);return b
  });
  g.nodes.forEach((n,i)=>{for(let child of n.children||[])nodes[i].add(nodes[child])});
- const root=nodes[g.scenes[g.scene||0].nodes[0]],skin=g.skins[0],inv=get(skin.inverseBindMatrices);
+ const skin=g.skins[0],inv=get(skin.inverseBindMatrices);
+ // V2's mesh and skeleton are siblings. Walk the bone tree for the skin palette.
+ const root=nodes[key==='King'?skin.skeleton:g.scenes[g.scene||0].nodes[0]];
  const bones=skin.joints.map((j,k)=>({node:nodes[j],bind:new T.Matrix4().fromArray(inv,16*k),base:nodes[j].quaternion.clone()}));
  const anim=g.animations[0];
  const tracks=anim.channels.map(({target,sampler})=>{
@@ -35,18 +40,53 @@ async function readCast(key,bytes,decode=async blob=>{
   let color=base.baseColorFactor||[1,1,1,1],vc=a.COLOR_0==null?null:get(a.COLOR_0);
   let tint=0;for(let c=0;c<3;c++)tint=tint*256+Math.round(255*Math.pow(color[c]*(vc?vc[c]/65535:1),1/2.2));
   const info={source:t?source(g.textures[t.index].source):'solid',tint,shine:(1-base.roughnessFactor)*.52};
-  chunks.push({name:n.name,info,pos:get(a.POSITION),nor:get(a.NORMAL),uv:get(a.TEXCOORD_0),idx:get(p.indices),j:get(a.JOINTS_0),w:get(a.WEIGHTS_0)})
+  const name=key==='King'?(m.name==='Portrait'?'01 | Portrait':m.name):n.name;
+  chunks.push({name,info,pos:get(a.POSITION),nor:get(a.NORMAL),uv:get(a.TEXCOORD_0),idx:get(p.indices),j:get(a.JOINTS_0),w:get(a.WEIGHTS_0)})
  }
  if(key==='stranger')bindJaw(root,bones,chunks,'01 Face',1.742,1.65);
- if(key==='saba'||key==='King')bindJaw(root,bones,chunks,'01 | Portrait',key==='saba'?1.617:1.613,1.55);
+ if(key==='saba')bindJaw(root,bones,chunks,'01 | Portrait',1.617,1.55);
+ if(key==='King'){
+  bindJaw(root,bones,chunks,'01 | Portrait',1.622,1.55,.035);
+  fitCourtGarments(chunks,bones)
+ }
  const palette=new Float32Array(16*bones.length);
  return {key,root,bones,tracks,palette,chunks,tiers:[],duration:Math.max(...tracks.map(t=>t.time.at(-1)))}
 }
+// The exported king stands upright. His tunic, scabbard and mantle have
+// independent surfaces, so drape them once in bind space for the throne.
+function fitCourtGarments(chunks,bones){
+ for(const {name,pos,nor,j} of chunks){
+  for(let i=0;i<pos.length;i+=3){
+   const x=pos[i],y=pos[i+1],z=pos[i+2];
+   // Cuffs and boot trim share these materials. Only the waist is fixed to the pelvis.
+   if(name!=='Wool'&&name!=='Charcoal'&&bones[j[i/3*4]].node.name!=='Pelvis')continue;
+   if(name==='Wool'||name==='Charcoal'){
+    // Gather the train on the dais and keep the folds ahead of the backrest.
+    if(y<1.22)pos[i+1]=.318+y*.74;
+    if(z<-.12)pos[i+2]=-.12+.057*Math.tanh((z+.12)/.11)
+   }else if((name==='Linen'||name==='Crease'||name==='Thread')&&y<1.035){
+    // The hem curves over both knees, then drops towards the shins.
+    const lap=clamp((z+.07)/.19,0,1),bend=clamp((1.035-y)/.35,0,1);
+    const lift=Math.sin(1.57*bend)*lap;
+    pos[i+1]+=lift*(1.11-y)-.7*lap*Math.max(0,.69-y);
+    pos[i+2]+=lift*(.285+.06*(1-bend));
+    const turn=lift*clamp((y-.59)/.17,0,1)*1.4,c=Math.cos(turn),s=Math.sin(turn);
+    nor[i+1]=c*nor[i+1]+s*nor[i+2];nor[i+2]=c*nor[i+2]-s*nor[i+1]
+   }else if((name==='Bronze'||name==='Shadow'||name==='Rivet')&&y<1.07&&z>0){
+    const fold=clamp(z/.11,0,1)*(1.07-y);
+    pos[i+1]+=fold*1.27;pos[i+2]+=fold*.92
+   }else if((name==='Hide'||name==='Chased gold'||name==='Metal trim')&&x>.104&&z>.12&&y>.65&&y<1.18){
+    const drop=Math.max(0,1.074-y);
+    pos[i]+=.22*drop;pos[i+1]+=.94*drop;pos[i+2]+=drop*.98
+   }
+  }
+ }
+}
 // Add a small jaw hinge to a rigid portrait. Feather its weights
 // over the lower lip and beard, retaining the original mesh and textures.
-function bindJaw(root,bones,chunks,mesh,lip,chin){
+function bindJaw(root,bones,chunks,mesh,lip,chin,hinge=.079){
  const head=bones.find(b=>b.node.name==='Head').node;
- const jaw=joint(head,'Jaw',0,.079,.026);
+ const jaw=joint(head,'Jaw',0,hinge,.026);
  root.updateMatrixWorld(true);
  const id=bones.length;
  bones.push({node:jaw,base:jaw.quaternion.clone(),bind:jaw.matrixWorld.clone().invert()});
@@ -96,7 +136,9 @@ function castTier(model,tier){
  const parts=model.chunks.map(part=>{
   let {pos,nor,uv,idx,j,w}=part;
   // Tusheti is already a small mesh. Retain its limb boundaries and coat shading.
-  if(tier&&idx.length>72&&part.name!=='Tusheti'){
+  // Preserve the overlapping scales' individual UV islands in dialogue close-ups.
+  const courtDetail=model.key==='King'&&tier===1&&['Bronze','Chased gold','Linen'].includes(part.name);
+  if(tier&&!courtDetail&&idx.length>72&&part.name!=='Tusheti'){
    // Keep the original surface samples and joint weights. Preserve separate UV islands.
    let cells=new Map(),take=[],faces=[],remap=new Uint32Array(pos.length/3),step=(part.name==="Onyx"?.048:tier===1?.017:.036)*(part.name.startsWith('01')?.54:1);
    for(let k=0;k<pos.length/3;k++){
@@ -209,13 +251,13 @@ function castPose(m,a,t,seat=a.mounted?saddleMotion(a,m.ride??={}):null){
   if(a.royal){
    // Keep hips aligned to the cushion and rotate only the upper body to listen.
    const speak=a.talking>0||mode==='story',look=a.gaze||0;
-   if(b.name.startsWith('Thigh.')){b.rotateX(-1.42);b.rotateZ(-side*.21)}
-   if(b.name.startsWith('Shin.'))b.rotateX(1.34);
-   if(b.name.startsWith('Arm.')){b.rotateX(-.22);b.rotateZ(-side*.27)}
-   if(b.name.startsWith('Forearm.'))b.rotateX(-.91-(speak&&side<0?.18+.14*sin(3*t):0));
+   if(b.name.startsWith('Thigh.')){b.rotateZ(side*.14);b.rotateX(side<0?-1.411:-1.534)}
+   if(b.name.startsWith('Shin.'))b.rotateX(side<0?1.411:1.534);
+   if(b.name.startsWith('Arm.')){b.rotateZ(side*.10);b.rotateX(-.17)}
+   if(b.name.startsWith('Forearm.'))b.rotateX(-1.14-(speak&&side<0?.12+.085*sin(3*t):0));
    if(b.name==='Chest'){b.rotateX(.024+.012*sin(t*1.74));b.rotateY(look*.24)}
    if(b.name==='Head'){b.rotateX(.04+(speak?.047*sin(t*3):.014*sin(t)));b.rotateY(look*.75+.035*sin(t*1.32))}
-   if(b.name==='Train')b.rotateX(-.73);
+   if(b.name==='Jaw'&&!a.beat&&a.talking>0)b.rotateX(.046+.034*sin(14*t));
    continue
   }
   if(a.eagle?.lift){
@@ -346,6 +388,10 @@ function castPose(m,a,t,seat=a.mounted?saddleMotion(a,m.ride??={}):null){
   ridingLegs(legs,m.pose.matrixWorld,m.mount.spine.matrixWorld,walkerBuild.saba,legs[0].hip.parent)
  }
  m.root.updateMatrixWorld(true);
+ if(a.reunion){
+  const arms=m.reunionArms??=['.R','.L'].map(s=>({shoulder:m.root.getObjectByName('Arm'+s),elbow:m.root.getObjectByName('Forearm'+s),hand:m.root.getObjectByName('Hand'+s)}));
+  guardianArt.reunion(m.root,arms,a.reunion,true)
+ }
  if(a.catMeal)flintGrips(m,a.catMeal,true);
  if(a.fireTask)flintGrips(m,a.fireTask);
  m.bones.forEach(({node,bind},i)=>castMatrix.multiplyMatrices(node.matrixWorld,bind).toArray(m.palette,i*16))
@@ -356,7 +402,7 @@ function drawFieldBow(m,a,pose){
  const world=m.handWorld??=new T.Matrix4();
  world.multiplyMatrices(pose.matrixWorld,hand.matrixWorld);
  if(a.mounted)reinGrip(m.mount,world,a.speed,now);
- if(!combat||!a.drawing&&!(a.shot>(a.mounted?3.27:3.92)))return;
+ if((!combat&&a.stageRole!=="archer")||!a.drawing&&!(a.shot>(a.mounted?3.27:3.92)))return;
  if(!m.bow){
   let bow=m.bow=joint(null,'Saba · horn bow');
   const edge=j=>[0,.068*j,.097-.253*(j/10)**2+.046*cos(j*.66)];
@@ -374,7 +420,7 @@ function drawFieldBow(m,a,pose){
 }
 function drawCast(a,dt,distance){
  const m=castModels[a.name];if(!m)return;
- let scale=a.royal?1.035:a.name==='stranger'?1:sabaScale,y=a.innGuest?0:floorLevel(a.x,a.s);
+ let scale=a.royal?1.035:a.name==='stranger'?1:sabaScale,y=(a.innGuest?0:floorLevel(a.x,a.s))+(a.stageY||0);
  a.gait=(a.gait||0)+((a.speed||0)-(a.gait||0))*(1-Math.exp(-dt*14));
  const walking=a.name==='saba'&&onFoot(a);
  if(walking){
@@ -387,7 +433,7 @@ function drawCast(a,dt,distance){
  let rise=walking?0:.033*Math.min(1,a.gait)*sin(a.phase)**2,pitch=0;
  const seat=a.mounted?saddleMotion(a,m.ride??={}):null;
  if(a.eagle)y=a.eagle.y;
- if(a.royal)rise=.665-.92*scale;
+ if(a.royal)rise=.707-.96375*scale;
  if(a.innGuest)rise+=(.653-.92*scale)*a.seat;
  if(a.mounted){
   let horse=m.mount??=ridingHorse(true);
@@ -408,7 +454,8 @@ function drawCast(a,dt,distance){
  // The captain is only shown in a close-up. Keep his eyes and ornaments intact.
  const detail=characterTier(a,distance*distance);
  // Software skinning uses the textured medium mesh for the dense imported cast.
- const tier=a.name==='stranger'?0:gpu?detail:Math.max(1,detail);
+ const distantCourt=a.atHighCourt&&!gpu&&distance>7.1;
+ const tier=a.name==='stranger'?0:distantCourt?2:gpu?detail:Math.max(1,detail);
  const parts=castTier(m,tier);
  let pose=m.pose??=joint(null,m.key);
  pose.scale.setScalar(scale);pose.rotation.set(pitch*.4+(seat?.pitch||0),pi+a.angle,a.mounted?m.roll*.46+(a.bank||0):0,'YXZ');
@@ -420,6 +467,7 @@ function drawCast(a,dt,distance){
   const forward=a.innGuest?.12*sin(pi*a.seat):.064*ridingOffset(a);
   pose.position.set(a.x-forward*sin(a.angle),y+rise,-a.s-forward*cos(a.angle))
  }
+ if(a.royal)pose.position.z+=.172; // Clear the front rail and rest the boots on the footstool.
  if(a.catMeal)pose.position.y-=.45*a.catMeal.kneel;
  if(a.fireTask)pose.position.y-=.45*a.fireTask.kneel;
  if(a.dance!=null){

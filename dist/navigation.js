@@ -2,21 +2,43 @@
 let navRoute=[],navKey='',navCells=null;
 function navTarget(){return combat?objective():waypoint||objective()}
 function waypointName(w){
+ if(typeof blackthorn!=='undefined')for(const a of blackthorn.pins)if(distance(w,a)<3)return L(a.en,a.ka);
+ if(typeof kingPalace!=='undefined'&&Math.hypot(w.x-kingPalace.X,w.s-kingPalace.S-24)<3)return L('Throne Hall · Sector 3','ტახტის დარბაზი · სექტორი 3');
+ if(typeof emerald!=='undefined')for(const a of emerald.pins)if(distance(w,a)<3)return L(a.en,a.ka);
+ if(typeof highroad!=='undefined')for(const a of highroad.pins)if(distance(w,a)<3)return L(a.en,a.ka);
+ if(typeof kingPalace!=='undefined'&&distance(w,kingPalace.pin)<3)return L(kingPalace.pin.en,kingPalace.pin.ka);
  if(typeof riverfolk!=='undefined'&&distance(w,riverfolk.pin)<3)return L(riverfolk.pin.en,riverfolk.pin.ka);
  if(typeof wildlands!=='undefined')for(const a of wildlands.names)if(distance(a,w)<3)return L(a.en,a.ka);
  if(typeof wildlands!=='undefined')for(const a of wildlands.passes)if(distance(a.pin,w)<3)return L(a.pin.en,a.pin.ka);
  const n=sector(w.x,w.s),a=isleAt(w.x,w.s);if(n)return L('Sector ','სექტორი ')+n;if(a)return L(a.en,a.ka);let match=landmarks.filter(a=>distance(a,w)<3).sort((a,b)=>distance(a,w)-distance(b,w))[0];return match?L(match.en,match.ka):L('Custom waypoint','მონიშნული ადგილი')}
 function pathRoute(from,to){
+ if(typeof tsikhisdziri!=='undefined'){
+  const path=tsikhisdziri.route(from,to);if(path)return path
+ }
+ if(typeof kingPalace!=='undefined'&&Math.hypot(to.x-kingPalace.X,to.s-kingPalace.S-24)<3){
+  if(kingPalace.inside(from.x,from.s))return kingPalace.route(from,to);
+  return [...pathRoute(from,kingPalace.pin),kingPalace.at(0,-9),to]
+ }
+ if(typeof blackthorn!=='undefined'&&(blackthorn.inside(from)||blackthorn.inside(to))){
+  const route=blackthorn.path(from,to);if(route)return route
+ }
+ if(typeof emerald!=='undefined'&&(to.x>2359||from.x>2360)){
+  const path=emerald.route(from,to);if(path)return path
+ }
+ if(typeof highroad!=='undefined'){
+  const path=highroad.route(from,to);if(path)return path
+ }
+ if(typeof kingPalace!=='undefined'&&distance(to,kingPalace.pin)<3)return kingPalace.route(from,to);
  // Preserve the fine road grid in the campaign. Route across water and
  // open fields by bearings, joining the roads at a pass or landing.
  const far=p=>p.x>304||p.s>1040;
- if(typeof riverfolk!=='undefined'&&distance(to,riverfolk.pin)<3&&from.x<1198&&from.s<1040){
+ if(typeof riverfolk!=='undefined'&&distance(to,riverfolk.pin)<64&&from.x<1198&&from.s<1040){
   const gate={x:948,s:riverfolk.S+riverfolk.trail(-272)};
   const route=from.x<gate.x?pathRoute(from,gate):[from];
   for(let x=Math.max(gate.x,from.x)+6;x<1205;x+=6)route.push({x,s:riverfolk.S+riverfolk.trail(x-riverfolk.X)});
   return [...route,{x:1205,s:494},{x:1212,s:496},{x:1216,s:498},to]
  }
- const wet=p=>p.x<shoreX(p.s);
+ const wet=p=>dryDistance(p.x,p.s)<0;
  if(wet(from)||wet(to)){
   if(wet(from)&&wet(to))return [from,to];
   const land=wet(from)?to:from;
@@ -37,21 +59,18 @@ function pathRoute(from,to){
  }
  // Fix the fortress entrances before routing through the wider landscape.
  // A world grid cell is larger than either entrance.
- const inFort=p=>inRoyalHall(p.x,p.s)||p.x>-129&&p.x<-78&&p.s>54&&p.s<104;
- const gate={x:-103.8,s:49},court={x:-103.8,s:65},door={x:-104,s:86},hall={x:-104,s:96};
+ const inFort=p=>gonioDeck(p.x,p.s);
  function local(a,b){
   if(distance(a,b)<.1)return [];
-  let path=walkRoute(a,b,.65)||walkRoute(a,b,.44);
-  return path||[b]
+  return walkRoute(a,b,.65)||walkRoute(a,b,.44)||[b]
  }
  function out(p){
   let points=[p];
-  if(inRoyalHall(p.x,p.s)){
-   if(Math.abs(p.x+104)>8)points.push(...local(p,hall));
-   points.push(...local(points.at(-1),door))
-  }
-  if(points.at(-1).s>court.s)points.push(...local(points.at(-1),court));
-  points.push(...local(points.at(-1),gate));return points
+  if(inRoyalHall(p.x,p.s))points.push(...local(p,{x:-332,s:120}));
+  const a=points.at(-1);
+  if(a.x<-295)points.push(...local(a,{x:-296,s:108}));
+  for(let x of [-285,-269,-251,-240])if(x>points.at(-1).x)points.push({x,s:108});
+  return points
  }
  if((inFort(from)&&inFort(to))||(from.s>=775&&to.s>=775&&distance(from,to)<95)){
   let path=walkRoute(from,to,.65)||walkRoute(from,to,.44);
@@ -77,10 +96,7 @@ function worldRoute(from,to){
  let n=pop();if(closed[n])continue;closed[n]=1;let p=navCells[n],d=distTo(n);if(d<best){best=d;closest=n}if(n===end||d<7){closest=n;break}
  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
  if(!dx&&!dz)continue;let i=n%nx+dx,j=Math.floor(n/nx)+dz;if(i<0||i>=nx||j<0||j>=ns)continue;let id=j*nx+i,q=navCells[id];if(closed[id]||q.blocked)continue;
- if(Math.abs(q.q.x+104)<42&&q.q.s>42&&q.q.s<116){
- let x=(q.q.x+p.q.x)*.5,s=(q.q.s+p.q.s)*.5;
- if(Math.abs(x+104)<30&&s>52&&s<108)continue
- }
+ if(gonioDeck(q.q.x,q.q.s)||typeof tsikhisdziri!=='undefined'&&(tsikhisdziri.inside(q.q.x,q.q.s)||tsikhisdziri.deck(q.q.x,q.q.s)!=null))continue;
  let slope=Math.abs(q.y-p.y);if(slope>8)continue;
  let w=Math.hypot(dx,dz)*step*(1+(q.hazard?9:0)+Math.min(1.8,slope*.19)+Math.min(1.5,q.road*.060));
  let g=score[n]+w;if(g>=score[id])continue;score[id]=g;prev[id]=n;push(id,g+distTo(id))
@@ -142,7 +158,9 @@ function drawPinRoute(c,full,p){
   const label=Math.abs(turn)>2.48?L('Turn around','შეტრიალდი'):Math.abs(turn)<.42?L('Straight ahead','პირდაპირ'):turn>0?L('Turn right','მარჯვნივ'):L('Turn left','მარცხნივ');
   if(!p.eagle&&!p.spirit&&!offshore&&!voyage&&lastHud===now){
    const length=points.reduce((sum,o,i)=>sum+distance(o,i?points[i-1]:p),0);
-   $('task').textContent=waypointName(waypoint)+'  ·  '+Math.ceil(length)+L(' m',' მ')+'  ·  '+label
+   const palace=typeof kingPalace!=='undefined'&&distance(waypoint,kingPalace.pin)<3&&gap<105;
+   const destination=palace?(p.s<kingPalace.S-18?L('Stone bridge','ქვის ხიდი'):L('Courtyard','ეზო')):waypointName(waypoint);
+   $('task').textContent=destination+'  ·  '+Math.ceil(length)+L(' m',' მ')+'  ·  '+label
   }
   if(gap<44*unit){
    c.beginPath();c.arc(waypoint.x,waypoint.s,2.35*unit,0,2*pi);

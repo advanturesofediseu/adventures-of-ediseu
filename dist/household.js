@@ -647,7 +647,7 @@ const household=(()=>{
   }
   if(arrived){
    const size=clamp(H*.018,10,23),labels=[];
-   ctx.globalAlpha=.96;ctx.textBaseline='middle';ctx.textAlign='center';ctx.font='600 '+size+'px Georgia,serif';
+   ctx.globalAlpha=.96;ctx.textBaseline='middle';ctx.textAlign='center';ctx.font='600 '+size+'px Kartuli,Georgia,serif';
    for(const k of kids){
     if(distance(player,k)>8||snowVillage.inside(k)!==room&&!freeLine(player,k,.04))continue;
     const p=project(k,k.lift+(['nap','sleep'].includes(k.task)?.76:.97));

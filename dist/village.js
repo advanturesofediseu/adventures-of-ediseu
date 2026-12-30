@@ -4,11 +4,100 @@ function buildingRange(soft){
  return soft&&!(typeof descent!=='undefined'&&descent)?104:184
 }
 const geoCache=new Map(),terrainChunks=[];
-const rockFace=ink('soils',16,649,612,1215),bark3=ink('soils',642,650,1234,1234),
- stone3=ink('grove',184,550,214,756),roof3=ink('grove',556,514,685,541),
+const rockFace=fieldMaterial('quarry',0xd5dbe1),bark3=fieldMaterial('oakRelief',0xc6bba7),
+ stone3=fieldMaterial('rubbleWall',0xb9b9b4),roof3=ink('grove',556,514,685,541),
  wood3=ink('grove',609,722,666,778);
+wood3.coat=1;roof3.cutStone=true;
+// The four repeating maps have an independent relief channel. Keep bark
+// vertical, and preserve the hue of the original climate-specific ground.
+for(const n of ['oakRelief','quarry','rubbleWall','bladeBed'])atlasSize[n]=[512,512];
+function fieldMaterial(name,tint=0xffffff){
+ return ink(name,-.5,-.5,511.5,511.5,.016,tint)
+}
+function prepareSurfaces(img){
+ if(!img)return;
+ const names=['oakRelief','quarry','rubbleWall','bladeBed'];
+ for(let j=0;j<4;j++){
+  const dx=img.width/2,dy=img.height/2;
+  const tile=sample(img,dx*(j%2)+6,dy*(j>>1)+6,dx-12,dy-12,512);
+  tile.repeat=true;
+  const data=tile.data;
+  for(let i=0;i<data.length;i++){
+   const p=data[i],r=p&255,g=p>>8&255,b=p>>16&255;
+   const h=clamp(Math.round(.28*r+.55*g+.17*b),1,254);
+   data[i]=(p&0xffffff)|(h<<24)
+  }
+  // Feather opposite edges of the relief map before creating mipmaps.
+  for(const step of [1,512])for(let row=0;row<512;row++)for(let k=0;k<16;k++){
+   const a=row*(step===1?512:1)+step*k,b=a+step*(511-2*k);
+   const t=.5*seaSmooth((16-k)/16);
+   let p=0,q=0;
+   for(let c=0;c<32;c+=8){
+    let x=data[a]>>>c&255,y=data[b]>>>c&255;
+    p|=Math.round(x+(y-x)*t)<<c;q|=Math.round(y+(x-y)*t)<<c
+   }
+   data[a]=p;data[b]=q
+  }
+  textures[names[j]]=tile
+ }
+}
+function fuseSoil(key,scan,amount,reference){
+ const fine=textures[scan]?.data,pixels=textures[key],rgb=key==='grass'?[89,109,65]:[99,102,107];
+ if(!fine)return;
+ for(let i=0;i<pixels.length;i++){
+  const v=fine[i],a=pixels[i];let out=v&0xff000000;
+  for(let ch=0;ch<3;ch++){
+   const l=a>>8*ch&255,m=v>>8*ch&255;
+   const target=rgb[ch];
+   out|=clamp(Math.round(l+(m+target-reference[ch]-l)*amount),0,255)<<8*ch
+  }
+  pixels[i]=out
+ }
+}
+// Four dressed faces, with independent planar normals and real cut edges.
+// A narrow bevel ring and the four diagonals catch grazing light. Share
+// meshes between identical components and keep the original outer dimensions.
+const dressedCache=new Map();
+function cutBlock(f,m,w,h,d,top){
+ const stone=m.source==='rubbleWall',r=Math.min(stone?.074:.032,w*.117,h*.13,d*.117)*Math.min(top,1);
+ const key=[w,h,d,top,r,m.source,m.l,m.t,m.r,m.b].join('/');
+ let geom=dressedCache.get(key);
+ if(!geom){
+  const xyz=[],uv=[],indices=[];
+  const rows=[[h/2,top,r],[h/2-r,top,0],[r-h/2,1,0],[-h/2,1,r]];
+  const P=rows.map(([y,t,inset])=>{
+   const x=w*t*.5-inset,z=d*t*.5-inset,b=1.48*r-inset;
+   return [[b-x,y,z],[x-b,y,z],[x,y,z-b],[x,y,b-z],[x-b,y,-z],[b-x,y,-z],[-x,y,b-z],[-x,y,z-b]]
+  });
+  function face(corners,tex){
+   const offset=xyz.length/3;
+   for(let i=0;i<corners.length;i++){
+    const [u,v]=tex[i];xyz.push(...corners[i]);
+    uv.push((m.l+(m.r-m.l)*u+.5)/atlasSize[m.source][0],(m.t+(m.b-m.t)*v+.5)/atlasSize[m.source][1]);
+    if(i>1)indices.push(offset,offset+i-1,offset+i)
+   }
+  }
+  for(let j=0;j<3;j++)for(let i=0;i<8;i++){
+   const k=(i+1)%8,L=[P[j][i],P[j+1][i],P[j+1][k],P[j][k]],axis=i%4<2?0:2;
+   const len=axis?d:w,sign=i<4?1:-1;
+   const wood=m.source==='oasisWood';
+   face(L,L.map(p=>wood&&len>h*2?[(h*.5-p[1])/.55,(len*.5+sign*p[axis])/1.67]:
+    [(.5+sign*p[axis]/len)*(stone?len/3.36:wood?len/.7:1),(.5-p[1]/h)*(stone?h/2.67:wood?h/1.67:1)]))
+  }
+  for(const cap of [P[0],P[3].slice().reverse()])face(cap,cap.map(([x,y,z])=>[(.5+x/w)*(stone?w/3.36:1),(.5+z/d)*(stone?d/3.36:1)]));
+  geom=new T.BufferGeometry();
+  geom.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geom.setIndex(indices);geom.computeVertexNormals();
+  if(dressedCache.size<350)dressedCache.set(key,geom)
+ }
+ const part=new T.Mesh(geom,new T.MeshBasicMaterial({color:m.tint,side:T.DoubleSide}));
+ part.name='Dressed edge';part.userData.ink=m;f.add(part);return f
+}
 function block3(g,n,m,x,y,z,w,h,d,top=1){
  let f=joint(g,n,x,y,z);
+ if((m?.coat||m?.source==='rubbleWall'||m?.cutStone)&&top>.38&&top<=1.24&&Math.min(w,h,d)>.075&&Math.max(w,h,d)>.33)
+  return cutBlock(f,m,w,h,d,top);
  for(let k=0;k<4;k++){
  let a=k*pi*.5,t=k%2?d:w,b=k%2?w:d;
  let o=grid(f,'Wall',Array.isArray(m)?m[k]:m,1,1,(u,v)=>[(u-.5)*t*(v?1:top),(.5-v)*h,b*.5*(v?1:top)]);
@@ -69,7 +158,7 @@ function sweepTree(g,name,mat,pts,radii,sides,seed=0){
 function tree3(j,lod,variant){
  let g=joint(null,'Ancient woodland oak'),pine=j===0,ancient=j===2;
  let sides=lod?7:16,steps=lod?7:15,w=ancient?.059:pine?.025:.038,seed=variant*3.72+j*5;
- let bark=ancient?ink('colchis',12,12,610,612,0,0x5d734f):ink('soils',642,650,1234,1234,0,0xafa797);
+ let bark=fieldMaterial('oakRelief',ancient?0x9ca081:0xd6c4ae);
  let lichen=ink('colchis',35,45,536,564,0,0x709546);
  function center(t){return [.085*sin(t*3.1+seed)*t+.044*sin(t*8+seed)*t,t*.99,.072*sin(t*4.7+seed*.3)*t]}
  let trunk=[],r=[];
@@ -123,7 +212,12 @@ function tree3(j,lod,variant){
  }}
  // Ancient forest trees have a sparse overhead crown, with the exposed trunks visible.
  let size=pine?.08:ancient?.085:.118;
- if(!ancient||k>1)oval3(g,'Leaf cluster',crownMat,end[0],end[1]+.023,end[2],size*(1+.18*sin(i)),size*.56,size*.91,lod?6:10,lod?4:6,(p,a,j)=>{let m=1+.18*sin(a*5+j*2+i)+.09*cos(a*9-j);p[0]=end[0]+(p[0]-end[0])*m;p[2]=end[2]+(p[2]-end[2])*m});
+ if(!lod&&textures.walnutLeaves&&typeof emerald!=='undefined'&&(!ancient||k>1)){
+   for(let d=-1;d<=1;d++){
+    const angle=a2+d*1.17;
+    emerald.craft.sprayMesh(g,emerald.craft.spray,end[0]+.045*d*cos(a2),end[1]-.023,end[2]+.045*d*sin(a2),size*2.27,size*1.49,angle,.44);
+   }
+  }else if(!ancient||k>1)oval3(g,'Leaf cluster',crownMat,end[0],end[1]+.023,end[2],size*(1+.18*sin(i)),size*.56,size*.91,lod?6:10,lod?4:6,(p,a,j)=>{let m=1+.18*sin(a*5+j*2+i)+.09*cos(a*9-j);p[0]=end[0]+(p[0]-end[0])*m;p[2]=end[2]+(p[2]-end[2])*m});
  }
  }
  return g
@@ -131,10 +225,22 @@ function tree3(j,lod,variant){
 function shrub(j,lod,v){
  const g=joint(null,'Undergrowth');
  if(j===6){
+ if(!lod&&typeof emerald!=='undefined'&&textures.valleyRock){
+  emerald.craft.cobble(g,0,.28,0,.81,.54,.673,v);
+  emerald.craft.cobble(g,.57,.04,.25,.263,.173,.18,v+8);
+  return g
+ }
  oval3(g,'Outcrop',rockFace,0,.321,0,.743,.548,.622,lod?5:10,lod?3:6,(p,a,k)=>{
  p[3]=.5+.39*sin(a)+.064*cos(3*a+k);p[4]=.53-.61*p[1]+.073*sin(2*a+k);let r=1+.173*sin(3*a+k*2+v)+.085*cos(a*5-3*k);p[0]*=r;p[2]*=r;p[1]+=.08*cos(3*a+v)
  });
  return g
+ }
+ if(!lod&&typeof emerald!=='undefined'&&textures.valleyBlades&&j===7){
+  for(let i=0;i<6;i++){
+   const a=i*2.4+v;
+   emerald.craft.sprayMesh(g,emerald.craft.tufts,.24*cos(a),-.038,.24*sin(a),.94,.6+.23*cos(i*4),a,.36)
+  }
+  return g
  }
  let mat=Object.assign(j===7?ink('grove',421,859,821,1242,0,[0xbed9af,0xacc083,0x98ada2][v]):ink('grove',843,860,1242,1235,0,[0xabab86,0xf3cf95,0x859374][v]),{cut:true});
  for(let i=0;i<(lod?2:4);i++){
@@ -145,14 +251,42 @@ function shrub(j,lod,v){
 }
 // Merge static meshes sharing a material into a single indexed mesh. This preserves full geometry and drastically reduces repeated draw calls.
 function bakeScenery(root){
- root.updateMatrixWorld(true);let groups=new Map();
- root.traverse(o=>{if(!o.isMesh)return;let m=o.userData.ink,key=JSON.stringify(m);let b=groups.get(key);if(!b){b={m,pos:[],norm:[],uv:[],idx:[]};groups.set(key,b)}
- let g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);let offset=b.pos.length/3;
- for(let v of g.attributes.position.array)b.pos.push(v);for(let v of g.attributes.normal.array)b.norm.push(v);for(let v of g.attributes.uv.array)b.uv.push(v);for(let x of g.index.array)b.idx.push(offset+x);g.dispose()
+ root.updateMatrixWorld(true);
+ // Count once and write directly to the final buffers. No cloned geometry
+ // or boxed JS arrays for the thousands of little stones, books and beams.
+ const groups=new Map(),point=new T.Vector3(),normalMatrix=new T.Matrix3();
+ root.traverse(o=>{
+  if(!o.isMesh)return;
+  const m=o.userData.ink,key=JSON.stringify(m),g=o.geometry;
+  let b=groups.get(key);
+  if(!b){b={m,n:0,k:0,parts:[]};groups.set(key,b)}
+  b.parts.push(o);b.n+=g.attributes.position.count;b.k+=g.index.count
  });
- let merged=joint(null,root.name);for(let b of groups.values()){
- let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.norm,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));g.setIndex(b.idx);let mesh=new T.Mesh(g,new T.MeshBasicMaterial({color:b.m.tint}));mesh.userData.ink=b.m;merged.add(mesh)
- }return merged;
+ const merged=joint(null,root.name);
+ for(const {m,n,k,parts} of groups.values()){
+  const pos=new Float32Array(3*n),nor=new Float32Array(3*n),uv=new Float32Array(n*2);
+  const idx=n>65535?new Uint32Array(k):new Uint16Array(k);
+  let base=0,at=0;
+  for(const o of parts){
+   const g=o.geometry,a=g.attributes,count=a.position.count;
+   normalMatrix.getNormalMatrix(o.matrixWorld);
+   for(let j=0;j<count;j++){
+    point.fromBufferAttribute(a.position,j).applyMatrix4(o.matrixWorld).toArray(pos,(base+j)*3);
+    point.fromBufferAttribute(a.normal,j).applyNormalMatrix(normalMatrix).toArray(nor,(base+j)*3)
+   }
+   uv.set(a.uv.array,base*2);
+   for(let j=0;j<g.index.count;j++)idx[at++]=base+g.index.array[j];
+   base+=count
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.BufferAttribute(pos,3));
+  geo.setAttribute('normal',new T.BufferAttribute(nor,3));
+  geo.setAttribute('uv',new T.BufferAttribute(uv,2));
+  geo.setIndex(new T.BufferAttribute(idx,1));
+  const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({color:m.tint}));
+  mesh.userData.ink=m;merged.add(mesh)
+ }
+ return merged
 }
 function libraryMesh(j,lod,v){
  let key=j*16+(+lod)*4+v;
@@ -327,10 +461,12 @@ function landscape3(){
  for(const cells of [skylineCells,understoryCells])for(const cell of cells.values()){
   let pad=0;
   for(const o of cell){
+   o.viewDepth=o.viewBlend=0;
    o.viewBound=(o.j<=2?.59:o.j===4?1:.72)*o.h;
    pad=Math.max(pad,o.viewBound*(o.j<=2?1.35:1))
   }
-  cell.pad=pad
+  cell.pad=pad;
+  cell.lowLitter=cell.every(o=>o.j>5&&o.j!==12&&o.h<1.5)
  }
  indexVistas();
  for(let j of [0,1,2,10])for(let i=0;i<3;i++)libraryMesh(j,2,i)
@@ -342,16 +478,21 @@ const plantList=[];
 function drawVillage(zoom,shoulder){
  let soft=typeof gpu==='undefined'||!gpu,scale=typeof scale3==='undefined'||!opts.adaptive?1:scale3,low=soft&&scale<.75;
  const stressed=opts.adaptive&&scale<.56;
- const quality=sceneDetail(),near=[12,18,25][quality],far=[30,42,55][quality];
- const nearGround=soft?Math.min(low?29:43,[18,29,43][quality]):[42,68,opts.quality===3?112:85][quality];
+ const quality=sceneBudget('plants'),near=[9,14,20,31][quality],far=[26,36,50,67][quality];
+ const view=sceneBudget('viewLevel');
+ const nearGround=soft?Math.min(low?29:43,[18,29,43,43][view]):[42,68,opts.quality===3?112:85,112][view];
  const end=mireMix>.98?120:landReach,fov=.5*W/F,corner=Math.hypot(fov,1);
  if(!soft)drawGround(end,fov,corner,nearGround,soft,stressed);
+ localCover.draw(quality,soft,stressed);
  let list=plantList;list.length=0;
  // Keep distant buildings and canopy in a sparse index, separate from ground litter.
- const range=soft?(low?82:108):205;
+ const range=soft?(stressed?54:low?82:108):205;
+ const litterScale=[.58,.81,1,1.24][quality];
+ const buildingLimit=buildingRange(soft)**2;
+ const maxReach=41*litterScale;
  function collect(o){
  let dx=o.x-viewX,ds=o.s-viewS,x=dx*U-ds*V,s=ds*U+dx*V,h=o.h;
- if((o.j===3||o.j===4)&&dx*dx+ds*ds>=buildingRange(soft)**2)return;
+ if((o.j===3||o.j===4)&&dx*dx+ds*ds>=buildingLimit)return;
  const bound=o.viewBound;
  if(o.j<=2){
   if(s< -bound||dx*dx+ds*ds>range*range||Math.abs(x)>Math.max(0,s)*fov+bound*1.35)return;
@@ -362,7 +503,7 @@ function drawVillage(zoom,shoulder){
  // Use a world-space range so rotating the view cannot reveal a cutoff.
  let fade=0;
  if(o.j>5&&!soft){
-  const reach=o.j===12?(stressed?19:43):h<1.5?41:h<4?66:92;
+  const reach=Math.min(92,(o.j===12?(stressed?19:43):h<1.5?41:h<4?66:92)*litterScale);
   const d2=dx*dx+ds*ds;
   if(d2>=reach*reach)return;
   if(d2>(.71*reach)**2)fade=clamp((Math.sqrt(d2)/reach-.71)/.29,0,1)
@@ -378,6 +519,7 @@ function drawVillage(zoom,shoulder){
   for(let j=s0;j<=s1;j++)for(let i=x0;i<=x1;i++){
    const cell=cells.get(i+j*64);if(!cell)continue;
    const x=i*24+12-viewX,z=j*24+12-viewS,far=z*U+x*V+extent;
+   if(!soft&&cell.lowLitter&&x*x+z*z>(maxReach+17)**2)continue;
    if(far< -cell.pad||Math.abs(x*U-z*V)>Math.max(0,far)*fov+extent+cell.pad)continue;
    for(let n=0;n<cell.length;n++)collect(cell[n])
   }
@@ -389,7 +531,7 @@ function drawVillage(zoom,shoulder){
  for(let o of list){
  const s=o.viewDepth,fade=o.viewBlend;
  const radius=o.j<=2?Math.sqrt((o.x-viewX)**2+(o.s-viewS)**2):0;
- let detail=o.j<=2?sceneryDetail(o,radius,soft,low):s>(low?7:10);
+ let detail=o.j<=2?(soft?sceneryDetail(o,radius,soft,low):0):s>(low?7:10);
  if(soft&&o.j<=2&&quality<2)detail=Math.max(detail,radius>(quality?18:12)?2:radius>(quality?7:4)?1:0);
  if(soft&&o.species===13&&s>12)detail=2;
  if(stressed&&soft&&o.j<=2&&s>13)detail=2;
@@ -424,14 +566,31 @@ function drawVillage(zoom,shoulder){
  }
  drawVistas(soft,low,fov,range)
 }
+// Prebuild one tile ahead of a moving rider per frame. Geometry pages on
+// the GPU are shared by position, so leave those pages to the renderer.
+let warmCursor=0;
+function primeTrail(){
+ if(mode!=='play'||!player||player.speed<3||terrainChunks.length!==3774)return;
+ const ahead=35+Math.min(62,player.speed*4.6);
+ const ix=Math.floor((player.x-sin(player.angle)*ahead+448)/16);
+ const iz=Math.floor((player.s+cos(player.angle)*ahead+96)/16);
+ for(let j=0;j<6;j++){
+  const k=warmCursor++%25,x=ix+k%5-2,z=iz+Math.floor(k/5)-2;
+  if(x<0||x>=51||z<0||z>=74)continue;
+  const c=terrainChunks[z*51+x];
+  if(c.load){c.load();return}
+ }
+}
 function drawGround(end,fov,corner,nearGround,soft,stressed){
+ primeTrail();
  drawOuter(end,fov);
+ const middle=soft?(stressed?140:260):[150,215,315,475][sceneBudget('viewLevel')];
  for(const block of terrainGroups){
   const bx=block.x-viewX,bs=block.s-viewS,depth=bs*U+bx*V;
   if(depth< -block.r||depth>end+block.r||Math.abs(bx*U-bs*V)>depth*fov+block.r*corner+1)continue;
   const range2=bx*bx+bs*bs;
   if(range2>(end+block.r)**2)continue;
-  if(range2>((soft&&stressed?140:soft?260:475)+block.r)**2){drawGeometry(block.far,false,0);continue}
+  if(range2>(middle+block.r)**2){drawGeometry(block.far,false,0);continue}
   if(depth>nearGround+block.r){drawGeometry(block.mesh,false,0);continue}
   for(const c of block.cells){
    const dx=c.x-viewX,ds=c.s-viewS,d=ds*U+dx*V;
@@ -457,8 +616,51 @@ function treeWind(o,m,t){
  m[8]=h*q;m[9]=-h*s*r;m[10]=h*c*r;
  m[12]=o.x;m[13]=o.y;m[14]=-o.s;m[15]=1
 }
+// The outlying groves use fixed placements. Keep their transforms separate
+// from the reusable model and from the inner valley's wind and root shader.
+function submitGrove(model,p){
+ if(!p.groveMatrix){
+  const c=cos(p.rot)*p.h,s=sin(p.rot)*p.h;
+  p.groveMatrix=new Float32Array([c,0,-s,0,0,p.h,0,0,s,0,c,0,p.x,p.y,-p.s,1])
+ }
+ gpu.plant(model,p.groveMatrix,0,true)
+}
+// Cache the blades with each mature tree. In dry and snowy areas use
+// shorter, paler blades. Keep the model independent of trunk animation.
+const groundTufts=new Map();
+function treeFoot(o){
+ if(typeof emerald==='undefined'||!textures.valleyBlades||o.h<4)return;
+ const x=o.x-viewX,s=o.s-viewS;
+ if(x*x+s*s>(gpu?18:9)**2)return;
+ const n=sector(o.x,o.s);if(n===4||n===9)return;
+ const color=n===5?0xd6d9db:n>=6?0xe3ac63:0x98ab78;
+ if(!o.rootGrass){
+  o.rootGrass=[];
+  for(let i=0;i<5;i++){
+   const a=i*2.398+o.rot,r=.61+.46*Math.sin(i*5.48+a)**2;
+   const X=o.x+r*cos(a),S=o.s+r*sin(a),y=floorLevel(X,S);
+   if(Math.abs(y-o.y)>.92||y<seaY+.22)continue;
+   o.rootGrass.push({x:X,s:S,y,rot:a,h:(n===5?.37:n>=6?.58:.8)*(1+.23*cos(a*7)),v:i%3})
+  }
+ }
+ for(const p of o.rootGrass){
+  const key=color*4+p.v;
+  if(!groundTufts.has(key)){
+   const g=emerald.craft.clump(p.v).clone();
+   for(const m of g.children)m.userData.ink={...m.userData.ink,tint:color};
+   groundTufts.set(key,g)
+  }
+  const g=groundTufts.get(key);
+  if(gpu?.plant){submitGrove(g,p);continue}
+  g.position.set(p.x,p.y,-p.s);g.scale.setScalar(p.h);g.rotation.y=p.rot;g.updateMatrixWorld(true);drawTree(g)
+ }
+}
 function drawPlant(o,detail,blend){
- let model=libraryMesh(o.species??o.j,detail,o.v);
+ const species=o.species??o.j;
+ if(o.j<=2&&!o.drowned)treeFoot(o);
+ const rich=typeof emerald!=='undefined'&&textures.valleyBlades&&Number(detail)===0;
+ const tree=rich&&(species===10||species===1)&&(o.x-viewX)**2+(o.s-viewS)**2<(gpu?31:11)**2;
+ let model=tree?emerald.craft.groveModel({j:species,v:o.v},0):libraryMesh(species,detail,o.v);
  if(o.j<=2&&!model.userData.planted){
   model.userData.planted=true;
   for(const part of model.children)part.userData.planted=true
@@ -490,8 +692,9 @@ function drawPlant(o,detail,blend){
 // the far tier. Their silhouette never rotates to face the camera.
 function conifer(fir,lod,v,snow=false){
  const g=joint(null,fir?'Caucasian fir':'Oriental spruce'),far=lod===2,seed=v*2.9+.7,lean=.023*sin(seed);
- const bark=ink('colchis',16,18,602,605,0,fir?0x988775:0xa9947b);
+ const bark=fieldMaterial('oakRelief',fir?0xc3b0a2:0xc4b5a2);
  const leaf=ink('grove',559,132,690,228,0,fir?0x547967:0x436457);
+ const needles=(!far&&textures.silverFir)?{...fieldMaterial('silverFir',snow?0x97abac:0xb9d5b2),cut:true}:leaf;
  let p=[],rs=[],n=far?4:lod?7:14;
  for(let j=0;j<=n;j++){let t=j/n;p.push([lean*t*t,.999*t-.012,.012*sin(t*4)*t]);rs.push(.002+.026*(1-t)+.018*Math.exp(-t*21))}
  p.unshift([0,-.059,0]);rs.unshift(.04);
@@ -533,10 +736,10 @@ function conifer(fir,lod,v,snow=false){
      return q
     })
    }
-   grid(g,'Evergreen needle spray',leaf,far?1:lod?2:4,lod?2:5,(u,t,i,l)=>{
+   grid(g,'Evergreen needle spray',needles,far?1:lod?2:4,lod?2:5,(u,t,i,l)=>{
     let edge=(2*u-1)*(1-t*t)*(.8+.18*sin(l*11+j));let q=point(t,edge);
     if(far)q[1]+=.038*(1-t);else q[1]+=.012*sin(i*15+l*5+k)*Math.abs(edge);
-    return q
+    return [...q,u,1-t]
    })
   }
  }
@@ -753,7 +956,7 @@ function indexVistas(){
  function put(x,s,y,w,h,d,angle,shape,island=false){
   const forest=shape<6||island,key=Math.floor(x/96)+64*Math.floor(s/96);
   let tile=tiles.get(key);
-  if(!tile){tile={x:96*Math.floor(x/96)+48,s:96*Math.floor(s/96)+48,items:[]};tiles.set(key,tile);vistas.push(tile)}
+  if(!tile){tile={x:96*Math.floor(x/96)+48,s:96*Math.floor(s/96)+48,items:[],farItems:[]};tiles.set(key,tile);vistas.push(tile)}
   const matrixWorld=new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(w,h,d));
   matrixWorld.setPosition(x,y,-s);matrixWorld.elements=new Float32Array(matrixWorld.elements);
   const obj={geometry:vistaModel(shape),matrixWorld,name:forest?'Forest skyline':'Town skyline',userData:{ink:ink('vista',0,0,23,0),blend:0}};
@@ -766,7 +969,9 @@ function indexVistas(){
    groves.add(grove);canopies.add(crown)
   }
   const far=forest&&!island?vistaModel(shape===2?15:shape<2?14:16):obj.geometry;
-  tile.items.push({x,s,y,h,forest,tier,obj,r:shape===12?14:Math.max(w,d)*.78+1,island,mid:obj.geometry,far})
+  const item={x,s,y,h,forest,tier,obj,r:shape===12?14:Math.max(w,d)*.78+1,island,mid:obj.geometry,far};
+  tile.items.push(item);
+  if(!tier)tile.farItems.push(item)
  }
  // A representative tree per patch keeps a few tall outliers from
  // completely hiding the ridge behind a forest at kilometre distances.
@@ -808,15 +1013,21 @@ function hiddenCrown(o,x,d){
 function drawVistas(soft,low,fov,treeLimit){
  if(mireMix>.98||roomMix>.99)return;
  const corner=Math.hypot(1,fov),reach=landReach-10;
- const fineRange=Math.min(low?168:soft?290:405,[142,224,405][sceneDetail()]);
+ const detail=sceneBudget('viewLevel');
+ const fineRange=Math.min(soft&&low?118:soft?290:480,[142,224,335,480][detail]);
+ const stops=[reach,soft?low?310:455:[345,415,520,675][detail],soft?low?151:215:[265,315,390,507][detail]];
+ const buildings=buildingRange(soft);
+ const forestStart=soft?treeLimit:176;
  for(const tile of vistas){
   const dx=tile.x-viewX,ds=tile.s-viewS,depth=dx*V+ds*U;
   if(depth< -101||Math.abs(dx*U-ds*V)>depth*fov+101*corner||dx*dx+ds*ds>(reach+101)**2)continue;
-  for(const item of tile.items){
+  const items=dx*dx+ds*ds>(stops[1]+69)**2?tile.farItems:tile.items;
+  for(let i=0;i<items.length;i++){
+   const item=items[i];
    const x=item.x-viewX,s=item.s-viewS,d=x*V+s*U;
    if(d< -item.r||Math.abs(x*U-s*V)>d*fov+item.r*corner)continue;
-   const start=item.island?(soft?88:215):item.forest?(soft?treeLimit:176):buildingRange(soft);
-   const stop=!item.tier?reach:item.tier===1?(soft?low?310:455:570):(soft?low?151:215:420);
+   const start=item.island?(soft?88:215):item.forest?forestStart:buildings;
+   const stop=stops[item.tier];
    const r2=x*x+s*s;
    if(r2<start*start||r2>stop*stop)continue;
    if(soft&&item.forest&&hiddenCrown(item,x*U-s*V,d))continue;
@@ -828,3 +1039,113 @@ function drawVistas(soft,low,fov,treeLimit){
   }
  }
 }
+
+// Clusters are deterministic in map space. Only visible cells around the
+// camera exist, so walking or riding never has to repopulate a whole sector.
+const localCover=(()=>{
+ const cells=new Map(),models=new Map(),width=6;
+ const palette=[0xc8d580,0xb2db82,0x879e66,0xd6db95,0xaec86a,0xc5b39b,0xd19e53,0xd8ae6b,0xbfa14c,0x759496];
+ const accents=[0xc5a359,0xf8d577,0x8d9c65,0xe6bc65,0xf4d56e,0xb4aa85,0xd5954b,0xd7a658,0xdcb854,0x947dac];
+ function specimen(region,k,stone){
+  const id=region*16+k+(stone?8:0);
+  if(models.has(id))return models.get(id);
+  const g=joint(null,stone?'Talus':'Roadside plants');
+  const cold=region===5,dry=region>=6&&region<=8;
+  const tone=cold?0xcfd8ee:region===9?0x798299:region===8?0xd7814f:dry?0xe1b888:0xb7b5a1;
+  const mat=stone?fieldMaterial('quarry',tone):dry||cold?paint(palette[region]):fieldMaterial('bladeBed',k===0?0xd8d688:palette[region]);
+  if(stone){
+   for(let a=0;a<(k?3:2);a++){
+    const q=a*2.4+k*7,w=a?.13:.28,s=a?.31:0,X=s*cos(q),Z=s*sin(q),y=a?.08:.18;
+    form(g,'Split rock',mat,[[y,w*.42,w*.49,Z,X+.05],[y*.81,w*.73,w*.62,Z,X+.025],[.012,w,w*.84,Z,X],[-.15,w*.91,w*.78,Z,X]],6,(p,t,j,u)=>{
+     p[0]+=w*.12*sin(q+3*t+.27*j);p[1]+=w*.16*sin(2*t+.67*j+q);
+     p[2]+=w*.12*cos(q+3*t);p[3]=u*.85;p[4]=.5-p[1]
+    })
+   }
+  }else{
+   const accent=paint(accents[region]);
+   for(let j=0;j<(dry||cold?13:21);j++){
+    const a=k*3+j*2.399,c=cos(a),s=sin(a),r=.21+.19*sin(j*3.94+k),h=.19+.15*(.5+.5*cos(j*7.31+k));
+    const wide=.011+(k===1?.026:.008)*(.5+.5*sin(j*8));
+    grid(g,'Blade',j%9?mat:accent,1,3,(u,v)=>{
+     const t=1-v,f=r+(.075+.44*r)*t*t,b=(2*u-1)*wide*(.03+v**.55);
+     return [f*c-b*s+.053*t*t,h*t-.045*v-.04*r*t*t,f*s+b*c,.16+j*.03+.025*u,.07+.88*v]
+    })
+   }
+   if(!cold&&k===2)for(let j=0;j<3;j++){
+    const x=.18*sin(j*6.1+2),z=.24*cos(j*2.4),h=.355+.115*sin(j*9);
+    rod(g,'Reed',accent,[x-.08,-.07,z],[x,h,z],.008,.004,3);
+    form(g,'Seeds',accent,[[h+.063,.001,.001,z,x+.037],[h+.03,.019,.014,z,x+.017],[h-.03,.005,.006,z,x-.006]],4)
+   }
+  }
+  const mesh=bakeScenery(g);
+  models.set(id,mesh);return mesh
+ }
+ function biome(x,s){
+  if(x< -450){
+   const a=isleAt(x,s);
+   return a&&reef(a,x,s)>15?4:-1
+  }
+  if(x<shoreX(s)+strandWidth(s)+2||gonioDeck(x,s)||polarPool(x,s))return -1;
+  const n=sector(x,s);
+  if(n===0){
+   if(Math.abs(x-riverX(s))<10||roadDistance(x,s)<3.6||mireDepth(x,s)>0||s>910&&s<990&&x> -114&&x<53)return -1;
+   if(s>213&&s<305&&x< -235)return -1;
+  }
+  if(n===1&&(wildlands.track(x,s)<3.4||Math.abs(x-528-34*sin(s*.014))<3.9||
+    Math.abs(s-528)<13&&x<812||Math.abs(s-131)<15||Math.abs(x-748)<45&&Math.abs(s-786)<55))return -1;
+  if(n===2&&(Math.abs(x-1220)<52&&Math.abs(s-512)<67||x<1224&&Math.abs(s-512-riverfolk.trail(x-1220))<4))return -1;
+  if(n===3&&Math.abs(x-1872)<44&&Math.abs(s-592)<92)return -1;
+  if(x>1160&&s>80&&s<1700&&typeof highroad!=='undefined'&&highroad.near(x,s,4.6))return -1;
+  if(n===4&&typeof emerald!=='undefined'&&(Math.abs(x-emerald.river(s))<13||emerald.deck(x,s)!=null))return -1;
+  if(n===6&&Math.hypot((x-724)/188,(s-1580)/424)<1)return -1;
+  if(n===7||n===6)for(const p of easternPass.camps)if((x-p.x)**2+(s-p.s)**2<15**2)return -1;
+  if(n===9&&blackthorn.track(x,s)<4.9)return -1;
+  if(typeof wildlands!=='undefined'&&wildlands.wet(x,s))return -1;
+  return n===0&&s>709?5:n
+ }
+ function build(i,j){
+  let seed=(Math.imul(i,362573909)^Math.imul(j,121698433))>>>0;
+  const roll=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const items=[];
+  for(let k=0;k<24;k++){
+   const x=(i+roll())*width,s=(j+roll())*width,p=roll(),v=roll()*3|0,rot=roll()*6.28,u=roll();
+   const n=biome(x,s);if(n<0)continue;
+   const barren=n>=5&&n<=8,stone=p<(barren?.116:.071);
+   if((n===5&&p>.124)||(n===7&&p>.151)||(n===6&&p>.208)||(n===8&&p>.46)||(n===4||n===9)&&p>.26)continue;
+   if(!stone&&sin(x*.54+s*.29)+cos(s*.64+x*.14)<-.82)continue;
+   if(!pointOpen(x,s,.54))continue;
+   const y=floorLevel(x,s);
+   if(!Number.isFinite(y)||y<seaY+.4||Math.abs(floorLevel(x+.4,s)-y)+Math.abs(floorLevel(x,s+.4)-y)>(stone?.48:.21))continue;
+   items.push({x,s,y:y-.009,h:(stone?.33+.81*u:.59+.8*u)*(n===5?.69:1),n,v,rot,stone,k})
+  }
+  return {i,j,items}
+ }
+ function draw(quality,soft,stressed){
+  if(!textures.bladeBed||typeof wildlands==='undefined'||typeof blackthorn==='undefined'||!ready||typeof sceneBudget!=='function')return;
+  const reach=soft?(stressed?6:10):[10,15,20,24][quality];
+  const R=Math.ceil(reach/width),cx=Math.floor(viewX/width),cs=Math.floor(viewS/width),fov=W*.5/F;
+  for(const [key,a] of cells)if(Math.abs(cx-a.i)>R+1||Math.abs(cs-a.j)>R+1)cells.delete(key);
+  for(let i=cx-R;i<=cx+R;i++)for(let j=cs-R;j<=cs+R;j++){
+   const dx=(i+.5)*width-viewX,ds=(j+.5)*width-viewS,d=dx*V+ds*U;
+   if(d< -5||d>reach+5||Math.abs(dx*U-ds*V)>d*fov+6*(1+fov))continue;
+   const key=i+j*1024;
+   if(!cells.has(key))cells.set(key,build(i,j));
+   for(const o of cells.get(key).items){
+    if(o.k>=(soft?stressed?5:12:[10,16,21,24][quality]))continue;
+    const x=o.x-viewX,s=o.s-viewS,a=x*V+s*U,r=x*x+s*s;
+    if(a<-.6||Math.abs(x*U-s*V)>a*fov+.7||r>=reach*reach)continue;
+    const m=specimen(o.n,o.v,o.stone);
+    const scale=seaSmooth((reach-Math.sqrt(r))/3.7),h=Math.max(.001,scale*o.h);
+    if(!soft&&gpu.plant){
+     const t=o.matrix??=new Float32Array(16);
+     t[0]=t[10]=cos(o.rot)*h;t[2]=-sin(o.rot)*h;t[8]=-t[2];t[5]=h;
+     t[12]=o.x;t[13]=o.y;t[14]=-o.s;t[15]=1;
+     gpu.plant(m,t,0,true)
+    }else{
+     m.rotation.y=o.rot;m.scale.setScalar(h);m.position.set(o.x,o.y,-o.s);m.updateMatrixWorld(true);drawTree(m)
+    }
+   }
+  }
+ }
+ return {draw,biome,specimen}
+})();

@@ -5,7 +5,8 @@ const riverX=s=>96+18*Math.sin(s*.027)+8*Math.sin(s*.045);
 const western=s=>{let k=Math.max(0,Math.min(1,1.46-Math.abs(s-68)/57));return (-108+18*Math.sin(s*.029))*(1-k)+(-103.8)*k};
 const eastern=s=>riverX(s)+32;
 const fords=[109,310,603];
-const coastalRoad=s=>shoreX(s)+34+4*sin(s*.038);
+const originalCoast=s=>shoreX(s)+34+4*sin(s*.038);
+const coastalRoad=s=>s>214&&s<302&&typeof tsikhisdziri!=='undefined'?tsikhisdziri.road(s,originalCoast(s)):originalCoast(s);
 // Only the texture baker needs persistent row data. Point samples use
 // one private result, consumed synchronously before the next terrain query.
 const roadScratch={};
@@ -20,6 +21,7 @@ function roadDistance(x,s,r){
  if(s>721&&x<60&&x> -228)return winterRoad(x,s);
  if(!r)r=roadInfo(s,roadScratch);
  let d=Math.min(Math.abs(x-r.main),Math.abs(x-r.west),Math.abs(x-r.east),Math.abs(x-r.coast));
+ if(x<=r.west&&x>=-377)d=Math.min(d,Math.abs(s-108));
  if(s>682)d=Math.min(d,winterRoad(x,s));
  if(s>44&&s<116&&x<-119)d=Math.min(d,Math.abs(x+143));
  if(s>40&&s<48&&x>=-143&&x<=r.west)d=Math.min(d,Math.abs(s-43));
@@ -42,6 +44,7 @@ function terrainRoad(x,s,r){
   return Math.min(valley+retreat,winterRoad(x,s),s>770?highRoad(x,s):999)
  }
  if(s>30&&s<128&&x<r.main+12){
+  if(x<r.west&&x>=-377&&Math.abs(s-108)<11)return Math.min(Math.abs(x-r.west),Math.abs(x-r.coast),Math.abs(s-108));
   return Math.min(Math.abs(x-r.west),Math.abs(x-r.main),Math.abs(x-r.coast),
    Math.hypot(x+143,Math.max(43-s,s-115,0)),
    Math.hypot(s-43,Math.max(-143-x,x-r.west,0)),
@@ -57,7 +60,7 @@ function terrainRoad(x,s,r){
 }
 const site=(s,dx=0)=>({s,x:pathX(s)+dx});
 const originalStages=[58,198,377,520,670].map(s=>site(s));
-const stages=[...originalStages,{x:-104,s:96},{x:157,s:430},{x:-95,s:466},{x:-315,s:344},{x:-105,s:614},{x:-103,s:42},{x:15,s:680},{x:45,s:692},{x:45,s:692}];
+const stages=[...originalStages,{x:1872,s:616},{x:157,s:430},{x:-95,s:466},{x:-315,s:344},{x:-105,s:614},{x:-231,s:108},{x:15,s:680},{x:45,s:692},{x:45,s:692}];
 const stones=[{x:western(123),s:123},{x:eastern(310),s:310},{x:western(526),s:526}];
 function direct(s){
  let a={s:0,x:0};
@@ -103,7 +106,15 @@ function terraceHeight(x,s,y){
  return y+(surface-y)*influence*cave*bridge*seaSmooth((bank-7)/3.6)
 }
 function altitude(x,s,ungraded=false){
+ let y=localAltitude(x,s,ungraded);
+ if(x< -213&&x> -356&&s>212&&s<303&&typeof tsikhisdziri!=='undefined')return tsikhisdziri.grade(x,s,y);
+ if(x>2221&&x<2860&&s<1040&&s> -48&&typeof emerald!=='undefined')y=emerald.grade(x,s,y);
+ if(x>2112&&s>798&&typeof blackthorn!=='undefined')y=blackthorn.grade(x,s,y);
+ return x>1226&&x<2400&&s>217&&s<1666&&typeof highroad!=='undefined'?highroad.grade(x,s,y):y
+}
+function localAltitude(x,s,ungraded=false){
  const y=regionalHeight(x,s,ungraded);
+ if(x>1626&&x<2118&&s>339&&s<814&&typeof kingPalace!=='undefined')return kingPalace.grade(x,s,y);
  if(x>943&&x<1582&&s>-48&&s<1040&&typeof riverfolk!=='undefined')return riverfolk.grade(x,s,y);
  if(x>320&&x<565&&s>932&&s<=2128&&typeof wildlands!=='undefined')return wildlands.meltGrade(x,s,y);
  return x>99&&x<602&&s>10&&s<780&&typeof wildlands!=='undefined'?wildlands.passGrade(x,s,y):y
@@ -155,7 +166,7 @@ function shadeForest(s){return clamp((s-170)/163,0,1)*clamp((667-s)/108,.23,1)}
 
 const textures={},scenery=[],blocks=[],lamps=[],particles=[],art={},terrain=new Uint32Array(2048*4096);
 let ready=false,viewX,viewS,U,V,darkness,heading=0;
-const assets=Promise.all(['feline-0.webp','feline-1.webp','feline-2.webp','feline-3.webp','feline-4.webp','feline-5.webp','feline-6.webp','feline-7.webp','liza.webp','dachi.webp','court-art.webp','colchis-stone.webp','mosini.webp','ksani-cast.webp','tkashmafa.webp','king-turnaround.webp','colchis.webp','soils.webp','hero.png','mantle.png','profile.png','land.webp','grove.png','guards.webp','riders.webp','monster.webp'].map(name=>new Promise((ok,err)=>{
+const assets=Promise.all(['feline-0.webp','feline-1.webp','feline-2.webp','feline-3.webp','feline-4.webp','feline-5.webp','feline-6.webp','feline-7.webp','liza.webp','dachi.webp','court-art.webp','colchis-stone.webp','mosini.webp','ksani-cast.webp','kinship.webp','knuckles.webp','tkashmafa.webp','king-turnaround.webp','colchis.webp','soils.webp','hero.png','mantle.png','profile.png','land.webp','grove.png','guards.webp','riders.webp','monster.webp','emerald-materials.webp','tsikhisdziri.webp','night-stone.webp','storm-drift.webp','outdoors.webp'].map(name=>new Promise((ok,err)=>{
  let img=new Image();art[name.split('.')[0]]=img;img.onload=()=>ok();img.onerror=err;img.src=name
 })));
 function sample(img,x,y,w,h,size=256,ht=size){let c=canvas(size,ht);c.drawImage(img,x,y,w,h,0,0,size,ht);
@@ -183,7 +194,10 @@ function finishHeroAtlas(im){
 async function initRealm(){
  if(ready)return;
 
+ if(typeof prepareSurfaces==='function'){prepareSurfaces(art.outdoors);delete art.outdoors}
+ if(typeof blackthorn!=='undefined')blackthorn.loadMaps(art);
  for(let name in art){
+  if(name==='emerald-materials')continue;
   const image=art[name];textures[name]=sample(image,0,0,image.width,image.height,image.width,image.height);
   if(name!=='soils'&&name!=='colchis'&&name!=='land')delete art[name]
  }
@@ -200,14 +214,24 @@ async function initRealm(){
  textures.solid={w:1,h:1,data:new Uint32Array([0xffffffff])};
  for(let i=0;i<9;i++)textures[i]={w:1,h:1};
  const yieldStage=async pct=>{
+  if(typeof ringVisit!=='undefined'&&(ringVisit||parkourVisit)&&$('courtLoading'))
+   $('courtLoading').textContent=(ringVisit?L('Chidaoba','ჭიდაობა'):L('Enguri','ენგური'))+'  ·  '+Math.min(99,pct)+'%';
+  if(typeof wildlifeVisit!=='undefined'&&wildlifeVisit&&$('courtLoading'))$('courtLoading').textContent=L(...wildlifeVisit.title)+'  ·  '+Math.min(99,pct)+'%';
+  if(typeof nightVisit!=='undefined'&&nightVisit&&$('courtLoading'))$('courtLoading').textContent=L('Entering Colchis','კოლხეთში შესვლა')+'  ·  '+Math.min(99,pct)+'%';
+  if(typeof valleyVisit!=='undefined'&&valleyVisit&&$('courtLoading'))$('courtLoading').textContent=L('Entering Emerald Valley','ზურმუხტის ხეობაში შესვლა')+'  ·  '+Math.min(99,pct)+'%';
   if(mode==='story'&&sceneID===0)$('next').textContent=L('Entering Svaneti','სვანეთში შესვლა')+'  '+pct+'%';
   await new Promise(ok=>setTimeout(ok,0))
  };
- await yieldStage(15);makeLand();for(let key of Object.keys(art))delete art[key];await yieldStage(35);
+ await yieldStage(15);makeLand();for(let key of Object.keys(art))if(key!=='emerald-materials')delete art[key];await yieldStage(35);
  // Retain the previous release’s placement seed independently of texture resolution.
  seed=2141995312;createScenery();pubBoard();addRegions();snowVillage.build();
+ if(typeof kingPalace!=='undefined')kingPalace.build();
  if(typeof buildEnvironment==='function')buildEnvironment();
  if(typeof riverfolk!=='undefined')riverfolk.build();
+ if(typeof highroad!=='undefined')highroad.build();
+ if(typeof chidaoba!=='undefined')chidaoba.build();
+ if(typeof emerald!=='undefined'){await yieldStage(40);emerald.build()}
+ if(typeof blackthorn!=='undefined'){await yieldStage(41);blackthorn.build()}
  if(typeof villageCats!=='undefined'){
   villageCats.build();
   // Prepare one reusable rig of each type during loading. Further cats
@@ -232,14 +256,14 @@ async function initRealm(){
   let pct=79;
   if(castModels.stranger)castTier(castModels.stranger,0);
   for(const tier of (gpu?[2,0]:[2,1]))for(const model of Object.values(castModels)){
-   if(model.key==='stranger')continue;
+   if(model.key==='stranger'||model.key==='Amirani')continue;
    await yieldStage(pct+=3);castTier(model,tier)
   }
  }
  ready=true
  // Defer the middle tier until idle, before the first distant appearance.
  if(gpu&&typeof requestIdleCallback==='function')for(const model of Object.values(castModels)){
-  if(model.key!=='stranger')requestIdleCallback(()=>castTier(model,1))
+  if(model.key!=='stranger'&&model.key!=='Amirani')requestIdleCallback(()=>castTier(model,1))
  }
 }
 
@@ -248,19 +272,34 @@ function makeLand(){
  for(let [k,img,x,y] of [['mud',art.soils,6,6],['leaves',art.colchis,635,6],['slate',art.soils,6,635],['grass',art.land,635,635]]){
  textures[k]=sample(img,x,y,608,608,512).data
  }
+ if(typeof fuseSoil==='function'){
+  fuseSoil('slate','quarry',.74,[138,127,113]);
+  fuseSoil('grass','bladeBed',.7,[91,106,40])
+ }
  let n=0;
  const wave=Float32Array.from({length:8192},(_,i)=>.22*sin(i*.064)+.106*cos(i*.19)+.05*sin(i*.7));
  for(let j=0;j<4096;j++){
- let s=j/3.25-168,road=pathX(s),west=western(s),east=eastern(s),ford=crossings(s),river=riverX(s),grove=shadeForest(s),ri=roadInfo(s),coastEdge=shoreX(s),canyon=canyonWeight(s);
+ let s=j/3.25-168,road=pathX(s),west=western(s),east=eastern(s),ford=crossings(s),river=riverX(s),grove=shadeForest(s),ri=roadInfo(s),coastEdge=shoreX(s),canyon=canyonWeight(s),width=strandWidth(s);
  for(let i=0;i<2048;i++){
  let x=(i-1024)/2,w=wave[i+j]+wave[(i*2-j)&8191],bank=Math.abs(x-river);
  let u=terrainRoad(x,s,ri)+w;
+ const petra=s>213&&s<303&&x> -355&&x< -215&&typeof tsikhisdziri!=='undefined';
+ if(petra)u=tsikhisdziri.surface(x,s,u,w);
  let path=clamp((3.25-u)*1.15,0,1),leaves=clamp(grove*.91+w*.5+wave[(i+2*j>>2)&8191],0,1);
  let light=clamp(.78+w*.215+.18*wave[(i*3+j>>3)&8191]-.163*grove+.09*rng()-(Math.abs(u-1.14)<.18?.19:0),.29,1);
  let sea=x-coastEdge,fort=fortWeight(x,s);
  let type=sea<2.8?4:sea<10?2:bank<5.75+w&&ford>2.55?3:canyon>.5&&bank<18?2:bank<10+w?2:0;
- if(fort>.8){path=.84;leaves=0;type=2}
+ if(fort>.8&&Math.abs(x+332)<45&&Math.abs(s-108)<60){path=.84;leaves=0;type=2}
  if(sea>10&&sea<76){leaves=Math.max(leaves,.84)}
+ if(petra&&tsikhisdziri.inside(x,s)){leaves*=.06;light=Math.min(1,light+.14)}
+ // Reserve coastal slate texels for sand. Red holds the feathered
+ // forest margin, green the distance through the wet intertidal strip.
+ if(s>=-48&&s<649&&sea>=-3&&sea<width+5&&fort===0&&!(petra&&tsikhisdziri.inside(x,s))){
+  type=2;
+  path=seaSmooth((width+3-sea+2*w)/7);
+  leaves=clamp((sea+3)/10,0,1);
+  light+=(.736+.05*w-light)*path
+ }
  if(canyon>.6&&bank<8)type=3;
  if(type===3&&s>=-52&&s<=984&&typeof riverTour!=='undefined')type=2;
  // The raised snow shelf and vertical cliff have their own water surfaces.
@@ -286,6 +325,10 @@ function createScenery(){
  // Consume the original placement calls, replacing just the ten cottages.
  const canyonHomes=new Set([304,316,322,328,334,440,452,458,464,470]);
  function place(j,x,s,h,hit=0,winter=false){
+ // Filter after the candidate was rolled, keeping other sectors' seeds stable.
+ if(x< -210&&s>=-48&&s<649&&(j<=2||j>=6)&&x<shoreX(s)+strandWidth(s)+1.2+hit)return;
+ if(x< -216&&s>208&&s<303&&typeof tsikhisdziri!=='undefined'&&tsikhisdziri.reserve(x,s))return;
+ if(x< -237&&s>20&&s<196||s>366&&s<404&&Math.hypot(x-pathX(388),s-388)<17)return;
  if(j===4&&canyonHomes.has(s)&&x>95){
   const i=martviliLots.length,[z,dir,y]=hamlets[i];
   const verge=Math.max(...[-1,0,1].map(k=>-dir*eastern(z+k*h*1.19)));
@@ -304,9 +347,8 @@ function createScenery(){
   const clearing=Math.hypot(x+207,s-501)<10;
   if(clearing||trail||j<=2&&sin(x*14.2+s*23.1)<.31||j>=6&&altitude(x,s)<marshLevel)return
  }
- // The northern roadside row belongs to Ksani. Keep the seeded layout,
- // but shift the end house away from the curtain wall and palace.
- const court=j===4&&x< -72&&s>=102&&s<=132;
+ // Leave the former inland road open to riders.
+ const court=false;
  if(court){if(s===102){s=138;x=western(s)-10.5}h=8.35;hit=0}
  let o={x,s,h,court,w:j===4?h*1.29:j===3?h*.42:h,j,hit};
  if(j<=2){
@@ -327,7 +369,7 @@ function createScenery(){
  stones.forEach(o=>{place(5,o.x,o.s,3.46,.6);lamps.push({...o,x:o.x+1.65})})
  for(let s of [301,355,382,488,513,547,625])place(5,pathX(s)-4,s,2.6,.45);
  for(let i=0;i<16000;i++){
- let s=rng()*830-83,x=rng()*700-410,d=along(x,s),woods=Math.max(shadeForest(s),x<shoreX(s)+85?.65:0);
+ let s=rng()*830-83,x=rng()*700-410,d=s>214&&s<302?roadDistance(x,s,{...roadInfo(s),coast:originalCoast(s)}):along(x,s),woods=Math.max(shadeForest(s),x<shoreX(s)+85?.65:0);
  if(x<shoreX(s)+13||fortWeight(x,s)>.2||canyonWeight(s)>.5&&Math.abs(x-riverX(s))<35||d<5.2||Math.abs(x-riverX(s))<8||s<80&&Math.abs(x)<32||Math.abs(x-direct(s))<3.5||originalStages.some(o=>distance(o,{x,s})<13)||rng()>.31+.66*woods)continue;
  let large=woods>.7;let h=large?16+12*rng():10+11*rng();place(large?2:rng()<.58?0:1,x,s,h,large?h*.072:h*.038)
  }
@@ -438,7 +480,7 @@ function weather(){
  if(typeof drawLocalWeather==='function')drawLocalWeather();
 }
 let fieldZoom=1,fieldHeight=0,inspectYaw=-.49,inspectZoom=1,inspectTilt=0;
-let storyRoyal={...actor('King'),royal:true,civilian:true,variant:3,role:'King of Georgia',scale:1.02};
+let storyRoyal={...actor('King'),atHighCourt:true,royal:true,civilian:true,variant:3,role:'King of Georgia',scale:1.02};
 let studioHero=actor('ediseu'),storyFriend=actor('saba'),storyOgre=actor('devi'),stranger=actor('stranger');
 let studioTime=0,studioSpin=true,studioAction=0;
 let cloudLayer,skyClock=0,dayLight=.9;
@@ -577,14 +619,19 @@ function horizon(yaw){
  let gr;
  if(cam.hz>0){
   gr=ctx.createLinearGradient(0,0,0,cam.hz);
-  if(globalThis.weatherManager){gr.addColorStop(0,skyHex(9));gr.addColorStop(.77,skyHex(12))}
+  if(globalThis.weatherManager){
+   const k=typeof kingPalace==='undefined'?0:kingPalace.weather(viewX,viewS);
+   const bank=(i,m)=>'rgb('+[0,1,2].map(j=>Math.round(weatherManager.sky[i+j]*255*(1-k)+(cam.fog>>8*j&255)*k*m)).join(',')+')';
+   gr.addColorStop(0,k?bank(9,.79):skyHex(9));gr.addColorStop(.77,k?bank(12,1.02):skyHex(12))
+  }
   else gr.addColorStop(0,'rgb('+[Math.round(20+dayLight*48),Math.round(34+dayLight*66),Math.round(54+dayLight*75)].join(',')+')');
   gr.addColorStop(1,'rgb('+[cam.fog&255,cam.fog>>8&255,cam.fog>>16&255].join(',')+')')
  }
  ctx.fillStyle=cam.hz>0?gr:'rgb('+[cam.fog&255,cam.fog>>8&255,cam.fog>>16&255].join(',')+')';ctx.fillRect(0,0,W,H);
+ const hollow=globalThis.weatherManager?.weights?.[9]||0;
  polarSky(yaw);drawMeteors(yaw);
  const orb=projectSkyBody(skyClock,yaw);
- if(orb){
+ if(orb&&hollow<.5){
   const {x,y,radius,moon,opacity}=orb;
   halo(x,y,radius*6,moon?'#bde0ff':'#ffdfac',.48*opacity);
   ctx.globalAlpha=opacity;ctx.fillStyle=moon?'#e0edfa':'#fff0cc';
@@ -596,6 +643,8 @@ function horizon(yaw){
  }
  ctx.globalAlpha=1;
  if(forest){ctx.fillStyle='rgba(7,28,32,'+forest*.19+')';ctx.fillRect(0,0,W,H)}
+ if(typeof blackthorn!=='undefined'&&globalThis.weatherManager&&viewX<110&&viewS>784)blackthorn.winterSky(yaw,blackthorn.crownMix(viewX,viewS));
+ if(hollow>0&&typeof blackthorn!=='undefined')blackthorn.paintSky(yaw,hollow);
  frame.data.set(ctx.getImageData(0,0,W,H).data);
 }
 let stillKey='',staticColor,staticDepth;
@@ -606,7 +655,7 @@ function drawMovingScenery(indoor){
  if(typeof riverTour!=='undefined')riverTour.water();
  if(typeof wildlands!=='undefined')wildlands.water();
  if(typeof riverfolk!=='undefined')riverfolk.actors();
- if(typeof villageCats!=='undefined')villageCats.draw()
+ if(typeof villageCats!=='undefined'&&!globalThis.guardianChapter?.busy)villageCats.draw()
 }
 function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  U=cos(yaw);V=sin(yaw);
@@ -614,7 +663,8 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  if(x<shoreX(s)+65)dusk*=.51;
  skyClock=now;dayLight=globalThis.timeManager?.daylight??(.5+.5*cos(now*.0046));exposure(x,s);darkness=roomMix?.12:clamp(.009+.14*woodsMix+.06*rainMix+.42*caveMix+nightMix*(.65+.09*woodsMix),0,.86);forestFog=nightMix*.65;
  let baseline=height+floorLevel(x,s);
- let rise=voyage?.tour&&Math.abs(viewS-603)<3.1?0:Math.max(0,floorLevel(viewX,viewS)+.81-baseline);
+ const nearGround=player?.wildlifeView?.33:.81;
+ let rise=voyage?.tour&&Math.abs(viewS-603)<3.1?0:Math.max(0,floorLevel(viewX,viewS)+nearGround-baseline);
  cam??={};cam.x=cam.s=0;cam.y=baseline+rise;cam.hz=H*horizonY-rise*F/zoom;cam.fog=(146-darkness*112)|((167-darkness*100)<<8)|((181-darkness*93)<<16);
  let indoor=!player?.eagle&&inRoyalHall(x,s);
  if(indoor)cam.fog=0x293d54;
@@ -628,23 +678,42 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
   cam.fog=((cam.fog&255)*k+(186-darkness*155)*frostAir)|(((cam.fog>>8&255)*k+(206-darkness*155)*frostAir)<<8)|(((cam.fog>>16&255)*k+(223-darkness*130)*frostAir)<<16)
  }
  if(globalThis.weatherManager&&!indoor&&!caveMix)cam.fog=weatherManager.fog;
+ if(typeof blackthorn!=='undefined'&&globalThis.weatherManager){
+  const crown=blackthorn.crownMix(x,s);
+  const well=1-seaSmooth((Math.min(Math.hypot(x-2520,s-1808),Math.hypot(x-2684,s-1740))-10)/70);
+  if(crown>0||well>0){
+   const k=well||crown*.81,set=well?[19,115,111]:[68,109,131];
+   cam.fog=set.reduce((rgb,v,j)=>rgb|(Math.round((cam.fog>>(8*j)&255)*(1-k)+v*k)<<8*j),0)
+  }
+ }
+ if(typeof kingPalace!=='undefined'&&x>1680&&x<2070&&!roomMix){
+  const mist=kingPalace.weather(x,s)*.91,light=1-darkness;
+  cam.fog=[191,201,212].reduce((rgb,v,k)=>rgb|(Math.round(((cam.fog>>8*k)&255)*(1-mist)+v*light*mist)<<8*k),0)
+ }
  if(mireMix){
   const v=1-mireMix;
   cam.fog=(((cam.fog&255)*v+(154-90*nightMix)*mireMix)|0)|
    (((cam.fog>>8&255)*v+(200-82*nightMix)*mireMix)<<8)|
    (((cam.fog>>16&255)*v+(153-58*nightMix)*mireMix)<<16)
  }
- if(typeof gpu!=='undefined'&&gpu){gpu.begin(yaw);if(!indoor||U<-.2&&viewS<=99&&Math.abs(viewX+104)<8&&x< -94&&x> -114){drawMountains();drawVillage(zoom,shoulder)}renderStructures(indoor);drawMovingScenery(indoor);drawMartviliResidents();return}
+ // Inside the north-facing hall, only the chamber and its enclosing shell can be seen.
+ const hallOnly=typeof kingPalace!=='undefined'&&kingPalace.enclosed();
+ if(hallOnly&&typeof gpu!=='undefined'&&gpu){gpu.begin(yaw);kingPalace.draw();return}
+ if(typeof gpu!=='undefined'&&gpu){gpu.begin(yaw);if(!indoor||U<-.2&&viewS<=140&&Math.abs(viewX+332)<8&&x< -322&&x> -342){drawMountains();drawVillage(zoom,shoulder)}renderStructures(indoor);drawMovingScenery(indoor);drawMartviliResidents();return}
  // Reuse the static valley between curtain updates on software rendering.
- const skyRate=auroraStrength()?8:.45;
+ const flash=globalThis.weatherManager?.bolt||0;
+ const skyRate=auroraStrength()?8:flash>.012?12:.45;
  let cacheable=mode==='play'?(!shower&&!player.speed&&!combat):!(typeof descent!=='undefined'&&descent);
- let view=cacheable?[W,H,paletteKey,opts.ao,viewX,viewS,yaw,cam.hz.toFixed(2),cam.y.toFixed(4),Math.round(darkness*100),zoom,(indoor?0:Math.floor(now*skyRate))].join():'';
+ let view=cacheable?[W,H,paletteKey,flash>.012?Math.round(flash*32):0,opts.ao,viewX,viewS,yaw,cam.hz.toFixed(2),cam.y.toFixed(4),Math.round(darkness*100),zoom,(indoor?0:Math.floor(now*skyRate))].join():'';
  if(cacheable&&view===stillKey){pixels.set(staticColor);depth.set(staticDepth)}
  else{
  horizon(yaw);setHaze();
  // Fill depth with nearby walls before projecting hidden terrain and foliage.
- renderStructures(indoor);
- if(!indoor||U<-.2&&viewS<=99&&Math.abs(viewX+104)<8&&x< -94&&x> -114)drawVillage(zoom,shoulder);
+ if(hallOnly)kingPalace.draw();
+ else{
+  renderStructures(indoor);
+  if(!indoor||U<-.2&&viewS<=140&&Math.abs(viewX+332)<8&&x< -322&&x> -342)drawVillage(zoom,shoulder)
+ }
  if(cacheable){
  if(!staticColor||staticColor.length!==pixels.length){staticColor=new Uint32Array(pixels.length);staticDepth=new Float32Array(pixels.length)}
  staticColor.set(pixels);staticDepth.set(depth)
@@ -654,6 +723,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  setHaze(true);drawMovingScenery(indoor);drawMartviliResidents()
 }
 function characterPass(cast,dt,show=null){
+ if(globalThis.guardianChapter?.active||player?.guardian?.river)guardianChapter.draw(dt);
  const cameraHeight=cam.y;
  if(mode==='play'&&!gpu&&viewS>1100&&typeof polarBears!=='undefined'){
   for(const b of polarBears){
@@ -664,7 +734,7 @@ function characterPass(cast,dt,show=null){
   }
   cam.y=cameraHeight
  }
- if(typeof gpu==='undefined'||!gpu)for(let a of cast)if(a.root.visible){
+ if(typeof gpu==='undefined'||!gpu)for(let a of cast)if(!a.bellBoss&&a.root.visible){
  let q=locationOf(a,viewRealm1);cam.y=cameraHeight-floorLevel(a.x,a.s);
  if(q.s>.32&&cam.y>.02){
  if(a.roof||a.traverse||a.eagle||a.swimming||a.dive)continue;
@@ -672,9 +742,10 @@ function characterPass(cast,dt,show=null){
  }}
  cam.y=cameraHeight;
  if(saba?.eagle)saba.eagle.poseReady=false;
- for(let a of cast)if(a.root.visible&&(a!==player||locationOf(a,viewRealm2).s>1.18)){
+ for(let a of cast)if(!a.bellBoss&&a.root.visible&&(a!==player||locationOf(a,viewRealm2).s>1.18)){
   if(a.eagle?.phoenix&&phoenix.visible(a.eagle))continue;
   if(show)stageFade=a.campFade||0;
+  if(a.nightBoss&&a.kind!=='devi'){blackthorn.pose(a,dt);continue}
   if(typeof headwaters!=='undefined'&&headwaters.drawActor(a))continue;
   animateFigure(a,dt)
  }
@@ -688,7 +759,8 @@ function characterPass(cast,dt,show=null){
   typeof descent!=='undefined'&&descent||
   (typeof encounter!=='undefined'&&encounter?.tower||typeof film!=='undefined'&&film?.id===6)&&distance(horseState,player)<25&&locationOf(horseState,viewRealm2).s>.4
  ))drawParkedHorse(horseState);
- if(mode==='play'){drawFleet();if(typeof satchel!=='undefined')satchel?.draw();drawLife(dt);if(player?.spirit)drawThorns(player.spirit)}if(typeof gpu!=='undefined'&&gpu)gpu.flush();else ctx.putImageData(frame,0,0);
+ if(mode==='play'&&typeof chidaoba!=='undefined')chidaoba.animateCrowd();
+ if(mode==='play'&&!player.bout){drawFleet();if(typeof satchel!=='undefined')satchel?.draw();drawLife(dt);if(typeof blackthorn!=='undefined')blackthorn.draw(dt);if(player?.spirit)drawThorns(player.spirit)}presentWorld('field');
  if(mode==='play'&&typeof treasure!=='undefined'&&!concert&&!player.tavern&&!offshore&&!player.eagle)treasure.glow();
  if(mode==='play'&&typeof household!=='undefined')household.overlay();
  weather()
@@ -733,6 +805,10 @@ function paintWorld(dt){
   // Stay below the eaves, including when looking back out toward the sea.
   height=Math.min(height,1.84)
  }
+ // Keep the smith's face above the subtitles while keeping free look.
+ const smithTalking=focus&&!p.mounted&&folk.some(a=>a.gonioId===1&&a.talking>0&&distance(a,p)<4.5);
+ p.smithPan=(p.smithPan||0)+(+smithTalking-(p.smithPan||0))*(1-Math.exp(-dt*5));
+ height-=.49*p.smithPan;
  let cameraYaw=heading;
  p.anglingPan=(p.anglingPan||0)+((p.fishing||p.reeling?1:0)-(p.anglingPan||0))*(1-Math.exp(-dt*6));
  if(p.anglingPan<.001)p.anglingPan=0;
@@ -772,13 +848,24 @@ function paintWorld(dt){
  if(p.traverse?.kind==='hop')height-=.74*p.traverse.arc;
  if(p.launch?.y!=null)height-=.57*(p.launch.y-floorLevel(p.x,p.s));
  const cottage=inCottage(p,.38),igloo=typeof snowVillage!=='undefined'&&snowVillage.inside(p,.31);
- if(igloo){zoom=Math.min(zoom,2.45);shoulder=.29;height=1.61}
+ if(igloo||typeof highroad!=='undefined'&&highroad.inside(p.x,p.s,.5)){zoom=Math.min(zoom,2.45);shoulder=.29;height=1.61}
  if(cottage){
   const depth=cottage.d/2-(p.x-cottage.x)*cottage.dir;
   zoom=Math.min(zoom,4.24);
   shoulder=.25+.96*seaSmooth((depth-3.35)/1.6);
   height=clamp(height+.1,1.56,2.28)
  }
+ const emeraldView=p.x>2221&&p.s<1040&&!p.eagle?seaSmooth((p.x-2221)/130)*seaSmooth((1040-p.s)/85):0;
+ if(emeraldView&&!combat){zoom+=.84*emeraldView;shoulder+=.35*emeraldView}
+ // Ease the gate roof into frame on the uphill approach. Looking away
+ // or entering the arch restores the regular field camera.
+ const gateView=typeof tsikhisdziri!=='undefined'&&!combat&&!p.eagle&&p.s>215&&p.s<238?
+  seaSmooth((p.s-215)/8)*seaSmooth((238-p.s)/11)*seaSmooth((10-Math.abs(p.x+304))/6)*seaSmooth((cos(cameraYaw)-.66)/.31):0;
+ zoom+=2.65*gateView;
+ const nightView=!combat&&!p.eagle&&p.x>2221&&p.s>1040?
+  seaSmooth((p.x-2221)/67)*seaSmooth((p.s-1040)/67):0;
+ const winterView=typeof blackthorn==='undefined'||combat||p.eagle?0:blackthorn.crownMix(p.x,p.s)*seaSmooth((916-p.s)/33);
+ zoom+=nightView*1.02+winterView*1.79;
  const rideView=ridingCamera(p);
  if(p.dive){
   const side=seaSmooth(p.dive.time/.85)*(1-seaSmooth((p.dive.u-.66)/.34));
@@ -786,7 +873,10 @@ function paintWorld(dt){
   height+=.94*side+.58*seaSmooth((p.dive.u-.84)/.16)
  }else [zoom,shoulder]=cameraBoom(p,cameraYaw,zoom,shoulder+rideView.sway,dt);
  let near=clamp((2.5-zoom)/1.5,0,1);
- let hz=.36-surge*.067+shake*(rand()-.5)-(fieldHeight+.22*near)*F/(zoom*H);
+ // Let the player see the skyline on approach without taking over yaw.
+ const courtView=typeof kingPalace!=='undefined'&&Math.abs(p.x-kingPalace.X)<52?
+  seaSmooth((kingPalace.S-p.s-8)/22)*seaSmooth((p.s-kingPalace.S+147)/54)*seaSmooth((cos(cameraYaw)-.43)/.5):0;
+ let hz=.36+(.108*nightView+.182*winterView)*(1-near)+.161*gateView+.059*emeraldView+.205*courtView-surge*.067+shake*(rand()-.5)-(fieldHeight+.22*near)*F/(zoom*H);
  height+=(1.6+.58*riding-height)*near+rideView.rise*(1-near);
  hz+=rideView.pitch*(1-near);
  if(p.dive)hz-=.025*seaSmooth((p.dive.u-.84)/.16);
@@ -800,10 +890,16 @@ function paintWorld(dt){
  if(p.bathing){
   const u=seaSmooth(p.bathing.time/1.3);height+=1.04*u;zoom+=.59*u;hz-=.25*u;shoulder*=1-u;cameraYaw+=1.17*u
  }
+ if(p.wildlifeView){
+  const f=fieldWildlife.view(p,dt),bird=wildlifeVisit===fieldWildlife.visits.pheasants;
+  zoom+=(.2-zoom)*f;shoulder*=1-f;height+=((bird?.46:1.08)-height)*f;
+  hz+=((bird?.395:wildlifeVisit===fieldWildlife.visits.tur?.744:.396)-hz)*f
+ }
  frameWorld(p.x,p.s,cameraYaw,zoom,shoulder,height+ediseuHeight(p)-floorLevel(p.x,p.s),hz,.132+.868*shadeForest(p.s));
  const cast=frameCast;cast.length=0;cast.push(p);
  for(let i=0;i<enemies.length;i++)cast.push(enemies[i]);
  if(saba)cast.push(saba);
+ if(typeof chidaoba!=='undefined')chidaoba.cast(cast);
  if(p.spirit)cast.push(p.spirit);
  const locals=nearbyFolk();
  for(let i=0;i<locals.length;i++)cast.push(locals[i]);
@@ -823,7 +919,7 @@ function paintWorld(dt){
  if(a.d>0&&b.d>0){let t=clamp(1-shot.life/.26,0,1);ctx.strokeStyle='#fff6b7';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(a.x+(b.x-a.x)*t*.8,a.y+(b.y-a.y)*t*.8);ctx.lineTo(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);ctx.stroke()}
  }}
 const arrowStart={},arrowEnd={},cinemaCast=[],sceneStops=[4,55,195,374,374,374,516,518,666];
-const castIndex={25:0,28:1,29:2},inspectSpeeds=[0,1.91,0,6.1,5.21,12.3];
+const castIndex={25:0,28:1,29:2},inspectSpeeds=[0,1.91,0,6.1,5.21,12.3,0];
 function cinema(dt){
  const cast=cinemaCast;cast.length=1;
  let inspect=mode==='inspect',intro=mode==='title',scene=mode==='story'?sceneID:0;
@@ -861,11 +957,18 @@ function cinema(dt){
  }
  cast[0]=hero;
  hero.x=x;hero.s=s;hero.angle=face-pi;hero.mounted=inspect&&(studioAction===3||studioAction===5);
- hero.attack=inspect&&studioAction===2?Math.max(0,.49-(d%1.55)):0;
- hero.combo=Math.floor(d/1.55)%7;hero.speed=inspect?inspectSpeeds[studioAction]:0;
+ hero.attack=0;hero.speed=inspect?inspectSpeeds[studioAction]:0;
  if(hero===studioHero){
-  const elapsed=d%1.55;
-  hero.stow=inspect&&studioAction===2?Math.max(drawBlade(elapsed),clamp((elapsed-.86)*1.37,0,.64)):.64
+  const sword=inspect&&studioAction===2;
+  hero.unarmed=inspect&&studioAction===6;hero.fistReady=hero.unarmed?1:0;
+  hero.stow=.64;
+  if(sword||hero.unarmed){
+   const moves=sword?swordMoves:fistMoves,slot=sword?.86:.63,elapsed=d%slot;
+   hero.combo=Math.floor(d/slot)%moves.length;
+   hero.cutDuration=moves[hero.combo][0];hero.attack=Math.max(0,hero.cutDuration-elapsed);
+   if(sword)hero.stow=d<.165?drawBlade(d):0;
+   zoom*=sword?1.37:1.12
+  }
  }
  if(inspect&&(studioAction===3||studioAction===5)){zoom*=1.81;eye+=.418}
 
@@ -914,13 +1017,13 @@ function cameraBoom(p,heading,zoom,side,dt){
   if(o.hit&&!(o.h>1.5))continue;
   if(Math.abs(o.x-p.x)>=reach+(o.hit||o.w*.5)||Math.abs(o.s-p.s)>=reach+(o.hit||o.d*.5))continue;
   if(o.roof&&(!(o.roof.top>baseY+1.23)||o.roof===p.traverse?.to||o.roof===p.traverse?.deck))continue;
-  if(o.riverhouse){if(o.h>1.2)riverCameraWalls.push(o);continue}
+  if(o.riverhouse||(o.emerald||o.tsikhisdziri)&&o.obb){if(o.h>1.2)riverCameraWalls.push(o);continue}
   cameraBounds[kept++]=o.x;cameraBounds[kept++]=o.s;
   cameraBounds[kept++]=o.hit?(.29+o.hit)**2:o.w*.5+.29;
   cameraBounds[kept++]=o.hit?-1:o.d*.5+.29
  }
  // At a cottage wall the old minimum boom put the lens beyond the plaster.
- const minimum=(inCottage(p,.45)||typeof snowVillage!=="undefined"&&snowVillage.inside(p,.4))?.145/Math.hypot(zoom,side):.16;
+ const minimum=(typeof highroad!=="undefined"&&highroad.inside(p.x,p.s,.46)||inCottage(p,.45)||typeof snowVillage!=="undefined"&&snowVillage.inside(p,.4))?.145/Math.hypot(zoom,side):.16;
  let stop=1;
  for(let i=1;i<=n;i++){
   let u=i/n,X=p.x+u*x,S=p.s+u*s;
@@ -932,7 +1035,7 @@ function cameraBoom(p,heading,zoom,side,dt){
 
 let mireMix=0,cpuExposure=1,paletteKey='',nightMix=0,woodsMix=0,roomMix=0,rainMix=0,caveMix=0,coastMix=0;
 function exposure(x,s){
- let indoor=!player?.eagle&&(inRoyalHall(x,s)||inCottage(player)||typeof snowVillage!=="undefined"&&snowVillage.inside(player));
+ let indoor=!player?.eagle&&(inRoyalHall(x,s)||typeof kingPalace!=='undefined'&&kingPalace.inside(x,s)||typeof highroad!=="undefined"&&highroad.inside(x,s)||inCottage(player)||typeof snowVillage!=="undefined"&&snowVillage.inside(player));
  nightMix=clamp((.54-dayLight)/.43,0,1);
  mireMix=player?.eagle?0:seaSmooth((mireDepth(x,s)+5)/14);
  woodsMix=Math.max(.94*mireMix,indoor?0:shadeForest(s)*clamp(1-Math.abs(x-pathX(s))/193,0,1));

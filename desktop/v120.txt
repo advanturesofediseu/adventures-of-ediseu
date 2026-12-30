@@ -1,0 +1,1 @@
+The royal palace, high road villages, expanded story, new character models and bilingual dialogue are now available in the desktop and Android builds. The compass is clearer near the map edges, with less work per frame on roads and objectives. The new installers also improve recovery from interrupted updates. Your saves stay in place.

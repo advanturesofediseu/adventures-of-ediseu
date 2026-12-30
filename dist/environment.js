@@ -176,8 +176,9 @@ function glowPass(d,sprite){
 }
 function drawEnvironmentLights(){
  const p=envPoint;
+ const lightRange=[1369,3025,5625,8100][sceneBudget('shading')];
  for(const l of atmosphereLights.props){
-  if(l.distance2>8100||l.intensity<.006||l.smokeOnly||!projectEnv(l.x,l.y,l.s))continue;
+  if(l.distance2>lightRange||l.intensity<.006||l.smokeOnly||!projectEnv(l.x,l.y,l.s))continue;
   drawingLight=l;fireLayer(p,p.f*2,glowPass)
  }
  if(gpu)gpu.flushFire?.();
@@ -197,10 +198,19 @@ function drawEnvironmentLights(){
 // Streak phase integrates velocity, so changes in wind never teleport flakes.
 const climateMotes=Array.from({length:520},(_,i)=>({x:(i*.61803)%1,y:(i*.3347)%1,
  z:(i*.75488)%1,a:i*2.4,life:0}));
-let weatherStamp=0,airDriftX=0,airDriftS=0;
+let weatherStamp=0,airDriftX=0,airDriftS=0,resetSplashes=false;
 const climateCounts=[375,512,71,226,54];
 function drawLocalWeather(){
  const w=weatherManager;
+ // The film places precipitation in 3D. The gameplay overlay has no
+ // depth test and would put frozen streaks and splash rings over actors.
+ if(mode==='story'||globalThis.guardianChapter?.busy){
+  resetSplashes=true;weatherStamp=w.total;return
+ }
+ if(resetSplashes){
+  for(const p of climateMotes)p.life=0;
+  resetSplashes=false
+ }
  if(roomMix||caveMix>.45||player?.tavern||!player||snowVillage.inside(player))return;
  const dt=Math.min(.05,w.total-weatherStamp);weatherStamp=w.total;
  const wind=w.windStrength,side=w.windDirection.x*U-w.windDirection.s*V,t=w.total;
@@ -211,12 +221,15 @@ function drawLocalWeather(){
  if(w.flash>.02){
   ctx.fillStyle='#d4e2ff';ctx.globalAlpha=w.flash*.21;ctx.fillRect(0,0,W,H)
  }
- const bugs=night&&w.weights[1]>.7&&(woodsMix>.38||mireMix>.1)&&w.rain<.12;
- const snow=w.snow,rain=w.rain;
+ const riverNight=night&&w.rain<.12&&Math.abs(viewX-1204)<48&&Math.abs(viewS-518)<52;
+ const bugs=riverNight||night&&w.weights[1]>.7&&(woodsMix>.38||mireMix>.1)&&w.rain<.12;
+ const crownSnow=typeof blackthorn==='undefined'||w.rain>0?0:blackthorn.crownMix(viewX,viewS);
+ const snow=Math.max(w.snow,.23*crownSnow),rain=w.rain;
+ const rate=[.4,.71,1,1.21][sceneBudget('particles')];
  for(let layer=0;layer<5;layer++){
-  const amount=layer===0?rain:layer===1?snow:layer===2?ice:layer===3?w.dust:leaf;
+  const amount=layer===0?rain:layer===1?snow:layer===2?ice:layer===3?w.dust:riverNight?Math.max(.43,leaf):leaf;
   if(amount<.01)continue;
-  const count=Math.ceil(climateCounts[layer]*amount);
+  const count=Math.min(climateMotes.length,Math.ceil(climateCounts[layer]*amount*rate));
   ctx.globalAlpha=Math.min(1,amount*4)*(layer===0?.42:layer===1?.77:layer===3?.32:.61);
   ctx.fillStyle=layer===3?'#dbab63':layer===4?(bugs?'#ffeb83':'#d5b372'):'#eaf8ff';
   ctx.strokeStyle='#d0e6fb';ctx.lineWidth=Math.max(.86,H/824);ctx.beginPath();
@@ -234,7 +247,7 @@ function drawLocalWeather(){
  }
  // Rain splashes, sand trails and spindrift sample real ground on respawn.
  if(rain+snow+w.dust>.03){
-  const count=rain>.03?54:39,devil=w.currentWeather==='dryWind';
+  const count=Math.round(rate*(rain>.03?54:39)),devil=w.currentWeather==='dryWind';
   ctx.strokeStyle=rain>.03?'#bdd9ed':snow>.05?'#edfaff':'#f4cc80';
   ctx.lineWidth=1.3;
   for(let j=0;j<count;j++){
@@ -244,7 +257,10 @@ function drawLocalWeather(){
     const z=1+Math.random()*20,a=(Math.random()-.5)*z*1.78;
     q.wx=viewX+U*a+V*z;q.ws=viewS-V*a+U*z;
     q.ground=floorLevel(q.wx,q.ws)+.069;
-    if(typeof wildlands!=='undefined'&&wildlands.wet(q.wx,q.ws))q.ground=Math.max(q.ground,(q.wx>943&&q.wx<1582&&typeof riverfolk!=='undefined'?riverfolk.WATER:wildlands.level(q.ws))+.03);
+    if(rain>.03&&typeof roofs!=='undefined')for(const b of roofs){
+     if(onRoof(b,q.wx,q.ws))q.ground=Math.max(q.ground,b.top+.028)
+    }
+    if(typeof wildlands!=='undefined'&&wildlands.wet(q.wx,q.ws))q.ground=Math.max(q.ground,(q.wx>2221&&typeof emerald!=='undefined'?emerald.level(q.ws):q.wx>943&&q.wx<1582&&typeof riverfolk!=='undefined'?riverfolk.WATER:wildlands.level(q.ws))+.03);
     if(isSea(q.wx,q.ws))q.ground=Math.max(q.ground,seaY+.04)
    }
    const r=1-q.life,bend=devil&&j<15;
@@ -259,6 +275,18 @@ function drawLocalWeather(){
    else{ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+(side+.05)*p.f*.7,p.y-2*q.z)}
    ctx.stroke()
   }
+ }
+ if(rain>.16&&woodsMix>.24&&typeof plantList!=='undefined'){
+  ctx.strokeStyle='#c3ddeb';ctx.globalAlpha=.51*rain;ctx.beginPath();
+  let shown=0;
+  for(const o of plantList){
+   if(o.j>2||o.viewDepth<2||o.viewDepth>14)continue;
+   const phase=(t*1.73+Math.abs(o.x*.74))%1,x=o.x+.66*sin(4*o.s),s=o.s+.59*cos(7*o.x);
+   const y=o.y+Math.min(4.1,o.h*.49)*(1-phase*phase);
+   if(projectEnv(x,y,s)){ctx.moveTo(envPoint.x,envPoint.y);ctx.lineTo(envPoint.x+side,envPoint.y+.091*envPoint.f)}
+   if(++shown>16*rate)break
+  }
+  ctx.stroke()
  }
  if(w.currentSector===5&&(night||snow>.6)){
   for(const a of household.adults){

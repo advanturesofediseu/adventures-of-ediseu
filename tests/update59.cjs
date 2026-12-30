@@ -17,11 +17,12 @@ async function main(){
  await fs.writeFile(bundled,JSON.stringify(sign(59,starting)));
  for(const [name,value] of Object.entries(starting))await fs.writeFile(path.join(base,name),value);
  let game={...starting,'campaign.js':'new game','new.png':'new art'};delete game['removed.png'];
- let release=sign(60,game),requests=[],broken=false,stop=null;
+ let outages=0,release=sign(60,game),requests=[],broken=false,stop=null;
  const get=async(url,options)=>{
   if(url===feed)return new Response(JSON.stringify(release));
   const file=new URL(url).pathname.slice(1);
   requests.push(file);
+  if(outages>0){outages--;return new Response('',{status:503})}
   const v=broken?'changed':game[file];
   if(stop){const c=stop;stop=null;return new Response(new ReadableStream({start(controller){controller.enqueue(Buffer.from(v.slice(0,3)));controller.close()}}))}
   if(options.headers.Range){
@@ -58,6 +59,19 @@ async function main(){
  await u.install(await u.plan(await u.latest(sig),sig),sig,()=>{});await u.rollback();
  assert.equal(u.active.m.version,60);assert.equal(await fs.readFile(save,'utf8'),bytes);
  release=sign(60,game);await assert.rejects(u.latest(sig));
+ // Upgrade a failed trial in place. Its rollback directory must not win
+ // over the newer installer. Exercise concurrent writes and one transient 503.
+ for(let i=0;i<12;i++)game['clip'+i+'.mp3']='audio'+(i%10);
+ release=sign(62,game);outages=1;requests=[];
+ let last=0;
+ await u.install(await u.plan(await u.latest(sig),sig),sig,(done,total)=>{
+  assert(done>=last&&done<=total);last=done
+ });
+ assert.equal(outages,0);assert.equal(requests.length,12); // ten clips, x.js, one retry
+ await u.start();await fs.writeFile(bundled,JSON.stringify(sign(63,starting)));
+ u=await boot();assert.equal(u.active.m.version,63);assert.equal(u.state.high,63);
+ assert.equal(u.state.previous,null);assert.equal(u.state.trying,false);
+ assert.equal(await fs.readFile(save,'utf8'),bytes);
  console.info('Passed changed-only update, partial resume, corrupt download rejection, signature and path checks, backups, repair, crash recovery, manual rollback and downgrade rejection.');
  }finally{await fs.rm(tmp,{recursive:true,force:true})}
 }

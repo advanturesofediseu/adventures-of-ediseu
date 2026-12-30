@@ -1,5 +1,6 @@
 // Triangle rasterizer shared by the entire campaign, including browsers without GPU acceleration.
 // Camera basis uses the simulation's +s = -Z convention. Depth is reciprocal camera distance.
+let surfaceRelief=0,meadowWind=false;
 let mapW,mapH,mapData,mapRepeat,desertScenery,marketShade,marketSun,marketStrength,craftSurface;
 let verts=new Float32Array(0),matRead,ambientR,ambientG,ambientB,gloss,alphaCut,litActor;
 
@@ -14,7 +15,7 @@ function drawTree(root,actor=false,hurt=0){
  }
  for(let i=0;i<root.children.length;i++)drawTree(root.children[i],actor,hurt)
 }
-let stageFade=0;
+let stormVeil=0,snowVeil=0,stormLight=0,stageFade=0,filmSlope=0,filmWarmth=0,palaceMist=0,filmSet=0;
 let cull=false,vistaPass=false,vistaFade=0,landPass=false,mountainPass=false,waterPass=0;
 const enclosed=new Set(['Limb','Cannon','Hoof','Tail hair','Ribcage and croup','Shoulder','Cheek','Muzzle','Head','Face','Saddlebag','Saddle','Upper arm','Forearm','Thigh','Trunk','Outcrop','Torso','Pastern','Pinna']);
 // Conservative screen-space test for rigid scenery. Test before transforming
@@ -58,15 +59,22 @@ function drawGeometry(object,actor,hurt){
  const m=object.matrixWorld.elements;
  const planted=object.userData.planted&&rootHeights&&m[12]<368&&m[14]>-1088;
  if(!actor&&!planted&&xyz.length>=216&&sceneryHidden(shape,m))return;
+ filmSlope=info.alpine||0;
+ filmSet=typeof guardianFilm!=="undefined"&&mode==="story"?guardianFilm.stage:0;
+ stormLight=filmSet===3?guardianFilm.flash:0;
+ const cue=typeof mode!=='undefined'&&mode==='story'?globalThis.guardianChapter?.cueIndex:null;
+ filmWarmth=filmSet===1?2:!filmSet&&(cue===-1||cue===41)?1:0;
  matRead=textures[info.source];alphaCut=!!info.cut;
  let w=mapW=matRead.w,h=mapH=matRead.h;
  mapData=matRead.data;mapRepeat=!!matRead.repeat;
+ surfaceRelief=info.source==='quarry'?.29:info.source==='rubbleWall'?.25:info.source==='oakRelief'?.18:0;
+ meadowWind=info.source==='bladeBed';
  desertScenery=!actor&&m[12]>304&&m[12]<944&&m[14]< -1040;
  craftSurface=mapRepeat&&info.source.startsWith('oasis');
  vistaPass=info.source==='vista';vistaFade=object.userData.blend||0;
  const aoEnabled=typeof opts==='undefined'||opts.ao!==false;
  const ao=aoEnabled&&attrs.occlusion?.array;
- litActor=actor;gloss=info.shine;mountainPass=info.source==='mountain';landPass=mountainPass||info.source==='ground'||typeof info.source==='string'&&info.source.startsWith('atoll');waterPass=info.spring?6:info.source==='current'?5:info.source==='polarWater'?4:info.source==='ocean'?1:info.source==='falling'?2:info.source==='mire'?3:0;cull=enclosed.has(object.name);
+ litActor=actor;gloss=info.shine;mountainPass=info.source==='mountain';landPass=mountainPass||info.source==='ground'||typeof info.source==='string'&&info.source.startsWith('atoll');waterPass=info.source==='torrent'?7:info.spring?6:info.source==='current'?5:info.source==='polarWater'?4:info.source==='ocean'?1:info.source==='falling'?2:info.source==='mire'?3:0;cull=enclosed.has(object.name);
  let tint=info.tint,k=actor?.974:info.source==='ground'||mountainPass?1:.93;
  k*=cpuExposure;
  ambientR=(tint>>16)/255*k*(1-darkness*(actor?.24:.45)+hurt*.92);
@@ -80,6 +88,8 @@ function drawGeometry(object,actor,hurt){
  if(env){
   const c=env.sky,day=env.keyPower,wet=landPass?1-env.rain*.18:1;
   ambientR*=wet*(.44+.43*c[3]+.22*c[0]*day);ambientG*=wet*(.44+.43*c[4]+.22*c[1]*day);ambientB*=wet*(.44+.43*c[5]+.22*c[2]*day);
+  if(info.spirit){ambientR*=1.27;ambientG*=1.89;ambientB*=1.73}
+  if(snowVeil&&!actor){ambientR*=.51;ambientG*=.78;ambientB*=.898}
   if(info.candle){ambientR+=.49*info.candle;ambientG+=.21*info.candle}
  }
  let count=xyz.length/3;if(verts.length<(count+6)*7)verts=new Float32Array((count+6)*7);
@@ -97,6 +107,10 @@ function drawGeometry(object,actor,hurt){
   const gust=Math.sin(now*2.47+(X+viewX)*.39+(S+viewS)*.28)+.41*Math.cos(now*4.18-(S+viewS)*.71);
   const sway=gust*clothWind*seaSmooth((y-.45)/1.55)*(.12+.054*Math.cos(x*3));
   X+=env.windDirection.x*sway;S+=env.windDirection.s*sway
+ }
+ if(meadowWind&&env?.windDirection&&y>.025){
+  const wind=.043*(env.windStrength||.17)*seaSmooth(y/.28)*sin(now*2.47+X*.39+S*.28);
+  X+=env.windDirection.x*wind;S+=env.windDirection.s*wind
  }
  if(planted&&y<.145){
   const w=clamp((.145-y)/.071,0,1);
@@ -117,7 +131,15 @@ function drawGeometry(object,actor,hurt){
   let reflection=clamp((view+sun)*half,0,1);
   let a=reflection*reflection;a*=a;a*=a;a*=a;value+=gloss*.29*a*a
  }
+ if(info.coat){
+  // View-dependent edge and direct glint for the software path.
+  const inv=1/Math.max(.001,Math.hypot(X,Y,S)),facing=clamp((-X*nx+Y*ny+S*nz)*inv,0,1);
+  const eyeSun=dir?(-X*dir[0]+Y*dir[1]+S*dir[2])*inv:.1;
+  const ndh=clamp((facing+sun)/Math.sqrt(Math.max(.001,2+2*eyeSun)),0,1);
+  value+=(.04+.96*(1-facing)**5)*.53+marketSun*(info.coat===2?.68:.46)*ndh**72
+ }
  if(info.cut)value=.79+.29*Math.abs(sun);
+ if(meadowWind)value=(.75+.32*Math.abs(sun))*(.56+.62*seaSmooth(y/.21));
  if(info.source==='solar')value=1.25;
  if(info.source==='oasisCloth')value+=.19*Math.max(0,-sun);
  if(craftSurface)value*=1.04;
@@ -175,6 +197,7 @@ function rasterTri(b,i,j,k){
  let iz=z+q*za+t*zb;if(depth[n]>=iz)continue;let d=1/iz;
  let tx=(u+q*ua+t*ub)*d,ty=(v+q*va+t*vb)*d;
  // Atlas edge samples must leave space for the bilinear neighbours.
+ if(waterPass===7)ty-=now*336;
  if(mapRepeat){tx-=Math.floor(tx/tw)*tw;ty-=Math.floor(ty/th)*th}
  if(tw>1){
   const pad=(litActor||tw===2048||mapRepeat)?1.001:.001;
@@ -182,7 +205,25 @@ function rasterTri(b,i,j,k){
  }
  let idx=tw===1?0:(ty|0)*tw+(tx|0),c=data[idx];
  let r=c&255,g=c>>8&255,bl=c>>16&255;
+ if(waterPass===7&&c>>>24<83)continue;
  if(alphaCut&&(r+g+bl>594&&Math.min(r,g,bl)>154||!(c>>>31)))continue;
+ // The slopes carry their own rock, snow, aerial perspective and light.
+ if(filmSlope){
+  depth[n]=iz;
+  if(filmSlope===7)pixels[n]=0xff72cbff;
+  else{
+   const qx=tx-(tx|0),qy=ty-(ty|0),p1=data[idx+1]||c,p2=data[idx+tw]||c,p3=data[idx+tw+1]||c;
+   r+=qx*((p1&255)-r);g+=qx*((p1>>8&255)-g);bl+=qx*((p1>>16&255)-bl);
+   r+=qy*((p2&255)*(1-qx)+(p3&255)*qx-r);
+   g+=qy*((p2>>8&255)*(1-qx)+(p3>>8&255)*qx-g);
+   bl+=qy*((p2>>16&255)*(1-qx)+(p3>>16&255)*qx-bl);
+   if(stormLight>0.005){
+    r=Math.min(255,r+69*stormLight);g=Math.min(255,g+82*stormLight);bl=Math.min(255,bl+112*stormLight)
+   }
+   pixels[n]=0xff000000|(r|0)|(g<<8)|(bl<<16)
+  }
+  continue
+ }
  let seaSurface=waterPass===1||tw===2048&&c>>>24===4;
  if(seaSurface){
  let lateral=(col-W*.5)*d/F,X=viewX+d*V+lateral*U,S=viewS+d*U-lateral*V;
@@ -190,7 +231,12 @@ function rasterTri(b,i,j,k){
  let ripple=sin(S*.77+X*.33+now*.78),v=sin(X*.76+S*.13+1.2*ripple-now*.71)+.54*sin(S*1.44-X*.57+now)+.21*sin(X*3+S*4+now*2)*clamp((32-d)/22,0,1);
  v*=clamp((87-d)/67,0,1);
  let foam=Math.max(0,v-.87)*clamp((48-d)*.035,0,1);
- r=30+v*7+foam*58;g=80+v*10+foam*59;bl=97+v*13+foam*62}
+ r=30+v*7+foam*58;g=80+v*10+foam*59;bl=97+v*13+foam*62;
+ if(X> -385&&X< -230&&S>=-48&&S<649){
+  const w=.85*seaSmooth(1-(shoreX(S)-X+.24*v)/6)*seaSmooth((87-d)/23);
+  r+=(67+v*12-r)*w;g+=(122+v*12-g)*w;bl+=(120+v*12-bl)*w
+ }
+ }
  }else if(waterPass===6){
   const side=(col-W*.5)*d/F,X=viewX+d*V+side*U-724,S=viewS+d*U-side*V-1580;
   const bank=seaSmooth((X*X+1.8225*S*S-30)/70);
@@ -339,6 +385,67 @@ function rasterTri(b,i,j,k){
    g+=f*((120-13*exposed)*(1-snow)+230*snow+grit*.21-g);
    bl+=f*((80+35*exposed)*(1-snow)+236*snow+grit*.21-bl)
   }
+  if(X>2221&&X<2860&&S> -48&&S<1040){
+   const edge=seaSmooth(Math.min(X-2221,2860-X,S+48,1040-S)/38);
+   const field=seaSmooth(.48+.28*(sin(X*.066+S*.049)+.59*cos(S*.14-X*.037)+patch*.013));
+   const bare=Math.max(exposed,1-seaSmooth((Y-.0045*(S-524)-9.7)/1.64));
+   const turf=textures.meadow4?.data,face=textures.valleyRock?.data;
+   const tuft=turf?.[((X*199)&511)+(((S*199)&511)<<9)]||0;
+   const chalk=face?.[(((X+S)*61)&511)+(((Y*61+S*11)&511)<<9)]||0;
+   const grit4=face ? .71*((chalk&255)-143) : 0;
+   const detail4=turf ? .74*(1-seaSmooth((d-6)/32)) : 0;
+   let cliff=71+grit4+.59*(slate&255)+9*sin(Y*1.34+sin(X*.43))+.16*patch;
+   if(bare>.01&&Y>17&&face){
+    const far=seaSmooth((d-17)/135);
+    const fault=sin(X*.143+S*.128+Y*.017)+.63*cos(X*.298-S*.27-Y*.073)+.43*sin(.73*X+.64*S+.094*Y);
+    const band=face[(((X+S)*6.48)&511)+(((Y*4.2-S*.61)&511)<<9)]&255;
+    cliff+=far*(94+.3*(band-141)+22*fault+9*sin(.47*Y+.23*fault)-cliff)
+   }
+   cliff+=seaSmooth((Y+patch*.18-147)/54)*(frost*39+64);
+   r+=edge*((47+78*field+grit*.28+detail4*((tuft&255)-94))*(1-bare)+cliff*bare-r);
+   g+=edge*((80+71*field+grit*.3+detail4*((tuft>>8&255)-119))*(1-bare)+(cliff+6)*bare-g);
+   bl+=edge*((30+32*field+grit*.19+detail4*((tuft>>16&255)-45))*(1-bare)+(cliff+4)*bare-bl)
+  }
+  if(X>1180&&X<2775&&S>100&&S<1660&&typeof highroad!=='undefined'){
+   let w;
+   if(X>2350&&S<1040){
+    const f=(X-1152)*1.25-.5,k=(S-96)*1.25-.5,u=f-(f|0),v=k-(k|0),a=(f|0)+((k|0)<<11),m=highroad.mask;
+    w=((m[a]*(1-u)+m[a+1]*u)*(1-v)+(m[a+2048]*(1-u)+m[a+2049]*u)*v)/255;
+    w=seaSmooth(w+.0021*patch+.0016*grit);
+   }else w=highroad.mask[((X-1152)*1.25|0)+(((S-96)*1.25|0)<<11)]/255;
+   const gravel=grit*.56+patch*.39,royal=X>1819&&X<1890&&S>312&&S<511;
+   r+=w*((royal?129:149)+gravel-r);g+=w*(114+gravel-g);bl+=w*((royal?98:77)+gravel-bl)
+  }
+  if(X>2112&&X<2860&&S>800&&S<2128&&typeof blackthorn!=='undefined'){
+   const edge=seaSmooth(Math.min(X-2221,2860-X,S-1040,2128-S)/43);
+   const turf=textures.nightHeather?.data,face=textures.nightCliff?.data;
+   const chips=face?(face[(((X+S)*65)&511)+(((Y*67+S*11)&511)<<9)]>>>24)-105:0;
+   const moss=turf?(turf[((X*163-S*57)&511)+(((S*163+X*57)&511)<<9)]>>>24)-72:0;
+   const shade=exposed*(chips*.84+.12*grit+8*sin(Y*1.52+X*.3+S*.18))+(1-exposed)*(.81*moss+.18*grit);
+   r+=edge*(shade+76*exposed+(1-exposed)*37-r);
+   g+=edge*(shade+93*exposed+(1-exposed)*66-g);
+   bl+=edge*(shade+111*exposed+(1-exposed)*58-bl);
+   const x=X-2112.5,s=S-800.5,i=x|0,j=s|0,u=x-i,v=s-j,m=blackthorn.mask,k=i+j*768;
+   const w=seaSmooth(((m[k]*(1-u)+m[k+1]*u)*(1-v)+(m[k+768]*(1-u)+m[k+769]*u)*v)/255)*seaSmooth(Math.min(X-2130,S-810)/16);
+   const stones=textures.nightFlags?.data;
+   const stone=stones?(stones[((X*141)&511)+(((S*141)&511)<<9)]>>>24)-111+.12*patch:.68*chips+.24*grit;
+   r+=w*(89+stone-r);g+=w*(99+stone-g);bl+=w*(115+stone-bl)
+  }
+  if(X>2221&&X<2859&&S> -47&&S<1039&&typeof emerald!=='undefined'){
+   const f=(X-2220)*2-.5,k=(S+48)*2-.5,u=f-(f|0),v=k-(k|0),a=(f|0)+(k|0)*1280,m=emerald.shade;
+   light-=light*((m[a]*(1-u)+m[a+1]*u)*(1-v)+(m[a+1280]*(1-u)+m[a+1281]*u)*v)/255
+  }
+  if(X>2221&&S<1040&&d<13&&typeof player!=='undefined'&&player){
+   const a=X-player.x,b=S-player.s;
+   if(Math.abs(a)<1.45&&Math.abs(b)<1.52)light*=1-.36*seaSmooth(1-2.04*a*a-1.38*b*b)
+  }
+  if(d<42&&textures.quarry&&textures.bladeBed){
+   const chip=(textures.quarry.data[(((X*.21+Y*.09)*512)&511)+((((-S*.21+Y*.247)*512)&511)<<9)]>>>24)-125;
+   const tuft=(textures.bladeBed.data[(((X*.367+Y*.18)*512)&511)+((((-S*.367-Y*.12)*512)&511)<<9)]>>>24)-95;
+   const organic=(1-trail)*(1-frost)*(1-exposed)*(S>1040&&X>304?0:1);
+   const relief=(chip+(tuft-chip)*organic)*(.13+.47*exposed+.36*organic)*(1-.72*frost)*seaSmooth((42-d)/27);
+   r+=relief;g+=relief;bl+=relief
+  }
   r*=light;g*=light;bl*=light
  }else if(tw===2048){
  let px=tx-(tx|0),py=ty-(ty|0),m=data[idx+1],a=data[idx+tw],e=data[idx+tw+1];
@@ -349,6 +456,10 @@ function rasterTri(b,i,j,k){
  let cell=(u&511)+((v&511)<<9);
  let fine=textures.mud[((u*2.31&511)+((v*2.31&511)<<9))]&255;
  let grain=(fine-94)*.21*clamp(1.37-d*.065,0,1);
+ if(d<22&&type!==3&&textures.meadow4&&textures.valleyRock){
+  const rock=type===2||trail>.48,tex=rock?textures.valleyRock:textures.meadow4;
+  grain+=((tex.data[((tx*83)&511)+(((ty*54)&511)<<9)]&255)-(rock?146:96))*(rock?.47:.29)*seaSmooth((22-d)/12)
+ }
  // Smooth the road edge between coarse samples.
  trail=((r*(1-px)+(m&255)*px)*(1-py)+((a&255)*(1-px)+(e&255)*px)*py)/255;
  {
@@ -365,16 +476,43 @@ function rasterTri(b,i,j,k){
   g+=(208+grain2-59*trail-g)*snow;
   bl+=(225+grain2-56*trail-bl)*snow
  }
+ if(type===2&&tx<605&&ty>389&&ty<2656){
+  const side=(col-W*.5)*d/F,X=viewX+d*V+side*U,S=viewS+d*U-side*V;
+  if(X> -270||Math.abs(S-108)>70){
+   const bank=cam.y+(cam.hz-h)*d/F-seaY;
+   // Match the WebGL strand. Sample in world metres instead of rounded UVs.
+   const x=1024+X*2,y=546+S*3.25,i=x|0,j=y|0,k=i+j*2048,u=x-i,v=y-j;
+   const A=data[k],B=data[k+1],C=data[k+2048],D=data[k+2049];
+   const mask=(((A&255)*(1-u)+(B&255)*u)*(1-v)+((C&255)*(1-u)+(D&255)*u)*v)/255;
+   const wet=(((A>>8&255)*(1-u)+(B>>8&255)*u)*(1-v)+((C>>8&255)*(1-u)+(D>>8&255)*u)*v)/255;
+   const grit=textures.oasisSand?((textures.oasisSand.data[((-S*82.58)&255)+(((X*82.58)&255)<<8)]&255)-241)*seaSmooth((39-d)/27):0;
+   const patch=(textures.mud[((X*24)&511)+(((-S*24)&511)<<9)]&255)-97;
+   const edge=seaSmooth((mask-.01+(.0036*patch+.0022*grit)*4*mask*(1-mask))/.98);
+   const dry=seaSmooth((wet-.38+.00055*patch+.00067*grit)/.43);
+   const line=bank<.17?.062+.032*sin(now*1.31-S*.54)+.019*sin(-S*1.83-now)+.00047*grit:0;
+   const wash=.72*seaSmooth((line-bank)/.03),froth=seaSmooth((.021-Math.abs(bank-line))/.02)*clamp(.53+.02*grit+.004*patch,0,1);
+   const detail=grit*.74+patch*.152,stone=seaSmooth((bank-2.2)/3.2)*edge;
+   const sand=edge*(1-stone),rim=(1-edge)*(1-stone);
+   r+=(111+95*dry+detail+wash*(-26-95*dry)+110*froth-r)*sand+((leaf&255)*.84+(grass&255)*.14-r)*rim;
+   g+=(89+91*dry+detail+wash*(37-91*dry)+113*froth-g)*sand+((leaf>>8&255)*.84+(grass>>8&255)*.14-g)*rim;
+   bl+=(65+72*dry+detail+wash*(57-72*dry)+107*froth-bl)*sand+((leaf>>16&255)*.84+(grass>>16&255)*.14-bl)*rim;
+   grain*=.14
+  }
+ }
  }
  r=Math.max(0,(r+grain)*lgt);g=Math.max(0,(g+grain)*lgt);bl=Math.max(0,(bl+grain)*lgt)
  }
-else if(litActor&&tw!==1){
+else if((litActor||mapRepeat&&tw===512&&d<19)&&tw!==1){
  let px=tx-(tx|0),py=ty-(ty|0),m=data[idx+1],a=data[idx+tw],e=data[idx+tw+1];
  r=(r*(1-px)+(m&255)*px)*(1-py)+((a&255)*(1-px)+(e&255)*px)*py;
  g=(g*(1-px)+(m>>8&255)*px)*(1-py)+((a>>8&255)*(1-px)+(e>>8&255)*px)*py;
  bl=(bl*(1-px)+(m>>16&255)*px)*(1-py)+((a>>16&255)*(1-px)+(e>>16&255)*px)*py;
  }
  let shade=seaSurface||waterPass===3?1.07:l+q*la+t*lb;
+ if(surfaceRelief&&d<22){
+  const slope=(data[idx+1]>>>24)-(data[idx+tw]>>>24);
+  shade*=1+clamp(slope*.007,-.7,.7)*surfaceRelief*(1-d/22)
+ }
  if(craftSurface&&d<18)shade*=1+((c>>>24)-134)*.00069*(1-d/18)*marketSun;
  if(marketShade&&d<40){
   const side=(col-W*.5)*d/F;
@@ -393,6 +531,37 @@ else if(litActor&&tw!==1){
  if(landPass&&!mountainPass&&!seaSurface&&d>40&&tw===2048&&c>>>24===0){
   const k=clamp((d-40)/190,0,1),trail=(c&255)/255,grove=(c>>8&255)/255;
   r+=(78+trail*35-19*grove-r)*k;g+=(94-trail*8-26*grove-g)*k;bl+=(57+trail*11-10*grove-bl)*k
+ }
+ if(filmWarmth&&d<10){
+  const side=(col-W*.5)*d/F,yy=cam.y+(cam.hz-h)*d/F-.47;
+  const xx=viewX+d*V+side*U+(filmWarmth===2?2.46:0),zz=viewS+d*U-side*V-(filmWarmth===2?1.15:0);
+  const heat=(.92+.072*sin(now*11)+.05*cos(now*17))/(1+(xx*xx+zz*zz+yy*yy)*(filmWarmth===2?.39:1.85));
+  r=r*(.96+.79*heat)+27*heat;g=g*(.91+.35*heat)+7*heat;bl*=.88+.11*heat;
+ }
+ if(filmSet===1&&!litActor){
+  const side=(col-W*.5)*d/F,x=Math.abs(viewX+d*V+side*U)-1.206,z=viewS+d*U-side*V-2.455,y=cam.y+(cam.hz-h)*d/F-2.213;
+  const candle=(.93+.07*sin(now*9))/(1+(x*x+z*z+y*y)*2.84);
+  r=r*(.73+1.46*candle)+42*candle;g=g*(.71+1.06*candle)+23*candle;bl=bl*(.75+.45*candle)+6*candle;
+ }
+ if(filmSet===5){
+  const side=(col-W*.5)*d/F,z=3-(viewS+d*U-side*V);
+  const dx=viewX+d*V+side*U+.23*z,dy=cam.y+(cam.hz-h)*d/F-1.96+.39*z;
+  const shaft=1/(1+.88*dx*dx+.68*dy*dy+.095*z*z);
+  let R=r*ambientR*shade,G=g*ambientG*shade,B=bl*ambientB*shade;
+  if(!litActor){
+   const grey=(.28*R+.57*G+.15*B)*.48;
+   R=(.52*R+grey)*.79+9+27*shaft;G=(.52*G+grey)*.91+12+34*shaft;B=(.52*B+grey)*1.04+15+39*shaft
+  }else{R=R*.9+12*shaft;G=G*.96+16*shaft;B=B*1.04+21*shaft}
+  depth[n]=iz;pixels[n]=0xff000000|clamp(R,0,255)|clamp(G,0,255)<<8|clamp(B,0,255)<<16;continue
+ }
+ if(filmSet===2||filmSet===3||filmSet===4){
+  const k=filmSet===4?1:0;
+  r=r*(.71+.43*k)+64*stormLight;g=g*(.87+.12*k)+84*stormLight;bl=bl*(.98-.16*k)+105*stormLight;
+  if(filmSet===2&&d<10){
+   const side=(col-W*.5)*d/F,x=viewX+d*V+side*U,z=viewS+d*U-side*V,y=cam.y+(cam.hz-h)*d/F-.48;
+   const blaze=(.87+.09*sin(now*11))/(1+.55*(x*x+y*y+z*z));
+   r+=blaze*127;g+=blaze*38
+  }
  }
  let rgb=clamp(r*ambientR*shade,0,255)|clamp(g*ambientG*shade,0,255)<<8|clamp(bl*ambientB*shade,0,255)<<16;
  if(stageFade&&((col*37+h*53)&127)<stageFade*128)continue;
@@ -414,8 +583,29 @@ else if(litActor&&tw!==1){
    if(radius>280)fog+=(255-fog)*seaSmooth((radius-280)/900)
   }
  }
+ if(stormVeil&&d>5){
+  const high=(cam.hz-h)/F,low=1-seaSmooth((high*d+.12)/3.2);
+  fog+=stormVeil*((Math.min(249,(d-4)*255/(d+98))+low*48*seaSmooth(d/40))*(1-seaSmooth((d-146)/168))+255*seaSmooth((d-146)/168)-fog);
+  fog=Math.min(255,fog);
+  if(mountainPass&&high>.021)fade=Math.max(fade,stormVeil*seaSmooth((d-105)/329)*seaSmooth((high-.021)/.134))
+ }
+ if(snowVeil&&d>3){
+  const high=(cam.hz-h)/F,low=1-seaSmooth((high*d+.15)/15);
+  const range=(low*84+171)*seaSmooth((d-3)/185)+56*seaSmooth((d-82)/320);
+  fog+=snowVeil*(Math.min(255,range)-fog);
+  if(mountainPass&&d>195)fade=Math.max(fade,.86*snowVeil*seaSmooth((d-195)/415)*seaSmooth((high-.04)/.145))
+ }
+ if(palaceMist&&d>4){
+  const layer=seaSmooth((51-cam.y-(cam.hz-h)*d/F)/31)*seaSmooth(d/20);
+  fog+=(255-fog)*Math.max(layer*.92,.93*seaSmooth((d-79)/141))*palaceMist
+ }
  if(mireMix&&d>4.8)fog+=(255-fog)*mireMix*mireHaze[Math.min(511,(d-4.8)*8|0)];
  depth[n]=iz;
+ if(filmSet>=2){
+  const f=clamp((d-4.5)*(filmSet===2?.029:.017),0,.85),hue=filmSet===4?0x9ac3ef:filmSet===3?0x99836b:0x978c70;
+  rgb=(((rgb&255)*(1-f)+(hue&255)*f)|0)|(((rgb>>8&255)*(1-f)+(hue>>8&255)*f)<<8)|(((rgb>>16&255)*(1-f)+(hue>>16&255)*f)<<16);
+  fog=0
+ }
  const result=mixColor(rgb,fog|0);
  if(fade){
   const bg=pixels[n],k=1-fade;
@@ -427,9 +617,13 @@ const mireHaze=Float32Array.from({length:512},(_,i)=>1-Math.exp(-i*.008));
 const landFog=new Uint8Array(1501),vistaFog=new Uint8Array(1501);
 const hazeLUT=new Int32Array(2048),fogTables=[new Int32Array(2048),new Int32Array(2048)],fogKeys=[-1,-1];
 function setHaze(hero=false){
+ stormVeil=!hero&&viewX>2221&&viewS>1040?seaSmooth(Math.min(viewX-2221,viewS-1040)/60):0;
+ snowVeil=!hero&&viewX<116&&viewS>781&&typeof blackthorn!=='undefined'?blackthorn.crownMix(viewX,viewS):0;
+ palaceMist=typeof kingPalace==='undefined'||hero||roomMix?0:kingPalace.weather(viewX,viewS);
  const hollow=typeof viewX!=='undefined'&&typeof viewS!=='undefined'&&Math.abs(viewX-1220)<176&&Math.abs(viewS-512)<176?
   1-seaSmooth((Math.hypot(viewX-1220,viewS-512)-56)/120):0;
- const i=+hero,fog=(globalThis.weatherManager?.fogDensity||0)+.0084*hollow,key=Math.round(darkness*500)+Math.round(fog*5000)*1000;
+ const valley=!hero&&viewX>2221&&viewS<1040?seaSmooth((viewX-2221)/141)*seaSmooth((1040-viewS)/100):0;
+ const i=+hero,fog=(globalThis.weatherManager?.fogDensity||0)+.0084*hollow+.00131*valley,key=Math.round(darkness*500)+Math.round(fog*5000)*1000;
  if(!hero&&fogKeys[0]!==key)for(let d=0;d<=1500;d++){
   vistaFog[d]=255*(1-Math.exp(-d*(.00079+darkness*.005+fog))*(1-seaSmooth((d-1120)/370)));
   landFog[d]=255*(1-Math.exp(-d*(.00105+darkness*.0048+fog))*(1-seaSmooth((d-1070)/420)));

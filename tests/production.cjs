@@ -93,6 +93,8 @@ structures.flatMap(h=>h.g.children.filter(o=>o.userData.staticArchitecture))
 
 // Stress the actual submission paths over every full-detail static house
 // at once. The fake GL sink counts calls and indices, never estimates FPS.
+// Disable the per-object cull only in this synthetic all-world upload.
+for(const child of buildings)child.userData.cullRigid=false
 const expected=buildings.reduce((n,o)=>n+o.geometry.index.count,0)
 for(const extension of [false,true]){
  let indices=0,calls=0,uploaded=0

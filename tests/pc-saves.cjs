@@ -35,7 +35,7 @@ async function test(){
   vm.runInNewContext(await read('desktop/preload.cjs'),{require:()=>({ipcRenderer:native,contextBridge:{exposeInMainWorld:(_,api)=>bridge=api}})});
   const doc={getElementById:()=>status,documentElement:{classList:{add(){}}}};
   const ui=await read('dist/save-menu.js'),campaign=await read('dist/campaign.js');
-  const storage=campaign.slice(campaign.indexOf('const storage='),campaign.indexOf('let mode='));
+  const storage=campaign.slice(campaign.indexOf('const villageVisit='),campaign.indexOf('let mode='));
   const game={ediseuPC:bridge,window:{ediseuPC:bridge,confirm:()=>accept},document:doc,mode:'pause',setTimeout(){},clearTimeout(){},
     menu(m){game.mode=m},checkpoint(){if(safe)return game.api.set('game',JSON.parse(make(x)))}};
   const items=vm.runInNewContext(storage+ui+';globalThis.api=storage;const items=[];saveMenu.add(items,mode);items',game);

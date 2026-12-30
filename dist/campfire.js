@@ -57,12 +57,12 @@ function campAudio(c,previous){
  if(t>1.8&&!c.started){
   c.started=true;
   if(begun&&opts.sound&&opts.music){
-   fluteTrack??=new Audio('audio/fx/mountain-air.mp3');
+   fluteTrack??=new Audio('audio/guardian/edi-svaneti.mp3');
    fluteTrack.loop=true;fluteTrack.volume=0;fluteTrack.currentTime=0;
    soundMix();fluteTrack.play().catch(()=>{})
   }
  }
- if(fluteTrack&&c.started)fluteTrack.volume=.53*cue(t,1.8,2.27);
+ if(fluteTrack&&c.started)fluteTrack.volume=opts.sound&&opts.music ? .26*opts.musicGain*cue(t,1.8,2.27) : 0;
  if(t<=1.8&&c.started){
   c.started=false;fluteTrack?.pause();if(begun)soundMix()
  }

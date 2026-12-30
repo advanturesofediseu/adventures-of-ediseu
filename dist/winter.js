@@ -233,7 +233,9 @@ function beginLeap(p,dx,ds,auto=false,obstaclesOnly=false){
    if(next.kind==='rail'&&rise<1.35&&d<1.45){
     let l=d;while(l<3.55&&onRoof(next,x+dx*l,s+ds*l,-.6))l+=.1;
     if(l>=3.55)return false;
-    return launch('vault',l,null,floorLevel(x+dx*l,s+ds*l),.54,1.27,d)
+    const ok=launch('vault',l,null,floorLevel(x+dx*l,s+ds*l),.62,Math.max(.66,rise-.19),d);
+    if(ok)p.traverse.railY=next.top;
+    return ok
    }
    if(!b&&d>1.62||rise>8.5||rise>3&&d>1.65)break;
    if(next.kind==='rail')break;
@@ -263,11 +265,11 @@ function traverseTick(p,dt){
   let hold=clamp((q.edge-.4)/(q.edge+.83),0,.6);
   k=hold*smooth(clamp(u/.21,0,1))+(1-hold)*smooth(clamp((u-.69)/.31,0,1));
   const stop=Math.max(0,1-1.83/(q.h-q.y0));
-  v=q.pulled?stop+(1-stop)*smooth((u-.65)/.35):q.grip?stop*smooth(u/.65):smooth(clamp((u-.04)/.88,0,1))
+  const catchAt=Math.max(stop,.06);
+  v=u<.65?catchAt*smooth(u/.65):catchAt+(1-catchAt)*smooth((u-.65)/.35)
  }else if(q.kind==='drop')v=u*u;
  p.x=q.x+(q.tx-q.x)*k;p.s=q.s+(q.ts-q.s)*k;
  q.y=q.y0+(q.h-q.y0)*v+4*q.arc*u*(1-u);
- if(q.hang)q.y=Math.max(q.y0,q.h-1.83);
  if(u>=1){
   p.roof=q.to;p.traverse=null;p.land=.22;bootStep(p,1.35);
   if(q.to?.id==='Gallery 4'&&!p.runner){
@@ -306,6 +308,7 @@ function runningCrossing(p,dx,ds){
 }
 function footJump(p,dx=0,ds=0){
  p.traverse={kind:'hop',t:0,y:ediseuHeight(p),vx:0,vz:0,arc:0,cross:runningCrossing(p,dx,ds)};
+ if(p.traverse.cross)p.angle=Math.atan2(-dx,ds);
 }
 function roofMotion(p,x,z,dt,dash){
  if(p.traverse?.kind==='hop'){
@@ -336,46 +339,81 @@ function roofMotion(p,x,z,dt,dash){
  let b=p.roof;p.x=clamp(p.x+x*dt,b.x-b.w/2+.17,b.x+b.w/2-.17);p.s=clamp(p.s+z*dt,b.s-b.d/2+.17,b.s+b.d/2-.17);
  return true
 }
-function vaultPose(r,p){
- let q=p.traverse;
- for(let arm of r.arms)if(arm.sword)arm.sword.visible=!q;
- if(p.land>0){let f=sin(pi*p.land/.22);r.body.position.y-=.125*f;r.torso.rotation.x+=.32*f;for(let leg of r.legs){leg.hip.rotation.x-=.52*f;leg.knee.rotation.x+=.92*f}}
- if(!q)return;
- if(q.kind==='hop'){
-  const u=clamp((q.t-.14)/.86,0,1),bend=sin(pi*clamp(q.t/.19,0,1));
-  const air=sin(pi*u),drive=sin(pi*Math.sqrt(u)),weight=seaSmooth(q.t/.09);
-  r.body.position.y=r.body.position.y*(1-weight)-.145*bend;
-  r.torso.rotation.set(.29*bend+.21*air,-.12*drive,0);r.head.rotation.x=-.17*air;
-  for(let i=0;i<2;i++){
-   const sign=i?1:-1,arm=r.arms[i],leg=r.legs[i];
-   leg.hip.rotation.set(leg.hip.rotation.x*(1-weight)-.61*bend-.76*air+.48*sign*drive,0,.088*sign);
-   leg.knee.rotation.set(leg.knee.rotation.x*(1-weight)+1.11*bend+1.18*air-.21*sign*drive,0,0);
-   leg.ankle.rotation.x=-.50*bend+.26*air;
-   arm.shoulder.rotation.set(.71*bend-.47*drive-sign*.92*air,0,sign*(.14+.68*air));
-   arm.elbow.rotation.x=-.19-.72*drive
-  }
-  return
- }
- if(q.hang){
-  for(let [i,arm] of r.arms.entries()){
-   arm.shoulder.rotation.set(-2.93,0,(i?1:-1)*.28);arm.elbow.rotation.x=-.21;
-   r.legs[i].hip.rotation.x=-.5-.18*sin(now*3+i*pi);r.legs[i].knee.rotation.x=.87
-  }
-  return
- }
- let u=q.t,k=sin(pi*u),climb=q.kind==='climb'||q.kind==='ladder',vault=q.kind==='vault';
- let drive=q.kind==='ladder'?sin((q.y-q.ground)*pi/.335):climb?sin(u*pi*2*Math.ceil((q.h-q.y0)*1.41)):sin(pi*(u-.04));
- r.torso.rotation.set((climb?.19:vault?.86:.34)*k,.1*drive,vault?.46*k:0);
- r.head.rotation.x=-.22*k;
+// The footholds alternate in distance space. During the loaded half of
+// each step the hand stays at one world height as the body rises past it.
+function climbReach(r,p,q){
+ const ladder=q.kind==='ladder',u=ladder?(q.down?1-q.t:q.t):q.t;
+ const height=ladder?q.deck.top:q.h,base=ladder?q.ground:q.y0;
+ const spacing=ladder?(height-base)/Math.max(1,Math.round((height-base)/.335)):.36;
+ const travel=(q.y-base)/spacing;
+ const ledge=ladder?0:seaSmooth((u-.46)/.17);
+ const over=ladder?seaSmooth((u-.82)/.15):seaSmooth((u-.65)/.32);
+ const grip=seaSmooth(u/(ladder?.136:.18))*(1-seaSmooth((u-.84)/.16));
+ const push=sin(pi*over),sway=sin(pi*travel);
+ const shimmy=q.shimmy||0,swing=sin(shimmy*8);
+ const near=ladder?.485:clamp(q.edge,.17,.4);
+ r.body.position.set(.043*sway*grip*(1-ledge),-.20*push,.04*push);
+ r.torso.rotation.set((.116+.68*push)*grip,.106*sway*(1-ledge)*grip+.085*swing*ledge,.04*sway*grip);
+ r.head.rotation.set(-.26*grip-.35*push,.3*(q.slide||0),0);
  for(let i=0;i<2;i++){
-  let side=i?1:-1,arm=r.arms[i],leg=r.legs[i];
-  arm.shoulder.rotation.set(climb?(-2.47+.45*side*drive)*Math.min(1,k*2.3):vault?(i?-.74:1.14)*k:side*.87*k,0,side*(.16+k*(climb?.16:.89)));
-  arm.elbow.rotation.x=-.24-k*(climb?.69:.37);
-  leg.hip.rotation.x=k*(-.85+.61*side*drive-(vault?.59:0));leg.knee.rotation.x=k*(1.18-.49*drive*side);
-  leg.ankle.rotation.x=-.35*k
+  const side=i?1:-1,leg=r.legs[i];
+  const t=(travel*.5+.5*i)%1,free=seaSmooth((t-.47)/.53);
+  const swingHand=sin(pi*free),level=base+spacing*(Math.floor(travel*.5+.5*i)*2-i+5+2*free);
+  const top=height+(ladder?.43:.03);
+  const y=Math.min(top,level)*(1-ledge)+top*ledge;
+  const sideLift=ledge*Math.max(0,side*swing)*Math.abs(q.slide||0);
+  const x=side*(.266+.075*swingHand)+ledge*.102*swing;
+  const forward=near+(ladder?.112*(y-q.y):0)-.091*swingHand*(1-ledge)-.10*sideLift;
+  reachPalm(r,i,x,(y-q.y-r.body.position.y)/standingScale-.07*sideLift,forward/1.042,grip,-.76,-1,.74);
+  const knee=(.5-.5*side*cos(pi*travel))*(1-ledge)+ledge*(i?.22:.67);
+  const step=push*(i?1:.26);
+  leg.hip.rotation.set(-grip*(.38+.75*knee+.94*step),-.10*side,side*(.06+.17*grip));
+  leg.knee.rotation.set(grip*(.53+1.01*knee+.36*step),0,0);
+  leg.ankle.rotation.set(grip*(-.22-.32*knee+.49*step),0,0)
  }
 }
-
+function vaultPose(r,p){
+ const q=p.traverse;
+ for(const arm of r.arms)if(arm.sword)arm.sword.visible=!q&&!p.bout;
+ if(!q){
+  if(p.land>0&&!p.attack&&!p.dodge&&!p.mounted){
+   const t=1-p.land/.22,f=sin(pi*Math.sqrt(clamp(t,0,1)));
+   r.body.position.y-=.184*f;r.torso.rotation.x+=.42*f;r.head.rotation.x-=.24*f;
+   for(let i=0;i<2;i++){
+    const leg=r.legs[i],arm=r.arms[i];
+    leg.hip.rotation.x-=.69*f;leg.knee.rotation.x+=1.27*f;leg.ankle.rotation.x-=.58*f;
+    arm.shoulder.rotation.z+=(i?1:-1)*.63*f;arm.shoulder.rotation.x-=.37*f
+   }
+  }
+  return
+ }
+ if(q.kind==='ladder'||q.kind==='climb'){climbReach(r,p,q);return}
+ const hop=q.kind==='hop',vault=q.kind==='vault',drop=q.kind==='drop',cross=!!q.cross;
+ const u=hop?clamp((q.t-.14)/.86,0,1):q.t;
+ const load=hop?sin(pi*clamp(q.t/.19,0,1)):0;
+ const air=sin(pi*u),drive=sin(pi*Math.sqrt(u)),tuck=air*air;
+ const weight=seaSmooth(q.t/.10)*(1-seaSmooth((q.t-.90)/.1));
+ // Sweep both legs to the free side and plant the near hand on the rail.
+ const lean=vault?1.13*tuck:cross?.49*tuck:drop?.15*air:.30*air;
+ r.body.position.y=r.body.position.y*(1-weight)-.162*load-(vault?.435:cross?.21:.065)*tuck;
+ r.body.position.x=vault?.19*tuck:.038*drive;
+ r.torso.rotation.set(.36*load+lean,-.21*drive+(vault?.57*tuck:0),vault?.73*tuck:cross?-.29*tuck:.09*air);
+ r.head.rotation.set(-.64*lean,-.21*air,0);
+ for(let i=0;i<2;i++){
+  const side=i?1:-1,arm=r.arms[i],leg=r.legs[i];
+  const pull=(vault?1.45:cross?1.33:drop?.57:.91)*air+side*.51*drive;
+  leg.hip.rotation.set(leg.hip.rotation.x*(1-weight)-.69*load-pull,0,side*.093+(vault?.92:cross?-.36:0)*tuck,'ZXY');
+  leg.knee.rotation.set(leg.knee.rotation.x*(1-weight)+1.24*load+(vault?1.64:1.19)*air+.36*side*drive,0,0);
+  leg.ankle.rotation.set(-.58*load+.37*air,0,0);
+  arm.shoulder.rotation.set(.85*load-.52*drive-side*.98*air,0,side*(.19+air*(drop?1.33:.72)));
+  arm.elbow.rotation.set(-.21-.72*drive,0,0)
+ }
+ if(vault){
+  const hand=seaSmooth((u-.12)/.23)*(1-seaSmooth((u-.57)/.23));
+  const along=q.edge+.22-u*Math.hypot(q.tx-q.x,q.ts-q.s);
+  reachPalm(r,0,-.33,((q.railY??q.y0+.97)-q.y-r.body.position.y+.066)/standingScale,along/1.042,hand,.13,-1,1)
+ }
+}
 // The chapter can run after any ending, or from its own independent checkpoint.
 let winterSlot=false,winterSave=null;
 function winterStart(){
@@ -452,10 +490,12 @@ function winterHint(){
 
 // The high road from Enguri to a fictional stronghold beyond the pass.
 const ridgeWay=[[-151,783],[-151,809],[-151,825],[-132,849],[-105,871],[-84,888],[-65,907],[-65,940],[-65,950],[-65,962],[-65,950],[-39,950],[6,950],[32,950]];
+const crownTrail=[[-84,888],[-70,872],[-56,849],[-44,844],[-37,848],[-33,856],[-35,869],[-42,883],[-56,894],[-65,907]];
+const crownRoads=[ridgeWay,crownTrail];
 function highRoad(x,s){
  let best=1e6;
- for(let i=1;i<ridgeWay.length;i++){
-  let [a,b]=ridgeWay[i-1],[u,v]=ridgeWay[i];if(s<Math.min(b,v)-81||s>Math.max(b,v)+81||x<Math.min(a,u)-81||x>Math.max(a,u)+81)continue;
+ for(const road of crownRoads)for(let i=1;i<road.length;i++){
+  let [a,b]=road[i-1],[u,v]=road[i];if(s<Math.min(b,v)-81||s>Math.max(b,v)+81||x<Math.min(a,u)-81||x>Math.max(a,u)+81)continue;
   let dx=u-a,dz=v-b,t=clamp(((x-a)*dx+(s-b)*dz)/(dx*dx+dz*dz),0,1);
   best=Math.min(best,(x-a-t*dx)**2+(s-b-t*dz)**2)
  }
@@ -483,6 +523,7 @@ function highTrees(place){
  let seed=1912;const r=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  for(let i=0;i<1490;i++){
   let x=-270+333*r(),s=842+194*r();
+  if(s<907&&s>842&&Math.abs(x+37)<4.1+(s-842)*.81)continue;
   if(highRoad(x,s)<6.4||x>-117&&s>904&&s<997||Math.hypot((x+135)*.78,s-881)<18||Math.hypot(x+105,s-871)<19)continue;
   let tree=r()<.66,h=tree?4+11*r():.7+3*r()**3;
   let a=place(tree?0:6,x,s,h,tree?.046*h:.47*h);if(a)a.species=tree?13:14
@@ -491,7 +532,8 @@ function highTrees(place){
 function inAudience(x,s){return s>955.52&&s<974&&Math.abs(x+65)<8.6}
 function buildCrown(){
  highDetails();
- const blue=paint(0x194358),ice=paint(0x97cbdd,.75),deep=paint(0x54889c,.44),ash=ink('grove',114,628,284,878,.02,0x969395);
+ const blue=paint(0x194358),ice=paint(0x97cbdd,.75),deep=paint(0x54889c,.44),ash=ink('rubbleWall',-.5,-.5,511.5,511.5,.02,0xb9c5d5);
+ ice.coat=1;
  // Pair of pylons and a lintel high enough to ride through.
  for(let [x,s] of [[-151,809],[-65,919]]){
   let g=joint(null,'Gate of the tur');
@@ -749,7 +791,8 @@ function ledgeTick(p,q,dt){
  let d=clamp(q[end]+shift,b[axis]-edge*.5+.48,b[axis]+edge*.5-.48)-q[end];
  let out={x:p.x,s:p.s};out[axis]+=d;
  if(clearPoint(out.x,out.s,.24,obstaclesNear(p.x,p.s,2).filter(o=>o.roof!==b))){
-  q[axis]+=d;q[end]+=d;p[axis]+=d
+  q[axis]+=d;q[end]+=d;p[axis]+=d;
+  q.shimmy=(q.shimmy||0)+d;q.slide=(q.slide||0)*.6+.4*clamp(shift/(dt*1.57||1),-1,1)
  }
  if(keys.KeyS||stickY<-.5){
   let ground=safeSpot(p,.44,1.75);if(!ground)return;

@@ -317,6 +317,8 @@ function installSatchel(){
       showNode(nearbyNode());
       if(garden&&!player.tavern)garden.draw(bag);
     },
+    get freeSlots(){return bag.maxCapacity-bag.currentUsedSpace},
+    giveFruit(id){const added=bag.add(id);capacity();return added},
     get hasWood(){return bag.slots.includes('wood')},
     get coins(){return bag.coins},
     get woodPrice(){return bag.rules.woodPrice},

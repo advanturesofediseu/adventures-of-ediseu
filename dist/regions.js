@@ -8,28 +8,65 @@ const landmarks=[
  {id:'shrine',x:32,s:950,en:'Chain shrine',ka:'ჯაჭვის სალოცავი'},
  {id:'enguri',x:-187,s:783,en:'Kingdom of Enguri',ka:'ენგურის სამეფო'},
  {id:'ushguli',x:-31,s:769,en:'Ushguli Road',ka:'უშგულის გზა'},
- {id:'hall',x:-104,s:96,en:'Royal Palace',ka:'სამეფო სასახლე'},
- {id:'ram',x:-118.1,s:71,en:"McLaren’s Pub",ka:"მაკლარენის პაბი"},
- {id:'ksani',x:-103,s:79,en:'Ksani Fortress',ka:'ქსნის ციხე'},
+ {id:'hall',x:1872,s:616,en:'Throne Hall · Sector 3',ka:'ტახტის დარბაზი · სექტორი 3'},
+ {id:'ram',x:-346.1,s:99,en:"McLaren’s Pub",ka:"მაკლარენის პაბი"},
+ {id:'gonio',x:-288,s:108,en:'Gonio Fortress',ka:'გონიოს ციხე'},
  {id:'martvili',x:99,s:390,en:'Martvili Canyon',ka:'მარტვილის კანიონი'},
  {id:'cave',x:157,s:430,en:'Whispering Cave',ka:'ჩურჩულის მღვიმე'},
  {id:'coast',x:-307,s:341,en:'Black Sea',ka:'შავი ზღვა'}
 ];
-const shoreX=s=>-335+15*Math.sin(s*.019)+8*Math.sin(s*.047);
+// The protected eastern inlet widens into the sea at both ends of the fort.
+const shoreX=s=>{
+ const k=seaSmooth((132-Math.abs(s-108))/46);
+ return (-335+15*Math.sin(s*.019)+8*Math.sin(s*.047))*(1-k)+(-253+1.5*Math.sin((s-108)*.056))*k
+};
+// Reach inland from the existing swim line. Leave the inlet crossings,
+// the hillfort foundations and the fishing village room to meet the shore.
+function strandWidth(s){
+ const open=21+2.7*sin(.071*s)+1.4*sin(.177*s+.7);
+ const cove=1-seaSmooth((Math.abs(s-108)-6)/17);
+ const village=seaSmooth((s-296)/13)*seaSmooth((381-s)/12);
+ return (open-(open-14)*village)*(1-.78*cove)
+}
+function gonioDeck(x,s){
+ if(s<46||s>170||x< -400||x> -244)return false;
+ return Math.abs(x+332)<=47&&Math.abs(s-108)<=62||Math.abs(s-108)<4.55&&x>=-286||Math.abs(s-108)<3.01&&x<=-377
+}
+function gonioHeight(x,s,h){
+ if(x> -179||s<8||s>208)return h;
+ const edge=Math.max(Math.abs(x+332)-44,Math.abs(s-108)-59);
+ if(edge<4)return 1.4-6*seaSmooth(edge/4);
+ const coast=seaSmooth((x+254)/6)*seaSmooth((-179-x)/48)*seaSmooth((50-Math.abs(s-108))/41);
+ // Only the bridge needs a raised landing at the water. Blend the
+ // rest of the apron back into the beach before reaching the surf.
+ const apron=1-seaSmooth((Math.abs(s-108)-6)/17)*seaSmooth((21-(x-shoreX(s)))/11);
+ return h+(1.4-h)*coast*apron
+}
 function canyonWeight(s){return clamp((s-320)/26,0,1)*clamp((474-s)/28,0,1)}
-function fortWeight(x,s){return clamp(1-Math.max(Math.abs(x+103)-32,Math.abs(s-79)-29,0)/37,0,1)}
+function fortWeight(x,s){return clamp(1-Math.max(Math.abs(x+332)-44,Math.abs(s-108)-59,0)/9,0,1)}
 function revisedHeight(x,s,base){
  // Terraced limestone gorge cuts through the east bank; footpath stays on the east rim.
  let k=canyonWeight(s),b=Math.abs(x-riverX(s)),ledge=clamp((b-8)/10,0,1);
  let gorge=-7.7+ledge*21+clamp((b-20)/22,0,1)*4+2.3*sin(s*.063+x*.08)*ledge;
  base=base*(1-k*clamp(1-(b-23)/48,0,1))+gorge*k*clamp(1-(b-23)/48,0,1);
- let fort=fortWeight(x,s);base=base*(1-fort)+13.4*fort;
+
  let cave=clamp(1-Math.max(Math.abs(x-157)-6,Math.abs(s-430)-18,0)/8,0,1);base=base*(1-cave)+15.1*cave;
  let sea=x-shoreX(s),blend=clamp((sea-4)/80,0,1);if(sea<104)base-=Math.max(0,base-15-5*sin(s*.04)-Math.max(0,sea-60)*.7)*(1-seaSmooth((sea-65)/39));
  // The sea is a horizontal mesh; the walkable beach slopes up into forest.
  let beach=-2.2+sea*.19+.35*sin(s*.1+x*.14)*clamp(sea/7,0,1);
  if(sea<0)beach=-2.2+Math.max(-1.95,sea*.51);
- return base*blend+beach*(1-blend);
+ let y=base*blend+beach*(1-blend);
+ if(sea>0&&sea<46&&s>-48&&s<649){
+  // Broad shallow foreshore, then a rolling bank beneath the first trees.
+  // Blend back gradually and leave room under the Gonio bridge landing.
+  const width=strandWidth(s),ramp=seaSmooth((sea-width*.64)/20);
+  const strength=(1-ramp)*seaSmooth((Math.abs(s-108)-6)/17)*seaSmooth((649-s)/22)
+    *seaSmooth((s+48)/14);
+  const berm=.125*sin(.54*sea+.083*s)+.071*sin(.31*s+.26*sea);
+  const sand=seaY+.088*sea+berm*seaSmooth(sea/6);
+  y+=(sand-y)*strength
+ }
+ return gonioHeight(x,s,y);
 }
 // LIMITS remains the original campaign grid. Additional land is nine
 // average mainland widths, independent of the new western sea boundary.
@@ -53,6 +90,7 @@ function reef(a,x,s){
  return a.r+8*sin(3*theta+a.seed)+5*cos(5*theta-2*a.seed)+2*sin(9*theta)-Math.hypot(x-a.x,s-a.s)
 }
 function dryDistance(x,s){
+ if(gonioDeck(x,s))return 9;
  const a=isleAt(x,s);return a?reef(a,x,s):x-shoreX(s)
 }
 function isSea(x,s){return dryDistance(x,s)<2}
@@ -139,10 +177,12 @@ function newHeight(x,s){
  const ridge=mountainRise*sin(pi*edge/254)**2*(n*folds(x)+(1-n)*folds(s));
  return plains+(inherited-plains)*(1-k)*(1-seaSmooth(north/28)*(1-bank))+ridge*bank
 }
-function upperKsani(x,s){
+function upperGonio(x,s){
+ x+=228;s-=41;
  return x> -125.1&&x< -95.5&&s<107.92&&(s>=102.65||x< -121.68&&s>101)
 }
-function inRoyalHall(x,s){return Math.abs(x+104)<23.45&&s>89.45&&s<102.65||upperKsani(x,s)}
+function closedGonio(x,s){return inRoyalHall(x,s)||Math.abs(x+332)<9.5&&s>121.7&&s<=130.45}
+function inRoyalHall(x,s){return Math.abs(x+332)<23.45&&s>130.45&&s<143.65||upperGonio(x,s)}
 // Bound the bog by the two old roads. The raised east-west causeway
 // splits the pools and provides a safe crossing even on the coast quest.
 const marshLevel=4.4;
@@ -185,19 +225,35 @@ function regionName(x,s){
    if((site.x-x)**2+(site.s-s)**2<radius*radius)return L(site.en,site.ka)
   }
  }
+ if(n===9&&typeof blackthorn!=='undefined'){
+  for(const a of blackthorn.pins)if(Math.hypot(a.x-x,a.s-s)<40)return L(a.en,a.ka);
+  return L('Sector 9 · Blackthorn Hollow','სექტორი 9 · ეკლიანი ხეობა')
+ }
+ if(n===4&&typeof emerald!=='undefined'){
+  for(const a of emerald.pins.slice(1))if(Math.hypot(a.x-x,a.s-s)<(a.id==='walnut'?16:38))return L(a.en,a.ka);
+  return L('Sector 4 · Emerald Valley','სექტორი 4 · ზურმუხტის ხეობა')
+ }
  if(n===6&&Math.hypot((x-724)/181,(s-1580)/411)<1)return L('Sector 6 · Grand Bazaar','სექტორი 6 · დიდი ბაზარი');
+ if(n===3&&typeof highroad!=='undefined'){
+  for(const t of highroad.towns)if(Math.hypot(x-t.x,s-t.s)<t.span+4)return L(t.en,t.ka)
+ }
+ if(n===3&&typeof kingPalace!=='undefined'&&Math.hypot(x-kingPalace.X,s-kingPalace.S)<115)return L(kingPalace.pin.en,kingPalace.pin.ka);
  if(n===2&&typeof riverfolk!=='undefined'&&Math.hypot(x-riverfolk.X,s-riverfolk.S)<116)return L(riverfolk.pin.en,riverfolk.pin.ka);
  if(n===1)return Math.hypot(x-748,s-812)<54?L('Salkhino Keep','სალხინოს ციხე'):L('Elderspire Valleys','ელდერსპაირის ხეობები');
  if(n===8)return L('Sector 8 · Two Rivers','სექტორი 8 · ორი მდინარე');
  if(n===5)return L('Sector 5 · Arctic Lakes','სექტორი 5 · არქტიკული ტბები');if(n)return L('Sector ','სექტორი ')+n;
  if(mireDepth(x,s)>0)return L('Tkashmafa’s Mire','ტყაშმაფას ჭაობი');
+ if(inRoyalHall(x,s))return royalZone(x,s);
+ if(typeof tsikhisdziri!=='undefined'&&tsikhisdziri.inside(x,s))return L(tsikhisdziri.pin.en,tsikhisdziri.pin.ka);
+ if(gonioDeck(x,s))return L('Gonio Fortress','გონიოს ციხე');
  if(x<shoreX(s)+8)return L('Black Sea Coast','შავი ზღვის სანაპირო');
+ if(s>841&&s<906&&x> -79&&x< -24)return L('Highland Crown','მთის გვირგვინი');
  if(s>817)return s<862?L('White Pass','თეთრი უღელტეხილი'):s<905?L('Lake of the Tur','ჯიხვების ტბა'):x< -32?L('Highland Crown','მთის გვირგვინი'):L('Amirani’s vault','ამირანის მღვიმე');
  if(s>=751&&s<=815&&x< -137&&x> -224)return L('Kingdom of Enguri','ენგურის სამეფო');
  if(winterMix(x,s)>.6)return L('Upper Svaneti','ზემო სვანეთი');
  if(inRoyalHall(x,s))return royalZone(x,s);
  if(x<shoreX(s)+48)return L('Black Sea Coast','შავი ზღვის სანაპირო');
- if(fortWeight(x,s)>.65)return L('Ksani Fortress','ქსნის ციხე');
+ if(fortWeight(x,s)>.65)return L('Gonio Fortress','გონიოს ციხე');
  if(s>410&&s<451&&Math.abs(x-157)<9)return L('Whispering Cave','ჩურჩულის მღვიმე');
  if(canyonWeight(s)>.45&&Math.abs(x-riverX(s))<53)return L('Martvili Canyon','მარტვილის კანიონი');
  return null
@@ -205,7 +261,7 @@ function regionName(x,s){
 const structures=[],barriers=[],folk=[],wild=[],distant=[],seaTiles=[];
 const mossBark=ink('colchis',12,12,610,612,0,0x798c65);
 const limestone=ink('colchis',15,648,610,1233,.025,0xb7b5a3);
-const masonry=ink('colchis',649,648,1230,1230,0,0xbab1a4);
+const masonry=ink('rubbleWall',-.5,-.5,511.5,511.5,.018,0xd7d0c2);
 const roofDark=ink('grove',556,514,685,541,0,0x857c76);
 function regionSolid(g,n,mat,x,y,z,w,h,d){
  return block3(g,n,mat,x,y,z,w,h,d)
@@ -215,16 +271,17 @@ function putStructure(g,x,s,rot=0,y=null,r=16){
  structures.push({g,x,s,r})
 }
 function boundary(x,s,w,d,h){barriers.push({x,s,w,d,h})}
-// Ksani. All three levels share the world collision grid. Keep the royal
+// Gonio. All three levels share the world collision grid. Keep the royal
 // axis and the previous wing landings stable for saved games and followers.
 atlasSize['colchis-stone']=[1254,1254];
-const ashlar=ink('colchis-stone',3,3,622,622,.045,0xc6c8cf),
+const ashlar=ink('rubbleWall',-.5,-.5,511.5,511.5,.036,0xdee4ea),
  stagSilk=ink('colchis-stone',632,6,1247,622,.14),
  ramStone=ink('colchis-stone',631,631,1248,1248,.31),
  oakGate=ink('colchis-stone',5,633,622,1248,.16),
  coping=ink('colchis-stone',158,98,318,171,.05,0xd2c8bb),
  grape=ink('colchis-stone',645,13,710,606,.22),
  darkTile=ink('colchis-stone',8,5,616,613,.06,0x655f65);
+oakGate.coat=1;ramStone.coat=1;coping.cutStone=limestone.cutStone=darkTile.cutStone=true;
 // Tile stone at a roughly consistent scale even on the long curtain walls.
 function courses(g,n,x,y,z,w,h,d,taper=1,mat=ashlar){
  const root=joint(g,n,x,y,z),rows=Math.max(1,Math.round(h/4));
@@ -257,50 +314,15 @@ function fireBowl(g,x,z,worldX,worldS,y=0){
  lamps.push({x:worldX,s:worldS,bowl:true});
  boundary(worldX,worldS,1,1)
 }
-function solidWall(x,s,w,d,h){
- const g=joint(null,'Limestone curtain'),long=w>d,len=Math.max(w,d);
- courses(g,'Battlement',0,h/2-.35,0,w,h+.7,d);
- block3(g,'Wall cap',coping,0,h,0,w+.27,.31,d+.27);
- const count=Math.ceil(len/2.35);
- for(let j=0;j<count;j++){
-  const q=len*((j+.5)/count-.5);
-  block3(g,'Outer parapet',ashlar,long?q:0,h+.53,long?0:q,long?1.55:d,.83,long?d:1.55)
- }
- putStructure(g,x,s,0,13.4,len*.6+6);structures.at(-1).outline=[w,h+.65,d,9];boundary(x,s,w,d)
-}
-function squareKeep(g,w,h,base=0){
- const t=w*.79;
- courses(g,'Battered limestone',0,base+h*.5,0,w,h,w,.79);
- block3(g,'Shadow course',darkTile,0,base+h-.03,0,t+.21,.49,t+.21);
- courses(g,'Crown',0,base+h+1,0,t+1.1,1.9,t+1.1);
- block3(g,'Coping',coping,0,base+h+2,0,t+1.34,.24,t+1.34);
- for(let j=0;j<4;j++){
-  const face=joint(g,'Corbelled gallery',0,base,0);face.rotation.y=j*pi/2;
-  for(let i=-3;i<=3;i++){
-   block3(face,'Corbel',coping,i*t/6.6,h-.38,t*.5+.14,.54,1.16,.81,1.45);
-   block3(face,'Recess',blackIron,i*t/6.6,h+.78,t*.5+.57,.32,.75,.065)
-  }
-  for(const f of [.31,.64,.85])for(const k of [-1,1]){
-   const z=w*.5*(1-.21*f);
-   block3(face,'Archer slit',blackIron,k*w*.205,h*f,z,.42,1.58,.25);
-   block3(face,'Lintel',coping,k*w*.205,h*f+.84,z,.86,.21,.36)
-  }
- }
-}
-function tower(x,s,r,h){
- const g=joint(null,'Ksani square tower'),w=r*1.77;
- squareKeep(g,w,h,-.45);
- putStructure(g,x,s,0,13.4,r+6);structures.at(-1).outline=[w,h,w,8];boundary(x,s,w,w)
-}
 const pubDoor=landmarks.find(o=>o.id==='ram');
-function atInn(p){return Math.abs(p.s-pubDoor.s)<2.3&&p.x>=-120&&p.x< -115.65}
+function atInn(p){return Math.abs(p.s-pubDoor.s)<2.3&&p.x>=-348&&p.x< -343.65}
 function cottage(x,s,h=5,rot=0,width=1){
  let g=build3(4);g.scale.set(h*width,h,h);putStructure(g,x,s,rot,null,h*width);structures.at(-1).outline=[h*width*1.19,h,h*1.03,6,rot];boundary(x,s,h*.9,h*.83*width)
 }
 // In world metres, two occupied floors with a 2.4 m entrance and a 3.2 m gallery.
-function ksaniHome(x,s,side,pub=false){
+function gonioHome(x,s,side,pub=false){
  const w=pub?11.4:s===71?8.45:8.9,d=6.65,h=pub?6.85:6.38;
- const z=d/2,g=joint(null,pub?'McLaren’s Pub':'Ksani courtyard home');
+ const z=d/2,g=joint(null,pub?'McLaren’s Pub':'Gonio courtyard home');
  const box=(name,mat,X,Y,Z,W,H,D,top=1)=>block3(g,name,mat,X,Y,Z,W,H,D,top);
  const brick=ink('colchis',649,648,1230,1230,0,s===71?0xd8c3a2:0xc4b4a5);
  box('Coursed stone',brick,0,h/2-.32,0,w,h+.64,d);
@@ -313,6 +335,20 @@ function ksaniHome(x,s,side,pub=false){
  box('Hipped slate',roof3,0,h+1.04,0,w+1.06,1.9,d+1.07,.21);
  box('Chimney',stone3,w*.31,h+1.06,-1,.77,3,.8);
  box('Flue cap',roof3,w*.31,h+2.6,-1,.93,.2,.96);
+ // The inn has a boarded sleeping loft over the taproom, facing the market.
+ if(pub){
+  const plank=ink('mosini',8,23,1006,191,.06,0xccad88);
+  for(let i=0;i<11;i++)box('Loft siding',plank,0,3.4+i*.292,z+.027,w-.31,.287,.074);
+  for(const side of [-1,1]){
+   box('Tie beam',wood3,side*2.01,4.97,z+.138,.18,3.41,.18);
+   box('Gable brace',wood3,side*1.47,6.03,z+.14,.15,1.66,.16).rotation.z=-side*.765;
+   box('Shutter',plank,side*2.65,4.89,z+.19,.61,1.35,.084);
+  }
+  box('Loft lintel',wood3,0,6.34,z+.2,4.49,.176,.16);
+  box('Sleeping loft window',paint(0xe29c4a),0,4.9,z+.115,2.09,1.38,.1);
+  for(const k of [-1,0,1])box('Mullion',wood3,k*1.034,4.9,z+.202,.103,1.59,.109);
+  box('Sill',wood3,0,4.16,z+.239,2.32,.134,.41)
+ }
  box('Gallery',wood3,0,3.17,z+.54,w-.32,.2,1.32);
  box('Handrail',wood3,0,4.13,z+1.12,w-.38,.115,.14);
  for(let k=-12;k<=12;k++)box('Spindle',wood3,(w-.58)*k/24,3.68,z+1.12,.073,.85,.073);
@@ -340,8 +376,8 @@ function ksaniHome(x,s,side,pub=false){
   for(const y of [.39,1.94])box('Iron hinge',blackIron,0,y,z+.252,1.55,.09,.044);
   button3(g,'Latch',bronze,.56,1.17,z+.29,.069)
  }
- const X=pub?-119.59-z:x;
- putStructure(g,X,s,side*pi/2,pub?altitude(-122,71):null,12);
+ const X=pub?-347.59-z:x;
+ putStructure(g,X,s,side*pi/2,null,12);
  structures.at(-1).outline=[w,h+2,d,6,side*pi/2];
  barriers.push({x:X,s,w:d+.16,d:w+.15,home:true})
 }
@@ -357,64 +393,6 @@ function arch(g,width,height,depth=3){
  let a=(i+.5)*pi/13,ob=regionSolid(g,'Arch stone',coping,cos(a)*(r+.55),base+sin(a)*(r+.55),0,(r+.65)*pi/13+.045,1.1,depth);
  ob.rotation.z=a-pi/2
  }
-}
-function ksaniLookout(){
- const g=joint(null,'High keep of Ksani');
- squareKeep(g,15.8,21,13);
- for(const k of [-1,1]){
-  const wing=joint(g,'Inner tower',k*16.53,k===1?5.56:7.96,0);
-  squareKeep(wing,10.1,k===1?14:18);
-  stagStandard(wing,0,10,4.83,2.45,5.6);
- }
- stagStandard(g,0,29.8,7.45,3.4,7.1);
- putStructure(g,-104,96,0,13.4,29);
- structures.at(-1).outline=[1,1,1,12]
-}
-function royalGate(){
- const gate=joint(null,'Gate of the Golden Ram');
- for(let k of [-1,1]){
-  courses(gate,'Gate tower',k*7.65,6.15,0,6.5,12.3,6);
-  block3(gate,'Flanking buttress',ashlar,k*10.41,5.95,3.14,1,11.9,1.34,.83);
-  stagStandard(gate,k*8.18,11.6,3.22,2.86,6.82);
-  boundary(-103.8+k*7.65,55,6.5,6);
-  // Open leaves are recessed into the arch on either side.
-  block3(gate,'Studded oak',oakGate,k*4.29,2.72,0,.21,5.44,5.92);
-  fireBowl(gate,k*5.95,4.35,-103.8+k*5.95,50.65);
-  fireBowl(gate,k*5.95,11.5,-103.8+k*5.95,43.5,altitude(-103.8+k*5.95,43.5)-13.35);
-  block3(gate,'Carved jamb',coping,k*4.91,2.69,3.18,.98,5.38,.52);
-  block3(gate,'Woven inlay',grape,k*4.91,2.69,3.46,.38,5.38,.044)
- }
- // Fill the spandrels directly against the circular arch.
- for(const sign of [-1,1]){
-  grid(gate,'Gate face',ashlar,32,1,(u,v)=>{
-   const a=pi*u;
-   return [4.4*cos(a),12.3-v*(6.9-4.4*sin(a)),sign*3,u,v]
-  },sign>0)
- }
- grid(gate,'Vault',ashlar,36,1,(u,v)=>[4.4*cos(pi*u),5.4+4.4*sin(pi*u),6*v-3],true);
- for(let j=0;j<25;j++){
-  const a=(j+.5)*pi/25;
-  for(const [r,h,m,z] of [[4.69,.61,coping,3.29],[5.16,.38,bronze,3.24],[5.54,.39,coping,3.18]]){
-   block3(gate,'Arch ring',m,r*cos(a),5.4+r*sin(a),z,r*pi/25+.035,h,.51).rotation.z=a-pi/2
-  }
- }
- block3(gate,'Ram keystone',ramStone,0,11.08,3.59,2.48,2.48,.45);
- block3(gate,'Gate crown',coping,0,12.44,0,22.23,.37,6.64);
- for(let j=0;j<20;j++){
-  const s=40.25+j*.5,y=altitude(-103.8,s+.28)-13.27;
-  block3(gate,'Approach step',ashlar,0,y-.29,55-s,10.7,.58,.51)
- }
- for(let j=0;j<13;j++)for(let k=-2;k<=2;k++)
-  block3(gate,'Processional paving',darkTile,k*1.86,-.053,4.36-j*2.99,1.85,.19,2.98);
- for(const k of [-1,1]){
-  for(let j=0;j<8;j++){
-   const s=40.6+j*1.25;
-   block3(gate,'Stair cheek',ashlar,5.77*k,altitude(-103.8,s)-13.78,55-s,1.06,1.61,1.25);
-   block3(gate,'Capstone',coping,5.77*k,altitude(-103.8,s)-12.93,55-s,1.15,.18,1.28)
-  }
-  boundary(-103.8+k*5.77,45,1.06,10)
- }
- putStructure(gate,-103.8,55,0,13.4,40)
 }
 function highChambers(){
  // The stair runs north inside the old rear wall. At the top, turn east.
@@ -494,7 +472,8 @@ const royalRug=ink('court-art',4,4,621,621,.04),
  fleeceMural=ink('court-art',4,630,621,1247,.05),
  marbleCourt=ink('court-art',632,632,1247,1247,.27,0xcdced6),
  plum=ink('mantle',184,316,365,513,.09,0x972938);
-const royalSeat={x:-104,s:100.72,top:.8};
+vineGold.coat=2;marbleCourt.coat=1;
+const royalSeat={x:1872,s:618.72,top:.8};
 function royalRise(x,s){
  if(s<97.66)return 0;
  const n=Math.min(4,1+Math.floor((s-97.66)/.44));
@@ -512,8 +491,8 @@ function royalLamp(g,x,y,z,r,ceiling,count=10){
   if(i%2===1)form(p,'Pendant',gold,[[-.12,.014,.014,Z*.89,X*.89],[-.31,.073,.073,Z*.89,X*.89],[-.5,.003,.003,Z*.89,X*.89]],6)
  }
 }
-function kingsThrone(keep){
- const root=joint(keep,'King’s throne',0,royalSeat.top,96-royalSeat.s);
+function kingsThrone(keep,seat=royalSeat){
+ const root=joint(keep,'King’s throne',0,royalSeat.top,-4.72);
  const b=(name,m,x,y,z,w,h,d,t=1)=>block3(root,name,m,x,y,z,w,h,d,t);
  for(let i=0;i<4;i++){
   const length=4.31-i*.44,width=8.6-i*.64,front=-1.66-i*.44;
@@ -559,13 +538,13 @@ function kingsThrone(keep){
   b('Tie',gold,x,2.07,-.8,.85,.13,.28);
   b('Gilt prow',gold,k*.85,3.24,-.4,.135,.51,.16,.2);
   stagStandard(keep,k*3.89,9.36,-5.73,2.18,7.68);
-  boundary(-104+x,99.97,.46,.46)
+  boundary(seat.x+x,seat.s-.75,.46,.46)
  }
  b('Canopy',vineGold,0,4.95,.02,5.54,.53,2.53);
  b('Velvet valance',plum,0,4.6,1.25,5.3,.25,.14);
  for(let i=-7;i<=7;i++)b('Fringe',bronze,.35*i,4.41,1.25,.32,.14,.104,1.08);
  block3(keep,'Golden ram tympanum',ramStone,0,8.14,-5.8,5.06,5.06,.23);
- boundary(royalSeat.x,101.07,2.05,1.76)
+ boundary(seat.x,seat.s+.35,2.05,1.76)
 }
 function grandHall(keep){
  const b=(...args)=>block3(keep,...args);
@@ -625,30 +604,69 @@ function grandHall(keep){
  for(let z of [-.28,7.66])royalLamp(keep,0,6.27,z,1.67,12.5,14);
  grid(keep,'Ceiling',vineGold,1,1,(u,v)=>[(u-.5)*19,12.58,-6.51+21*v],true);
  b('Roof slab',roofDark,0,12.94,4,20.32,.69,21.9);
- kingsThrone(keep)
+ // Shut the old palace, leaving the fortress and its public courtyard open.
+ boundary(-104,81.7,6.35,1.15);
+ for(const k of [-1,1]){
+  b('Gonio • fixed oak leaf',oakGate,k*1.54,4.32,z0,3.1,8.7,.36);
+  for(let i=0;i<6;i++)b('Walnut board',wood3,k*(.28+.51*i),3.84,z0+.2,.483,7.7,.07);
+  for(const y of [.49,2.6,5.2,6.95]){
+   b('Forged strap',blackIron,k*1.54,y,z0+.26,3.02,.205,.086);
+   for(let i=0;i<6;i++)oval3(keep,'Bronze stud',bronze,k*(.28+i*.51),y,z0+.315,.053,.054,.045,7,4)
+  }
+  b('Door edge',bronze,k*.1,3.89,z0+.27,.098,7.78,.084);
+  b('Latch plate',bronze,k*.48,1.87,z0+.3,.35,.54,.084);
+  oval3(keep,'Boss',gold,k*.48,1.87,z0+.4,.126,.126,.115,9,6);
+  b('Beam bracket',blackIron,k*2.15,1.24,z0+.38,.25,.65,.4)
+ }
+ b('Locking beam',vineGold,0,1.24,z0+.383,5.68,.32,.277);
+ b('Seal of Gonio',ramStone,0,4,z0+.34,1.98,1.98,.155)
 }
 function makeKingdom(){
- tower(-131,55,5.4,21);tower(-76,53,5.4,18);tower(-132,105,6,26);tower(-76,106,4.8,21);
- solidWall(-131,80,3.6,42,11);solidWall(-76,80,3.6,42,11);solidWall(-86,105,18,4,12);
- solidWall(-120,55,18,4,10);solidWall(-87,55,17,4,10);
- royalGate();highChambers();
- // Enterable palace: individual wall sections, open arch, tiled floor and vaulted ceiling.
- let keep=joint(null,'Ksani Royal Palace · interior');
- grandHall(keep);
- atlasSize.ocean=[128,128];palaceExpansion(keep);putStructure(bakeScenery(keep),-104,96,0,null,22);
- structures.at(-1).outline=[19,13,21,9];ksaniLookout();
+ if(typeof buildGonio==='function')buildGonio(-332,108,1.4,seaY,35);
+ // The hall kit is authored in its own coordinate system. Place each room,
+ // collision shape, flame and hinge together on the northern court.
+ const first=structures.length,wall=barriers.length,light=lamps.length;
+ highChambers();
+ const keep=joint(null,'Gonio Royal Palace · interior');
+ grandHall(keep);atlasSize.ocean=[128,128];palaceExpansion(keep);
+ putStructure(bakeScenery(keep),-104,96,0,13.4,23);
+ structures.at(-1).outline=[19,13,21,9];
  boundary(-104,102.5,19,1.1);
- for(let s of [71,83.4]){ksaniHome(-122,s,1,s===71);ksaniHome(-86,s,-1)}
- for(const o of scenery)if(o.court)ksaniHome(o.x,o.s,o.x<western(o.s)?1:-1);
- if(typeof ramSign==='function')ramSign();
- for(let x of [-113,-94]){
- let stall=joint(null,'Market stall');for(let a of [-1,1])for(let b of [-1,1])rod(stall,'Oak post',wood3,[a*1.7,0,b*1.15],[a*1.7,2.4,b*1.15],.075,.075,7);
- regionSolid(stall,'Canvas awning',ink('mantle',170,296,380,501,0,0x8c9a83),0,2.45,0,4,.12,2.8);
- regionSolid(stall,'Timber counter',wood3,0,.55,0,3.25,1.1,1);
- for(let i=0;i<4;i++)oval3(stall,'Earthen jar',paint(0x956441),-1.1+i*.72,1.29,0,.24,.27,.24,10,6);
- putStructure(stall,x,79,0,null,5);boundary(x,79,3.4,1.1)
+ const relocate=o=>{o.x-=228;o.s+=41};
+ for(const o of structures.slice(first)){
+  relocate(o);o.g.position.x-=228;o.g.position.z-=41;
+  o.g.position.y=o.g.name==='Bronze gallery door'?1.44:1.4;
+  o.g.updateMatrixWorld(true)
  }
- for(let [x,s] of [[-109,61],[-98,61],[-116,90],[-92,90]])lamps.push({x,s});
+ barriers.slice(wall).forEach(relocate);lamps.slice(light).forEach(relocate);
+ for(const d of palaceDoors)d.X-=228;
+ gonioHome(-350,99,1,true);
+ if(typeof ramSign==='function')ramSign();
+ for(const x of [-365,-300])for(const s of [67,80,92,124,137,149])gonioHome(x,s,x<-330?1:-1);
+ for(const x of [-349,-315])for(const s of [64,77])gonioHome(x,s,x<-330?1:-1);
+ // The covered stalls face the tavern across an open market lane.
+ for(const x of [-335,-324,-313])for(const s of [91,100]){
+  let stall=joint(null,'Fish market');
+  for(let a of [-1,1])for(let b of [-1,1])rod(stall,'Oak post',wood3,[a*2,0,b*1.4],[a*2,2.55,b*1.4],.085,.085,7);
+  for(let i=-4;i<=4;i++)block3(stall,'Awning',i%2?paint(0x803e30):paint(0xeac380),i*.54,2.55,0,.54,.13,3.61).rotation.x=.12;
+  block3(stall,'Counter',wood3,0,.55,0,4,1.1,1.5);
+  for(let i=0;i<7;i++)oval3(stall,'Catch',paint(i%2?0x96a7ac:0x697b82),-1.57+i*.51,1.19,0,.14,.09,.49,8,4);
+  putStructure(stall,x,s,0,null,5);boundary(x,s,4.25,3)
+ }
+ const pier=joint(null,'Sea gate landing');
+ for(let j=0;j<42;j++)block3(pier,'Salted boards',wood3,-j*.47,-.17,0,.462,.34,6);
+ for(let j=0;j<6;j++)for(let k of [-1,1])rod(pier,'Oak pile',wood3,[-3.73*j,-6,k*2.9],[-3.73*j,.56,k*2.9],.22,.17,9);
+ putStructure(pier,-380,108,0,1.4,24);
+ for(let k of [-1,1])boundary(-391,108+k*2.94,18,.15);
+ boundary(-399.5,108,.2,6);
+ for(const x of [-369,-344,-319,-295])for(const s of [103.9,112.1])lamps.push({x,s});
+ const gate=joint(null,'Captain’s orders');
+ block3(gate,'Board',wood3,0,1.53,0,2.2,1.7,.18);
+ for(let k of [-1,1])block3(gate,'Post',oakGate,k*.85,1,0,.15,2,.25);
+ block3(gate,'Order',paint(0xf0d093),0,1.6,.108,.93,1.29,.03);
+ for(let j=0;j<8;j++)block3(gate,'Ink',blackIron,0,2.07-.09*j,.13,.62+.1*sin(j),.018,.01);
+ oval3(gate,'Royal wax',paint(0xa12016),.24,1.16,.15,.13,.13,.04);
+ putStructure(gate,-294,111.15,0,null,4);boundary(-294,111.15,2.2,.3);
 }
 function gorgeWall(side,s0,s1){
  let g=joint(null,'Layered limestone escarpment');
@@ -1025,16 +1043,16 @@ function buildCrossings(){
 function addRegions(){
  if(typeof indexIce==='function')indexIce();
  buildCrossings();
- makeKingdom();makeCanyon();buildMartviliHomes();makeCoast();riverDetails();riverMarkers();buildWinter();buildCrown();buildPastures();buildMire();plantIsles();
+ makeKingdom();if(typeof tsikhisdziri!=='undefined')tsikhisdziri.build();makeCanyon();buildMartviliHomes();makeCoast();riverDetails();riverMarkers();buildWinter();buildCrown();buildPastures();buildMire();plantIsles();
  if(typeof wildlands!=='undefined')wildlands.build();
  // Bake static architectural materials once, keeping local transforms and
  // separate articulated doors. Avoid a draw call for every stone or candle.
  for(let o of structures){
- if(o.citadel||o.palace||o.g.name==='Ksani Royal Palace · interior'||o.g.children.length<5)continue;
+ if(o.citadel||o.palace||o.g.name==='Gonio Royal Palace · interior'||o.g.children.length<5)continue;
  o.g=bakeScenery(o.g);o.g.updateMatrixWorld();
  // Only these meshes have all transforms baked into world-space vertices.
  // The door, furniture, interiors and distance substitutes remain independent.
- for(const child of o.g.children)child.userData.staticArchitecture=true
+ for(const child of o.g.children)child.userData.staticArchitecture=child.userData.cullRigid=true
  }
 }
 // Static walls are indexed once. References retain the original barrier order
@@ -1100,14 +1118,22 @@ function desertRange(o,soft){
 }
 function renderStructures(indoor=false){
  if(!indoor)drawMire();
+ if(!indoor&&typeof kingPalace!=='undefined')kingPalace.draw();
+ if(!indoor&&typeof highroad!=='undefined')highroad.draw();
+ if(!indoor&&typeof chidaoba!=='undefined')chidaoba.draw();
+ if(!indoor&&typeof emerald!=='undefined')emerald.draw();
+ if(!indoor&&typeof blackthorn!=='undefined')blackthorn.scenery();
  if(!indoor&&typeof wildlands!=='undefined')wildlands.draw();
  if(!indoor&&typeof riverfolk!=='undefined')riverfolk.draw();
  const soft=typeof gpu==='undefined'||!gpu;
+ const spread=W/(2*F),corner=Math.sqrt(1+spread*spread);
  for(let o of structures){
  const range=o.desert?desertRange(o,soft):soft?185:341;
  const distance2=(o.x-viewX)**2+(o.s-viewS)**2;
- if(o.desert&&distance2>(o.r+range)**2)continue;
- if(indoor&&!o.palace&&o.g.name!=='Ksani Royal Palace · interior'&&(U>-.2||viewS>99||Math.abs(viewX+104)>8))continue;
+ // Conservative outer corner of the existing view wedge. Skip camera
+ // transforms entirely for the other sectors, even on ultrawide screens.
+ if(distance2>(o.desert?o.r+range:corner*(o.r+range)+o.r)**2)continue;
+ if(indoor&&!o.palace&&o.g.name!=='Gonio Royal Palace · interior'&&(U>-.2||viewS>140||Math.abs(viewX+332)>8))continue;
  if(!indoor&&o.outline&&(viewX-o.x)**2+(viewS-o.s)**2>=buildingRange(soft)**2)continue;
  let q=locationOf(o,viewRegions0);if(q.s< -o.r||q.s>range+o.r||Math.abs(q.x)>Math.max(0,q.s)*W/(2*F)+o.r)continue;
  if(o.skyline&&distance2>(soft?56:117)**2){
@@ -1229,7 +1255,7 @@ function makeMountains(){
  // One continuous surface. Even the far frustum corners stay inside the
  // western and lateral edges at sea level. Near shore the beach occludes it.
  const water=joint(null,'Black Sea horizon');
- const sheet=grid(water,'Open water',wet,24,48,(u,v)=>[-6396+6144*u,seaY,6144-12288*v,u,v]);
+ const sheet=grid(water,'Open water',wet,24,48,(u,v)=>[-6396+6156*u,seaY,6144-12288*v,u,v]);
  water.updateMatrixWorld();seaTiles.push({mesh:sheet});
  // UVs interpolate climate weights. They never sample a picture of other peaks.
  const data=new Uint32Array(256*256);
@@ -1244,7 +1270,10 @@ function makeMountains(){
   if(x<368&&s>=-96&&s<1088)continue;
   const rolling=x<624&&s<1344&&s>=-96;
   const riverTile=x<1332&&x+w>1105&&s<990&&s+h>32&&typeof riverfolk!=='undefined'||typeof wildlands!=='undefined'&&wildlands.riverTile(x,s,w,h);
-  const pitch=riverTile?4:rolling||x>230&&x<1600&&s>985&&s<2240||s>=-736&&s< -96&&x<880?8:16;
+  const palaceTile=x<2020&&x+w>1720&&s<716&&s+h>363&&typeof kingPalace!=='undefined';
+  const valleyTile=typeof emerald!=='undefined'&&x<2860&&x+w>2221&&s<1040&&s+h> -48;
+  const nightTile=typeof blackthorn!=='undefined'&&x+w>2112&&s+h>796;
+  const pitch=nightTile||valleyTile||riverTile||palaceTile?4:rolling||x>230&&x<1600&&s>985&&s<2240||s>=-736&&s< -96&&x<880?8:16;
   distant.push({x:x+w/2,s:s+h/2,r:Math.hypot(w,h)/2,w,h,
    mesh:terrainPatch(x,s,w,h,pitch),near:null,
    detail(){if(pitch===4)return this.mesh;return this.near??=terrainPatch(x,s,w,h,4)}})
@@ -1363,11 +1392,29 @@ function steerYaw(a,angle,limit){
 // its tread height independently of the outside ground mesh.
 const palaceDoors=[];
 function floorLevel(x,s){
+ if(gonioDeck(x,s)){
+  const h=typeof gonioWalkHeight==='function'?gonioWalkHeight(x,s):null;
+  if(h!=null)return h;
+  if(Math.abs(x+332)>42)return 1.4
+ }
  const ground=terrainLevel(x,s);
  return s>1419&&s<1969&&typeof snowVillage!=='undefined'?snowVillage.level(x,s,ground):ground
 }
 function terrainLevel(x,s){
- if(x>1193&&x<1244&&s>492&&s<559&&typeof riverfolk!=='undefined'){
+ if(x< -213&&x> -356&&s>212&&s<303&&typeof tsikhisdziri!=='undefined'){
+  const y=tsikhisdziri.deck(x,s);if(y!=null)return y;
+  if(rootHeights)return rootLevel(x,s)
+ }
+ if(x>2480&&x<2580&&s>300&&s<735&&typeof emerald!=='undefined'){
+  const y=emerald.deck(x,s);if(y!=null)return y
+ }
+ if(typeof highroad!=='undefined'&&(x>=1216&&x<=1234&&s>495&&s<501||x>=1980&&x<=2004&&s>336&&s<344)){
+  const y=highroad.deck(x,s);if(y!=null)return y
+ }
+ if(x>1847&&x<1897&&s>=510&&s<=626&&typeof kingPalace!=='undefined'){
+  const y=kingPalace.deck(x,s);if(y!=null)return y
+ }
+ if(x>1166&&x<1244&&s>482&&s<567&&typeof riverfolk!=='undefined'){
   const h=riverfolk.deck(x,s);if(h!=null)return h
  }
  if(x>490&&x<955&&s>1120&&s<2030&&globalThis.desertVillage){const h=desertVillage.deck(x,s);if(h!=null)return h}
@@ -1405,13 +1452,16 @@ function terrainLevel(x,s){
    (u>v?altitude(X+4,S)*(u-v):altitude(X,S+4)*(v-u))
  }
  if(s>830&&x>=-448&&!inAudience(x,s)&&rootHeights)return rootLevel(x,s);
- if(!inRoyalHall(x,s))return Math.abs(x+104)<9&&s>81.7&&s<=89.45?13.48+(Math.abs(x+104)<1.67?.044:0):altitude(x,s);
- if(upperKsani(x,s))return 13.48+2.4*(x< -121.68?clamp((s-101)/4.8,0,1):1);
- if(x>-93.5)return 13.47-2.4*clamp((x+93.5)/4,0,1);
- return 13.48+royalRise(x,s)+(Math.abs(x+104)<1.67&&s<97.66?.044:0)
+ if(!inRoyalHall(x,s))return Math.abs(x+332)<9&&s>122.7&&s<=130.45?1.48+(Math.abs(x+332)<1.67?.044:0):altitude(x,s);
+ const upper=upperGonio(x,s);
+ x+=228;s-=41;
+ if(upper)return 1.48+2.4*(x< -121.68?clamp((s-101)/4.8,0,1):1);
+ if(x>-93.5)return 1.47-2.4*clamp((x+93.5)/4,0,1);
+ return 1.48+royalRise(x,s)+(Math.abs(x+104)<1.67&&s<97.66?.044:0)
 }
 function royalZone(x,s){
- if(upperKsani(x,s))return x< -121.68?L('Royal stair','სამეფო კიბე'):x< -110?L('Royal archive','სამეფო არქივი'):L('King’s chamber','მეფის საძინებელი');
+ const upper=upperGonio(x,s);x+=228;s-=41;
+ if(upper)return x< -121.68?L('Royal stair','სამეფო კიბე'):x< -110?L('Royal archive','სამეფო არქივი'):L('King’s chamber','მეფის საძინებელი');
  if(x< -114)return s<94.35?L('Feast hall','სანადიმო დარბაზი'):s>97.65?L('War council','სამხედრო საბჭო'):L('West gallery','დასავლეთის გალერეა');
  if(x> -94)return s<94.35?L('Armoury','საჭურველი'):s>97.65?L('Marani','მარანი'):L('Vault stairs','სარდაფის კიბე');
  return L('Hall of the Golden Ram','ოქროს ვერძის დარბაზი')
@@ -1446,6 +1496,7 @@ function palaceExpansion(keep){
  const flame=paint(0xffda7a,.94);
  for(let side of [-1,1]){
   let X=-104+side*9.5;
+  boundary(X,96,1.1,3.1);
   for(let k of [-1,1]){
    courses(keep,'Door jamb',side*9.5,4.5,k*4,1.1,9,5);
    boundary(X,96-k*4,1.1,5);
@@ -1459,7 +1510,7 @@ function palaceExpansion(keep){
   }
   block3(keep,'Gilded lintel',gold,side*9.5,4.14,0,1.23,.26,3.34);
   block3(keep,'Overdoor',masonry,side*9.5,6.64,0,1.1,4.76,3);
-  let wing=joint(null,side<0?'Royal west wing':'Vaults of Ksani'),east=side>0;
+  let wing=joint(null,side<0?'Royal west wing':'Vaults of Gonio'),east=side>0;
   // Room coordinates measure metres outwards from the royal axis.
   function item(name,mat,x,y,z,w,h,d,solid=false){
    if(solid)boundary(-104+side*x,96-z,w,d,y+h/2-(east?2.4:0));
@@ -1596,7 +1647,7 @@ function palaceExpansion(keep){
  oval3(fountain,'Pool',ink('ocean',0,0,127,127),0,.72,0,2.22,.063,2.22,24,4);
  rod(fountain,'Pedestal',bronze,[0,.12,0],[0,1.69,0],.76,.43);
  ram(fountain,0,1.69,0,1.14);
- putStructure(bakeScenery(fountain),-111,69,0,null,5);boundary(-111,69,4.3,4.3);
+ putStructure(bakeScenery(fountain),-111,75,0,null,5);boundary(-111,75,4.3,4.3);
  for(let side of [-1,1]){
   let g=joint(null,'Herb garden');
   block3(g,'Raised bed',masonry,0,.33,0,2.4,.69,6.2);
@@ -1605,16 +1656,10 @@ function palaceExpansion(keep){
    oval3(g,'Boxwood',paint(0x486337),x,.81,z,.66,.51,.77,7,4);
    for(let k=-1;k<=1;k++)oval3(g,'Rose',paint(j%3?0xb04837:0xdea667),x+.28*k,1.29-.08*Math.abs(k),z,.105,.11,.12,6,4)
   }
-  let x=-104+side*14.27;putStructure(bakeScenery(g),x,63);boundary(x,63,2.4,6.2)
+  let x=-104+side*14.27;putStructure(bakeScenery(g),x,80);boundary(x,80,2.4,6.2)
  }
 }
-function swingDoors(dt){
- for(let d of palaceDoors){
-  let near=[player,saba].some(a=>a&&Math.abs(a.x-d.X)<3.55&&Math.abs(a.s-96)<2.61);
-  let f=clamp(d.f+(near?dt*3.6:-dt*1.64),0,1);
-  if(f===d.f)continue;d.f=f;d.hinge.rotation.y=d.sign*1.55*f*f*(3-2*f);d.hinge.updateMatrixWorld();stillKey=''
- }
-}
+function swingDoors(){/* Gonio’s gallery doors stay bolted. */}
 function riverDetails(){
  // Flowing water is a separate surface in the deep channel. The collision
  // boundary remains on the safe ledge, above the animated waterline.
@@ -1775,7 +1820,7 @@ function riverTick(dt,draw){
  g.updateMatrixWorld();
  frameWorld(v.x,v.s,v.yaw+v.look,.28,0,surface+1.37+bob-floorLevel(v.x,v.s),.418,0);
  drawTree(g);
- if(typeof gpu!=='undefined'&&gpu)gpu.flush();else ctx.putImageData(frame,0,0);
+ presentWorld('voyage');
  weather();
  $('zone').textContent=L('Martvili Canyon','მარტვილის კანიონი');
  $('task').textContent=L('Next landing','შემდეგი ნავმისადგომი')+' · '+Math.ceil(Math.abs(v.s-landings[1-v.i].s))+L(' m',' მ');
@@ -1792,9 +1837,9 @@ function maySwim(p){
  return p===player&&!p.mounted&&!combat&&!rideTransition&&!p.flight&&!p.traverse&&!p.roof
 }
 function beachEdge(p){
- return maySwim(p)||isleAt(p.x,p.s)?worldEdge.minX:shoreX(p.s)+3.2
+ return gonioDeck(p.x,p.s)||maySwim(p)||isleAt(p.x,p.s)?worldEdge.minX:shoreX(p.s)+3.2
 }
-function seaSmooth(v){v=clamp(v,0,1);return v*v*(3-2*v)}
+function seaSmooth(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
 function dockFleet(){
  fleet.length=0;
  for(let s of [325,339.45,346.55]){
@@ -2034,7 +2079,7 @@ function seaAction(k){
  if(k==='KeyE'&&!v&&isleAt(p.x,p.s)){
   announce(L('Your horse waits on the mainland','ცხენი ხმელეთზე გელოდება'));return true
  }
- if(k==='KeyE'&&!v&&!p.mounted&&p.x<shoreX(p.s)+3.2){
+ if(k==='KeyE'&&!v&&!p.mounted&&!gonioDeck(p.x,p.s)&&p.x<shoreX(p.s)+3.2){
   announce(L('Walk up the beach to call your horse','ცხენის დასაძახებლად ნაპირზე ადი'));return true
  }
  return !!v
@@ -2113,6 +2158,7 @@ function swimSea(v,dt){
   swimSlide(q);
   if(onJetty(q.x,q.s)){stepAshore({x:clamp(q.x,jettyX-6.45,jettyX+6.45),s:clamp(q.s,341.95,344.05)});return}
   if(isleAt(q.x,q.s)&&dryDistance(q.x,q.s)>.12){stepAshore(islandBeach(q.x,q.s,.62));return}
+  if(gonioDeck(q.x,q.s))return;
   if(q.x>shoreX(q.s)+.12){stepAshore({x:shoreX(q.s)+.46,s:q.s});return}
   p.x=Math.max(worldEdge.minX,q.x);p.s=clamp(q.s,worldEdge.minS,worldEdge.maxS)
  }
@@ -2765,7 +2811,7 @@ const groveMeshes=new Map();
 function islandPlant(kind,far){
  const id=kind+(far?4:0);
  if(groveMeshes.has(id))return groveMeshes.get(id);
- const g=joint(null,'Island grove'),bark=ink('grove',226,520,311,922,0,0xb99676);
+ const g=joint(null,'Island grove'),bark=ink('oakRelief',0,0,511,511,0,0xf6daaf);
  if(kind===3){
   for(let k=0;k<3;k++)oval3(g,'Mango',paint([0xff9936,0xffce47,0xd77b2c][k]),.105*cos(k*2.1),.091,.094*sin(k*2.1),.074,.10,.072,8,6).rotation.z=k*.54;
  }else if(kind===1){
@@ -2773,7 +2819,12 @@ function islandPlant(kind,far){
   for(let j=0;j<(far?4:9);j++){
    const t=j*2.4,r=j?.17:0,x=r*cos(t),z=r*sin(t),y=.9-.19*Math.abs(sin(.88*j));
    if(!far)rod(g,'Fork',bark,[0,.39,0],[x,y,z],.017,.006,5);
-   oval3(g,'Broadleaf',ink('grove',623,265,901,543,0,[0x8bb952,0x799d40,0x97b545][j%3]),x,y,z,.189,.156,.19,far?5:9,far?3:6,(p,w,b)=>p[1]+=.014*sin(w*4+b));
+   if(!far&&textures.walnutLeaves&&typeof emerald!=='undefined'){
+    for(let k=0;k<7;k++){
+     const a=k*2.399+t;
+     emerald.craft.sprayMesh(g,emerald.craft.spray,x+.123*cos(a),y-.093+.034*sin(k),z+.129*sin(a),.314,.237,a,.51)
+    }
+   }else oval3(g,'Broadleaf',ink('grove',623,265,901,543,0,[0x8bb952,0x799d40,0x97b545][j%3]),x,y,z,.189,.156,.19,far?5:9,far?3:6,(p,w,b)=>p[1]+=.014*sin(w*4+b));
    if(!far&&j%2===1)for(let n=0;n<4;n++)oval3(g,'Fruit',paint(0xe49d27),x+.04*sin(n*1.9),y-.156,z+.046*cos(n*1.9),.009,.013,.009,6,4)
   }
  }else{
@@ -2783,8 +2834,8 @@ function islandPlant(kind,far){
    const angle=k*2.4,c=cos(angle),b=sin(angle),height=.13+(k%5)*.06;
    const length=shrub?.4:.31+.089*sin(k*4);
    const leaf=ink('grove',360,227,611,517,0,[0x8eba53,0xb3d968,0x6b9d62,0x75b84d][k%4]);
-   grid(g,'Feathered frond',leaf,far?4:18,2,(u,v,j)=>{
-    const w=(v-.5)*(shrub?.17:.106)*sin(pi*u)**.58*(far?1:j%2?.82:1);
+   grid(g,'Feathered frond',leaf,far?4:32,2,(u,v,j)=>{
+    const w=(v-.5)*(shrub?.17:.106)*sin(pi*u)**.58*(far?1:j%2?.34+.21*cos(4.2*j+k):1);
     const r=length*u;
     return [lean+c*r-b*w,top+height*u-(shrub?.15:.326)*u*u-.47*Math.abs(w),b*r+c*w]
    })

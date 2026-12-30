@@ -1,15 +1,30 @@
 const viewCampaign0={};
 const $=id=>document.getElementById(id),clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),pi=Math.PI,sin=Math.sin,cos=Math.cos,rand=Math.random;
+// Visits use temporary storage so the campaign and its pins survive.
+const villageVisit=typeof highroad!=='undefined'&&highroad.towns[['?villages','?woodland','?mountain','?farm'].indexOf(globalThis.location?.search)];
+const storyVisit=['?devi','?iron','?mzia','?hollow','?gonio-room'].includes(globalThis.location?.search)?globalThis.location.search.slice(1):'';
+const valleyVisit=typeof emerald!=='undefined'&&['?emerald','?valley','?falls'].includes(globalThis.location?.search)?globalThis.location.search.slice(1):'';
+const nightVisit=typeof blackthorn!=='undefined'&&['?sector9','?highland','?snowroad','?nightfall','?chapel','?witches','?serpent','?gonio','?throne'].includes(globalThis.location?.search)?globalThis.location.search.slice(1):'';
+const fortVisit=typeof tsikhisdziri!=='undefined'&&globalThis.location?.search==='?tsikhisdziri';
+const wildlifeVisit=typeof fieldWildlife!=='undefined'&&Object.hasOwn(fieldWildlife.visits,globalThis.location?.search?.slice(1))?
+ fieldWildlife.visits[globalThis.location.search.slice(1)]:null;
+const ringVisit=typeof chidaoba!=='undefined'&&globalThis.location?.search==='?wrestling';
+const parkourVisit=globalThis.location?.search==='?parkour';
+const courtVisit=ringVisit||parkourVisit||!!wildlifeVisit||fortVisit||!!nightVisit||!!valleyVisit||!!storyVisit||!!villageVisit||globalThis.location?.search==='?palace'&&typeof kingPalace!=='undefined';
+const visitData=new Map();
 const storage={
- get(k,f){try{return JSON.parse((globalThis.ediseuPC||localStorage).getItem('ediseuChains2'+k))??f}catch{return f}},
- set(k,v){try{(globalThis.ediseuPC||localStorage).setItem('ediseuChains2'+k,JSON.stringify(v));return true}catch{return false}}
+ get(k,f){if(courtVisit&&k!=='options')return visitData.has(k)?JSON.parse(visitData.get(k)):f;try{return JSON.parse((globalThis.ediseuPC||localStorage).getItem('ediseuChains2'+k))??f}catch{return f}},
+ set(k,v){if(courtVisit){visitData.set(k,JSON.stringify(v));return true}try{(globalThis.ediseuPC||localStorage).setItem('ediseuChains2'+k,JSON.stringify(v));return true}catch{return false}}
 };
 if(typeof journeys!=='undefined')journeys.attach(storage);
 let mode='title',panel='',lastMode='',selection=0,opts=storage.get('options',{sound:true,music:true,quality:2,difficulty:1,ka:false,voices:true}),save=storage.get('game',null),keys={},ac,mix,beat=0;
+// Use adaptive detail for unconfigured installations. Respect explicit
+// presets and legacy low, medium and ultra choices.
+if(opts.detail==null&&opts.quality===2)opts.detail=4;
 // v70 enabled the classic crop automatically. From here it is opt-in.
 if(!opts.frameChoice){opts.classic=0;opts.frameChoice=1}
 winterSave=storage.get('winter',null);crownSave=storage.get('crown',null);
-opts.brightness??=1;opts.cinema??=true;opts.ao??=true;opts.fps??=false;opts.adaptive??=true;opts.dub??=opts.voices===false?2:0;
+opts.brightness??=1;opts.cinema??=true;opts.ao??=true;opts.fps??=false;opts.adaptive??=true;opts.dub??=opts.voices===false?2:+!!opts.ka;
 function tone(f,t,v,w='sine',end=0,r=.012){if(!ac||!opts.sound)return;let o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=w;o.frequency.value=f;if(end)o.frequency.exponentialRampToValueAtTime(end,n+t);g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(v,n+r);g.gain.exponentialRampToValueAtTime(.0001,n+t);o.connect(g);g.connect(mix);o.start(n);o.stop(n+t)}
 function noise(t,v,f){if(!ac||!opts.sound)return;let b=ac.createBuffer(1,Math.ceil(ac.sampleRate*t),ac.sampleRate),p=b.getChannelData(0),src=ac.createBufferSource(),filter=ac.createBiquadFilter(),n=ac.currentTime;for(let i=0;i<p.length;i++)p[i]=(rand()*2-1)*(1-i/p.length)**2;filter.type='lowpass';filter.frequency.value=f;filter.Q.value=2;src.buffer=b;src.connect(filter);let gain=ac.createGain();gain.gain.value=v;filter.connect(gain);gain.connect(mix);src.start(n)}
 function bell(f=587){tone(f,.7,.12);tone(f*1.5,1,.07)}
@@ -35,12 +50,14 @@ function motes(t){
 }
 let player,enemies=[],camp,combat,now=0,last=0,toastTime=0,shake=0,stickX=0,stickY=0,combo=0,burst=[],surge=0;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.s-b.s),touch=matchMedia('(pointer:coarse)').matches;
+if(![0,1,2,3].includes(opts.motionBlur))opts.motionBlur=touch?1:2;
 function announce(s,t=2.3){$('toast').textContent=s;toastTime=t}
 const L=(en,ka)=>opts.ka?ka:en;
 const arrowShot={life:0,target:null};
 let saba=null,found=[],potions,shot=null,drag=null,autosave=0,barkTime=0,voice=null,library={},begun=false,sceneID,panelIndex=0;
 // The rest scene is transient. It never advances a quest or enters a save.
 const gallopSpeed=13.8;
+const fullGallopSeconds=80;
 let idleSeconds=0,concert=null,fluteTrack=null;
 function wakePlayer(){
  idleSeconds=0;
@@ -66,7 +83,9 @@ function persistOptions(){
  const key=JSON.stringify(opts);
  if(key!==lastSavedOptions&&storage.set('options',opts))lastSavedOptions=key
 }
+opts.dialogueGain??=1;opts.musicGain??=1;opts.fxGain??=1;
 function soundMix(){
+ globalThis.guardianChapter?.syncVoice?.();
  if(!opts.sound||mode!=='play')quietEffects();
  else if(begun&&ac){
   for(const fx of ['urge','caw0','caw1','wings','bray','peep','chirrup','saddle','bridle','huff0','huff1','snort',
@@ -87,11 +106,17 @@ function soundMix(){
   }
   if(concert?.started)level*=.08;
   if(mode==='story')level*=.46;
-  library[name].volume=opts.sound?level:0
+  if(globalThis.guardianChapter&&(descent||guardianChapter.busy))level=0;
+  library[name].volume=opts.sound?level*opts.musicGain:0
  }
- if(voice)voice.muted=!opts.sound||opts.dub===2;
+ if(voice)voice.volume=.78*opts.dialogueGain;
+ if(voice){
+  if(!opts.sound||opts.dub===2||voice.spokenDub!==opts.dub){voice.pause();voice=null}
+  else if(document.hidden||mode!=='story'&&mode!=='play')voice.pause();
+  else if(voice.paused&&!voice.ended)resumeDialogue(voice)
+ }
  globalThis.audioEngine?.setEnabled(opts.sound&&mode==='play'&&!document.hidden);
- if(mix)mix.gain.value=opts.sound?.32:0;
+ if(mix)mix.gain.value=opts.sound?.32*opts.fxGain:0;
  $('sound').classList.toggle('mute',!opts.sound);
  persistOptions()
 }
@@ -108,10 +133,30 @@ function listen(){
  else if(ac?.state==='suspended')ac.resume()
 }
 function silence(){if(voice)voice.pause();voice=null;barkTime=0;$('bark').hidden=true}
-function playLine(i){
+function resumeDialogue(sample){
+ sample.play().catch(()=>{if(voice===sample&&!document.hidden&&(mode==='play'||mode==='story'))voice=null})
+}
+function playLine(i,kind=''){
  if(!opts.sound||opts.dub===2||i==null||!begun)return;
- let sample=voice=new Audio('audio/'+(opts.dub===0?'en/':'')+i+'.mp3');sample.volume=.78;
- sample.play().catch(()=>{})
+ if(voice)voice.pause();
+ const folder=kind?'dialogue/'+(opts.dub===1?'ka/':'en/'):(opts.dub===1?'':'en/');
+ const sample=voice=new Audio('audio/'+folder+i+'.mp3');
+ sample.spokenDub=opts.dub;sample.volume=.78*opts.dialogueGain;
+ sample.onerror=()=>{if(voice===sample)voice=null};
+ if(!document.hidden)resumeDialogue(sample);
+ return sample
+}
+// Travel and quest subtitles remain usable when a role has no recording.
+function sideSpeech(key){
+ const track=typeof journeySpeech!=='undefined'&&journeySpeech[key]?.[opts.dub];
+ if(!track||!opts.sound||globalThis.guardianChapter?.speaking)return 0;
+ playLine(key,'travel');
+ return track.length/20+.2
+}
+function winterAudioKey(i){
+ if(i===20)return 'w20'+(['liberator','guardian','sacrifice'].includes(player.ending)?player.ending:'guest');
+ if(i===30||i===32)return 'w'+i+(player.vow==='river'?'river':'watch');
+ return 'w'+i
 }
 function say(i,bark=false){
  silence();if(i==null)return;
@@ -143,6 +188,8 @@ function captureLook(){
 let touchControls=null,touchPrompts=null;
 function sprintHeld(){return !!(keys.ShiftLeft||keys.ShiftRight||touchControls?.sprinting)}
 function screen(m){
+ if(mode==='map'&&m!=='map'&&typeof atlasWeather!=='undefined')atlasWeather.hide();
+ if(typeof cameraShutter!=='undefined')cameraShutter.reset();
  touchControls?.reset();touchPrompts?.clear();
  idleSeconds=0;if(concert)finishCampfire();
  drag=null;
@@ -181,6 +228,7 @@ function menu(m='title'){
  let nav=document.querySelector('nav'),items=m==='title'?[...(save||bronze?[[L('Continue','გაგრძელება'),()=>slots?slots.resumeSlot():start(save)]]:[]),[L('New Game','ახალი თამაში'),()=>slots?slots.ask():save?openPanel('reset'):story(0)]]:m==='dead'?[[L('Retry','თავიდან ცდა'),()=>start(crownSlot?crownSave:winterSlot?winterSave:save)]]:[[L('Resume','გაგრძელება'),resume],[L('Map','რუკა'),showMap]];
  if(slots&&resumable&&(m==='title'||m==='pause'))items.push([L('Load Game','ჩატვირთვა'),slots.load]);
  if(m==='title')items.push([winterSave?L('Resume Winter','ზამთრის გაგრძელება'):L('Winter Chapter','ზამთრის თავი'),winterStart],[crownSave?L('Resume Frozen Kingdom','გაყინული სამეფო · გაგრძელება'):L('The Frozen Kingdom','გაყინული სამეფო'),crownStart]);
+ if(m==='pause'&&player?.guardian&&!combat&&globalThis.guardianChapter)items.push([L('Guardian journal','მცველის დღიური'),guardianChapter.journal]);
  if(m==='pause')items.push([L('Ediseu in 3D','ედისეუ 3D-ში'),inspectHero]);
  if(m!=='dead')items.push([L('Controls','მართვა'),()=>openPanel('Controls')],[L('Graphics','გრაფიკა'),()=>openPanel('Graphics')],[L('Settings','პარამეტრები'),()=>openPanel('Settings')]);
  if(m!=='title')items.push([L('Main Menu','მთავარი მენიუ'),()=>menu()]);
@@ -197,7 +245,7 @@ function menu(m='title'){
  else if(m==='pause'&&typeof oathMenu!=='undefined')oathMenu.bind(nav,selection,m,L('Paused','პაუზა'))
 }
 function graphicsPanel(c){
- const levels=L(['Low','Medium','High'],['დაბალი','საშუალო','მაღალი']);
+ const levels=L(['Low','Medium','High','Ultra','Auto','Performance','Cinematic'],['დაბალი','საშუალო','მაღალი','ულტრა','ავტო','სწრაფი','კინემატოგრაფიული']);
  const details=L(['Simpler distant foliage and terrain','Balanced terrain and foliage detail','Full foliage and fine terrain detail'],
  ['გამარტივებული მცენარეულობა და რელიეფი','დაბალანსებული დეტალიზაცია','დეტალური მცენარეულობა და რელიეფი']);
  const resolutions=[0,480,720,1080,2160];
@@ -211,16 +259,31 @@ function graphicsPanel(c){
    panelIndex=i;
    const next=(id+direction+values.length)%values.length;
    opts[key]=ids?ids[next]:next;
+   if(key==='motionBlur'&&!next&&typeof gpu!=='undefined')gpu?.releaseBlur?.();
+   if(['detail','resolution','pixelScale','limit'].includes(key)){
+    autoPixels=100;slowSamples=fastSamples=0
+   }
    stillKey='';resizeGame();persistOptions();
    bell();openPanel('Graphics')
   };
   b.onclick=()=>b.adjust(1);c.append(b)
  }
  choice('resolution',L('Resolution','გარჩევადობა'),formats,Math.max(0,resolutions.indexOf(opts.resolution||0)),resolutions);
- choice('detail',L('Graphics quality','გრაფიკის ხარისხი'),levels,sceneDetail());
+ choice('detail',L('Graphics quality','გრაფიკის ხარისხი'),levels,opts.detail??sceneDetail());
+ const choices=[L('Preset','პროფილი'),...levels.slice(0,4)];
+ choice('viewLevel',L('View distance','ხედვის მანძილი'),choices,opts.viewLevel||0);
+ choice('plants',L('Vegetation','მცენარეულობა'),choices,opts.plants||0);
+ choice('shading',L('Shadows','ჩრდილები'),choices,opts.shading||0);
+ choice('particles',L('Weather effects','ამინდის ეფექტები'),choices,opts.particles||0);
+ choice('motionBlur',L('Motion blur','მოძრაობის დაბინდვა'),[L('Off','გამორთული'),...levels.slice(0,3)],opts.motionBlur);
+ choice('crowd',L('Crowd density','ხალხმრავლობა'),[levels[4],'18','24','35','50','65'],opts.crowd||0);
+ choice('crowdSound',L('Market sounds','ბაზრის ხმები'),['0%','25%','50%','75%','100%'],opts.crowdSound??3);
+ const sizes=[0,100,85,75,60],caps=[0,30,60,90,120];
+ choice('pixelScale',L('Render scale','რენდერის მასშტაბი'),sizes.map(n=>n?n+'%':L('Auto','ავტო')),Math.max(0,sizes.indexOf(opts.pixelScale)),sizes);
+ choice('limit',L('Frame limit','კადრების ზღვარი'),[L('Display','ეკრანი'),'30 FPS','60 FPS','90 FPS','120 FPS'],Math.max(0,caps.indexOf(opts.limit)),caps);
  choice('classic',L('Gameplay framing','ეკრანის ფორმატი'),[L('Full display','სრული ეკრანი'),L('Classic 4:3','კლასიკური 4:3')],Number(!!opts.classic));
  const help=document.createElement('p'),out=document.createElement('output');
- help.textContent=details[sceneDetail()];out.id='renderStatus';out.setAttribute('aria-live','polite');
+ help.textContent=opts.detail===4?L('Adjusts scene detail to your frame rate','დეტალები იცვლება კადრების სიხშირით'):opts.detail===3?L('Extended scenery, denser foliage and weather','შორი ხედები და მეტი დეტალი'):details[sceneDetail()];out.id='renderStatus';out.setAttribute('aria-live','polite');
  c.append(help,out);updateRenderStatus()
 }
 function updateRenderStatus(){
@@ -249,15 +312,19 @@ function openPanel(name){
   c.querySelectorAll('button')[panelIndex]?.focus({preventScroll:true})
  }
  if(name==='Controls'){
- let rows=[...(touch?[
+ let rows=[
+ [L('Chidaoba · join or leave','ჭიდაობა · დაწყება ან გასვლა'),touch?L('Wrestle / Leave','ჭიდაობა / გასვლა'):'E'],
+ [L('Grip · brace · throw','ჩავლება · დაცვა · გდება'),touch?L('Grip · Brace · Throw','ჩავლება · დაცვა · გდება'):'J · K · Space'],
+ ...(touch?[
   [L('Sprint or gallop','სირბილი ან ჭენება'),L('Slide up to the runner','აწიე ჯოისტიკი მორბენლის ნიშნამდე')],
   [L('Summon eagle / land','არწივის მოხმობა / დაშვება'),L('Eagle / Land','არწივი / დაშვება')],
   [L('Fly faster','სწრაფი ფრენა'),L('Slide up to the runner','აწიე ჯოისტიკი მორბენლის ნიშნამდე')]
- ]:[]),[L('Pet an animal','ცხოველის მოფერება'),touch?L('Pet','მოფერება'):'E'],[L('Inventory · double-click to brew or drink','ინვენტარი · ორჯერ დააწკაპუნე'),touch?L('Bag','ჩანთა'):'I'],[L('Gather fruit and tulips','მოკრიფე ხილი და ტიტები'),touch?L('Gather','მოკრეფა'):'F'],...(!touch?[[L('Call a sea turtle while swimming / dismount','ცურვისას კუს მოხმობა / ჩამოსვლა'),'E'],[L('Board / leave a fishing boat','ნავში ასვლა / ჩამოსვლა'),'E'],[L('Row and steer','ნიჩბები და მართვა'),'WASD'],[L('Jump overboard','წყალში გადახტომა'),'Space'],[L('Choose horse at a stable','ცხენის არჩევა საჯინიბოში'),'Y'],[L('Eagle · summon on foot / land','არწივი · მოხმობა / დაშვება'),'H'],[L('Fly / accelerate','ფრენა / აჩქარება'),'WASD / Shift'],[L('Saba · wait or follow','საბა · დარჩენა ან გაყოლა'),'L'],[L('Rear at a standstill','ცხენის ყალყზე დაყენება'),'B'],[L('Hang · move sideways · pull up','ჩამოკიდება · გადაადგილება · ასვლა'),'Hold G · A/D · Space']]:[]),[L('Vault off at a gallop','ჭენებისას გადმოხტომა'),touch?L('Sprint + Ride','სირბილი + ცხენი'):'Shift + E'],[L('Jump on foot or horseback','ფეხით ან ცხენით გადახტომა'),touch?L('Jump','ნახტომი'):'Space'],[L('Winter · vault, climb or jump','ზამთარი · აცოცება ან ნახტომი'),touch?L('Dodge','არიდება'):'Space'],[L('Free-run over roofs','სახურავებზე სირბილი'),touch?L('Push stick up','აწიე ჯოისტიკი'):'W + Shift'],[L('3D model','3D მოდელი'),touch?L('Pause menu','პაუზის მენიუ'):'V'],[L('Move','მოძრაობა'),touch?L('Left stick','ჯოისტიკი'):'W A S D'],[L('Turn camera','კამერის მობრუნება'),touch?L('Drag on the right','გაასრიალე თითი მარჯვნივ'):L('Move mouse or Q / C','მაუსი ან Q / C')],...(!touch?[[L('Face objective','მიზნისკენ გახედვა'),'Tab']]:[]),[L('Mount or dismount','ცხენზე შეჯდომა ან ჩამოსვლა'),touch?L('Ride','ცხენი'):'E'],[L('Talk to villagers','ესაუბრე მოსახლეს'),touch?L('Tap the prompt','შეეხე მინიშნებას'):'T'],...(!touch?[[L('Slow horse walk','ცხენით ნელი სიარული'),'Hold X'],[L('Sprint or gallop','სირბილი ან ჭენება'),'Shift']]:[]),[L('Sword strike','ხმლით დარტყმა'),touch?L('Strike','დარტყმა'):'J'],[L('Forward thrust','წინ ჩხვლეტა'),touch?L('Forward + Strike','წინ + დარტყმა'):'W + J'],[L('Rising cut / returning cut','აღმავალი და უკუდარტყმა'),touch?L('Left or right + Strike','მარცხნივ ან მარჯვნივ + დარტყმა'):'A / D + J'],[L('Riposte after a perfect parry','ზუსტი მოგერიების შემდეგ კონტრშეტევა'),touch?L('Strike','დარტყმა'):'J'],[L('Guard and parry','დარტყმის მოგერიება'),touch?L('Guard','დაცვა'):L('Right click / K','მარჯვენა კლიკი / K')],[L('Dodge in combat','ბრძოლაში თავის არიდება'),touch?L('Roll','არიდება'):'Space'],[L('Heal','განკურნება'),touch?L('Heal','წამალი'):'R'],[L('Map / Pause','რუკა / პაუზა'),touch?'M / Ⅱ':'M / Esc']];
+ ]:[]),[L('Pet an animal','ცხოველის მოფერება'),touch?L('Pet','მოფერება'):'E'],[L('Inventory · double-click to brew or drink','ინვენტარი · ორჯერ დააწკაპუნე'),touch?L('Bag','ჩანთა'):'I'],[L('Gather fruit and tulips','მოკრიფე ხილი და ტიტები'),touch?L('Gather','მოკრეფა'):'F'],...(!touch?[[L('Call a sea turtle while swimming / dismount','ცურვისას კუს მოხმობა / ჩამოსვლა'),'E'],[L('Board / leave a fishing boat','ნავში ასვლა / ჩამოსვლა'),'E'],[L('Row and steer','ნიჩბები და მართვა'),'WASD'],[L('Jump overboard','წყალში გადახტომა'),'Space'],[L('Choose horse at a stable','ცხენის არჩევა საჯინიბოში'),'Y'],[L('Eagle · summon on foot / land','არწივი · მოხმობა / დაშვება'),'H'],[L('Fly / accelerate','ფრენა / აჩქარება'),'WASD / Shift'],[L('Saba · wait or follow','საბა · დარჩენა ან გაყოლა'),'L'],[L('Rear at a standstill','ცხენის ყალყზე დაყენება'),'B'],[L('Hang · move sideways · pull up','ჩამოკიდება · გადაადგილება · ასვლა'),'Hold G · A/D · Space']]:[]),[L('Vault off at a gallop','ჭენებისას გადმოხტომა'),touch?L('Sprint + Ride','სირბილი + ცხენი'):'Shift + E'],[L('Jump on foot or horseback','ფეხით ან ცხენით გადახტომა'),touch?L('Jump','ნახტომი'):'Space'],[L('Winter · vault, climb or jump','ზამთარი · აცოცება ან ნახტომი'),touch?L('Dodge','არიდება'):'Space'],[L('Free-run over roofs','სახურავებზე სირბილი'),touch?L('Push stick up','აწიე ჯოისტიკი'):'W + Shift'],[L('3D model','3D მოდელი'),touch?L('Pause menu','პაუზის მენიუ'):'V'],[L('Move','მოძრაობა'),touch?L('Left stick','ჯოისტიკი'):'W A S D'],[L('Turn camera','კამერის მობრუნება'),touch?L('Drag on the right','გაასრიალე თითი მარჯვნივ'):L('Move mouse or Q / C','მაუსი ან Q / C')],...(!touch?[[L('Face objective','მიზნისკენ გახედვა'),'Tab']]:[]),[L('Mount or dismount','ცხენზე შეჯდომა ან ჩამოსვლა'),touch?L('Ride','ცხენი'):'E'],[L('Talk to villagers','ესაუბრე მოსახლეს'),touch?L('Tap the prompt','შეეხე მინიშნებას'):'T'],...(!touch?[[L('Slow horse walk','ცხენით ნელი სიარული'),'Hold X'],[L('Sprint or gallop','სირბილი ან ჭენება'),'Shift']]:[]),[L('Sword / bare hands','ხმალი / ხელჩართული ბრძოლა'),touch?L('Hold Guard + tap Strike','გეჭიროს დაცვა და დააჭირე დარტყმას'):'U'],[L('Strike · hold for a combo','დარტყმა · გეჭიროს კომბოსთვის'),touch?L('Strike','დარტყმა'):'J / LMB'],[L('Forward thrust','წინ ჩხვლეტა'),touch?L('Forward + Strike','წინ + დარტყმა'):'W + J'],[L('Rising cut / returning cut','აღმავალი და უკუდარტყმა'),touch?L('Left or right + Strike','მარცხნივ ან მარჯვნივ + დარტყმა'):'A / D + J'],[L('Riposte after a perfect parry','ზუსტი მოგერიების შემდეგ კონტრშეტევა'),touch?L('Strike','დარტყმა'):'J'],[L('Guard and parry','დარტყმის მოგერიება'),touch?L('Guard','დაცვა'):L('Right click / K','მარჯვენა კლიკი / K')],[L('Dodge in combat','ბრძოლაში თავის არიდება'),touch?L('Roll','არიდება'):'Space'],[L('Heal','განკურნება'),touch?L('Heal','წამალი'):'R'],[L('Map / Pause','რუკა / პაუზა'),touch?'M / Ⅱ':'M / Esc']];
  if(typeof phoenix!=='undefined')rows.unshift(
   [L('Phoenix · transform / land','ფენიქსი · გარდასახვა / დაშვება'),touch?L('Hold Eagle / tap Land','დააჭირე არწივს / შეეხე დაშვებას'):'Z'],
   [L('Rise · descend · brake','ასვლა · ჩამოსვლა · მუხრუჭი'), 'Space · Ctrl / K · S'],
   [L('Solar Burst · dive · roll','აჩქარება · პიკირება · ბრუნი'), 'Shift · X · E']);
+ if(!touch&&globalThis.guardianChapter)rows.unshift([L('Guardian journal','მცველის დღიური'),'N'],[L('Next line / skip scene','შემდეგი ფრაზა / გამოტოვება'),'Enter / Esc']);
  if(typeof padGuide==="function")rows.unshift(...padGuide());
  rows.forEach(([a,b])=>row(a,b,back));
  const tip=L('Approach a gold marker to advance. Guard when a red diamond appears, then counter. Visit stone crosses for stronger strikes.','მიუახლოვდი ოქროს ნიშნულს. წითელ რომბზე დაიცავი თავი და შემდეგ შეუტიე. ქვის ჯვრები ხმალს აძლიერებს.');
@@ -272,7 +339,7 @@ function openPanel(name){
  row(L('Back','უკან'),'Esc',back);row(old?L('Play','თამაში'):L('Start over','თავიდან დაწყება'),'',()=>{if(old)location.href='siege.html';else story(0)})
  }else{
  if(touch&&name==='Settings')row(L('Touch layout','სენსორული მართვა'),L('Edit','შეცვლა'),()=>touchLayout.edit());
- for(let [a,k,values] of [[L('Language','ენა'),'ka',['English','ქართული']],[L('Sound','ხმა'),'sound'],[L('Music','მუსიკა'),'music'],[L('Dialogue','გახმოვანება'),'dub',['English','ქართული',L('Off','გამორთული')]],[L('Brightness','სიკაშკაშე'),'brightness',['84%','100%','117%','132%']],[L('Cinematic lighting','კინემატოგრაფიული განათება'),'cinema'],[L('Ambient occlusion','გარემოს დაჩრდილვა'),'ao'],[L('CPU fallback limits','CPU რეჟიმის ლიმიტები'),'adaptive'],[L('FPS counter','FPS მაჩვენებელი'),'fps'],[L('Difficulty','სირთულე'),'difficulty',L(['Story','Warrior','Legend'],['ამბავი','მეომარი','ლეგენდა'])]]){
+ for(let [a,k,values] of [[L('Language','ენა'),'ka',['English','ქართული']],[L('Sound','ხმა'),'sound'],[L('Music','მუსიკა'),'music'],[L('Voice language','გახმოვანება'),'dub',['English','ქართული',L('Off','გამორთული')]],[L('Brightness','სიკაშკაშე'),'brightness',['84%','100%','117%','132%']],[L('Cinematic lighting','კინემატოგრაფიული განათება'),'cinema'],[L('Ambient occlusion','გარემოს დაჩრდილვა'),'ao'],[L('CPU fallback limits','CPU რეჟიმის ლიმიტები'),'adaptive'],[L('FPS counter','FPS მაჩვენებელი'),'fps'],[L('Difficulty','სირთულე'),'difficulty',L(['Story','Warrior','Legend'],['ამბავი','მეომარი','ლეგენდა'])]]){
  let v=values||L(['Off','On'],['გამორთული','ჩართული']);const adjust=direction=>{
   opts[k]=v.length===2?!opts[k]:(opts[k]+direction+v.length)%v.length;
   if(k==='ka')labels();
@@ -280,12 +347,16 @@ function openPanel(name){
  };
  row(a,v[+opts[k]],adjust).adjust=adjust
  }}
+ if(name==='Settings')for(const [k,label] of [['dialogueGain',L('Voice volume','საუბრის ხმა')],['musicGain',L('Music volume','მუსიკის ხმა')],['fxGain',L('Effects volume','ეფექტების ხმა')]]){
+  const adjust=dir=>{opts[k]=((Math.round(opts[k]*4)+dir+5)%5)/4;soundMix();bell();openPanel(name)};
+  row(label,Math.round(opts[k]*100)+'%',adjust).adjust=adjust
+ }
  if(name==='Settings')row(L('Fullscreen','სრული ეკრანი'),'F',fullscreen);
  if(name==='Settings'&&lastMode==='title')row(L('Original game','ძველი თამაში'),L('The Siege','ალყა'),()=>{panelIndex=0;openPanel('legacy')});
  bindPanel()
 }
 function resume(){screen('play');$('backdrop').style.cssText='';last=performance.now()}
-function back(){if(mode==='title'&&typeof oathMenu!=='undefined'){oathMenu.back();return}if(mode==='panel'&&panel==='ending'){story(19);return}if(mode==='inspect'){if(inspectLast==='play')resume();else menu(inspectLast)}else if(mode==='panel')menu(lastMode);else if(mode==='pause'||mode==='map')resume();else if(mode==='play')menu('pause');else if(mode==='story')nextScene();else if(mode==='dead')menu()}
+function back(){if(globalThis.guardianChapter?.busy)return guardianChapter.skip();if(mode==='title'&&typeof oathMenu!=='undefined'){oathMenu.back();return}if(mode==='panel'&&panel==='ending'){story(19);return}if(mode==='inspect'){if(inspectLast==='play')resume();else menu(inspectLast)}else if(mode==='panel')menu(lastMode);else if(mode==='pause'||mode==='map')resume();else if(mode==='play')menu('pause');else if(mode==='story')nextScene();else if(mode==='dead')menu()}
 const scenes=()=>[
  ['cover',L('Level 1   ·   The Last Guardian','დონე 1   ·   უკანასკნელი მცველი'),L('Svaneti','სვანეთი')],
  ['home',L('Level 2   ·   The wounded stranger','დონე 2   ·   დაჭრილი უცნობი'),L('The Medallion','მედალიონი')],
@@ -306,6 +377,7 @@ function roadBearing(s){
  return Math.atan(.391*cos(.023*s)+.329*cos(.047*s))
 }
 function newJourney(){
+ globalThis.guardianChapter?.reset();
  saba=shot=null;fieldZoom=1;fieldHeight=0;sceneID=0;
  descent={time:0,loading:true,skip:false,spoke:false};
  $('scene').style.setProperty?.('--black',1);
@@ -322,10 +394,14 @@ function newJourney(){
   if(!ready){$('next').textContent=L('Reload to retry','განაახლე გვერდი');return}
   const s=ridgeStart,x=pathX(s),yaw=roadBearing(s);
   now=0;
+  globalThis.weatherManager?.resumeAt?.(null,true);
   start({region:2,camp:0,x:x-1.14*cos(yaw),s:s+1.14*sin(yaw),heading:yaw,
    mounted:false,found:[],potions:3,hp:100},true);
   Object.assign(horseState,{x,s,angle:-yaw,state:'waiting'});
   take.loading=false;
+  if(globalThis.guardianChapter){
+   guardianChapter.begin(take);return
+  }
   if(take.skip){finishDescent();return}
   $('next').innerHTML=L('Skip','გამოტოვება')+(touch?'':' <span class="key">Enter</span>');
   last=performance.now()
@@ -351,7 +427,7 @@ function stepDescent(dt){
  const take=descent;
  if(take.loading)return;
  const p=player,h=horseState,t=take.time=Math.min(take.time+dt,descentDuration);
- if(!take.spoke&&t>=3.5){take.spoke=true;say(0)}
+ if(!p.guardian&&!take.spoke&&t>=3.5){take.spoke=true;say(0)}
  if(!p.mounted&&t>=saddleCue){
   if(!h.transition)startMount(p,h,-1);
   mountTick(Math.min(dt,t-saddleCue),p,h)
@@ -638,11 +714,13 @@ function filmActor(a,x,s,angle){
 }
 function beginFilm(i,text){
  const dub=opts.dub===1||opts.dub===2&&opts.ka?1:0;
- const env=storyCues[i]?.[dub];
+ // IDs 20–30 in the older voice bank belong to villagers.
+ const audioKey=i>=20?winterAudioKey(i):null;
+ const env=audioKey?(typeof journeySpeech!=='undefined'&&journeySpeech[audioKey]?.[dub]):storyCues[i]?.[dub];
  const mounted=i===6&&player.mounted;
  const lead=mounted?3.55:i===6?1.96:i===3?1.78:i===4||i===5?.38:1.48;
  const duration=env?env.length/20:clamp(text.length/14,4.6,11);
- const q=film={id:i,time:0,lead,duration,env,length:lead+duration+(i===6?1.7:i===4?.46:.89),mounted};
+ const q=film={id:i,time:0,lead,duration,env,audioKey,length:lead+duration+(i===6?1.7:i===4?.46:.89),mounted};
  const anchor=i>=25?frostGoals[i-25]:i>=20?winterGoals[i-20]:i>=11?stages[i-6]:site(sceneStops[i]);
  const king=i===11||i===16;
  const npc=i===13||i===14?visitors.find(a=>a.model===(i===13?'Dali':'Fisherman')):i>=25?crownPeople[castIndex[i]]:null;
@@ -860,8 +938,19 @@ function filmFrame(elapsed){
   q.time+=dt;now+=dt;
   if(q.id===6)guardianStep(q,dt,false);
   if(!q.said&&q.time>=q.lead){
-   q.said=true;if(q.env)say(q.id);else bell(q.id===24?784:392)
+   q.said=true;
+   if(q.env&&q.audioKey)q.sample=playLine(q.audioKey,'journey');
+   else if(q.env){say(q.id);q.sample=voice}
+   else bell(q.id===24?784:392)
   }
+ }
+ // Allow an in-flight recording to finish after a slow start. Bound a
+ // stalled download so loss of connectivity cannot strand the player.
+ if(q.time>=q.length&&q.id!==29&&q.sample&&q.sample===voice&&!voice.ended&&!voice.error){
+  if(voice.currentTime>(q.lastHeard||0))q.audioWait=0;
+  else q.audioWait=(q.audioWait||0)+elapsed;
+  q.lastHeard=voice.currentTime;
+  if(q.audioWait<4)q.time=q.length-.001
  }
  if(q.time>=q.length&&q.id!==29){nextScene();if(mode==='play')paintWorld(dt);return}
  directActors(q,elapsed);
@@ -890,6 +979,7 @@ function story(i){
  }
 }
 function nextScene(choice){
+ if(globalThis.guardianChapter?.busy)return guardianChapter.advance();
  if(mode!=='story')return;silence();if(sceneID===29)player.vow=choice==='watch'?'watch':'river';
  if(sceneID===0)return finishDescent();
  if(encounter)return finishEncounter();
@@ -897,7 +987,7 @@ function nextScene(choice){
  if(film)releaseFilm();
  if([3,4].includes(sceneID))story(sceneID+1);
  else if(sceneID===19){chooseEnding();return}
- else{resume();if(sceneID===6){checkpoint();engage(foe?[foe]:null)}else{aim();if(sceneID===8)announce(L('Find the king at Ksani','იპოვე მეფე ქსანში'),4);checkpoint()}}
+ else{resume();if(sceneID===6){checkpoint();engage(foe?[foe]:null)}else{aim();if(sceneID===8)announce(L('Meet the King in Sector 3','შეხვდი მეფეს მესამე სექტორში'),4);checkpoint()}}
 }
 function chooseEnding(){
  panel='ending';screen('panel');lastMode='story';$('panel').querySelector('h2').textContent=L('The Fate of Georgia','საქართველოს ბედი');let c=$('content');c.innerHTML='';
@@ -906,10 +996,15 @@ function chooseEnding(){
  c.querySelector('button')?.focus()
 }
 function checkpoint(pendingScene=null){
- if(descent||encounter||film||combat||!player||player.hp<=0||player.eagle||player.launch||player.dive||player.tavern||(player.mireTime&&pendingScene===null)||offshore?.motion||player.flight||player.traverse||(rideTransition&&pendingScene===null))return;
+ if(player?.bout)return;
+ if(globalThis.guardianChapter?.busy||descent||encounter||film||combat||!player||player.hp<=0||player.eagle||player.launch||player.dive||(player.tavern&&!globalThis.guardianChapter?.doorSave)||(player.mireTime&&pendingScene===null)||offshore?.motion||player.flight||player.traverse||(rideTransition&&pendingScene===null))return;
  let {x,s,hp,mounted}=player;
  const waiting=saba?.wait&&!saba.flight&&saba.mountBlend==null?{x:saba.x,s:saba.s,angle:saba.angle,mounted:!!saba.mounted}:null;
- let data={region:2,sabaWait:!!saba?.wait,waiting,crown:player.crown||0,vow:player.vow||null,coat:player.coat||0,winter:player.winter||0,roof:player.roof?.id||null,runner:!!player.runner,hunt:player.hunt,herb:player.herb,endurance:player.endurance,camp,x,s,hp,mounted,found:found.slice(),potions,heading,rideAngle:mounted?player.angle:null,pendingScene,ending:player.ending||null};
+ let data={region:2,gonio:1,unarmed:!!player.unarmed,sabaWait:!!saba?.wait,waiting,crown:player.crown||0,vow:player.vow||null,coat:player.coat||0,winter:player.winter||0,roof:player.roof?.id||null,runner:!!player.runner,hunt:player.hunt,herb:player.herb,endurance:player.endurance,camp,x,s,hp,mounted,found:found.slice(),potions,heading,rideAngle:mounted?player.angle:null,pendingScene,ending:player.ending||null};
+ if(player.thorns)data.thorns={...player.thorns};
+ if(player.hollow)data.hollow={...player.hollow};
+ if(player.guardian){data.guardian=guardianChapter.snapshot();if(player.tavern)data.heading=player.tavern.returnYaw}
+ if(globalThis.weatherManager?.snapshot)data.sky=weatherManager.snapshot();
  data.meteorWait=Math.max(0,meteorWait);
  if(satchel)data.inventory=satchel.snapshot();
  if(typeof treasure!=='undefined')data.treasure=treasure.snapshot();
@@ -922,9 +1017,9 @@ function checkpoint(pendingScene=null){
  autosave=5;
  return written
 }
-function level(){return inCrown()?Math.min(23,16+player.crown):winterActive()?15:Math.min(camp+1,14)}
+function level(){if(globalThis.guardianChapter?.active)return player.guardian.complete?2:1;if(camp===1&&player?.guardian?.river?.complete)return 3;if(player?.guardian?.complete&&camp===0&&!inCrown()&&!winterActive())return 2;return inCrown()?Math.min(23,16+player.crown):winterActive()?15:Math.min(camp+1,14)}
 function syncCompanion(){
- if(level()<4){saba=null;companionMount=null;shot=null;return}
+ if(globalThis.guardianChapter?.active?!guardianChapter.friend:level()<4&&!player?.guardian?.river?.complete){saba=null;companionMount=null;shot=null;return}
  if(!saba){
   const r=player.mounted?.71:.46,obs=obstaclesNear(player.x,player.s,5);
   let spawn;
@@ -936,10 +1031,21 @@ function syncCompanion(){
  }
 }
 function start(data,opening=false){
+ if(player?.bout){chidaoba.hide();chidaoba.reset()}
  if(typeof villageCats!=='undefined')villageCats.reset();
  encounter=null;film=null;
  if(concert)finishCampfire();
  silence();if(!ready){let request=++launchRequest;$('next').textContent=L('Loading…','იტვირთება…');worldReady.then(()=>{if(ready&&request===launchRequest)start(data)}).catch(e=>{console.error(e);$('next').textContent=L('Reload to retry','განაახლე გვერდი')});return}
+ if(!data.gonio&&data.region){
+  const relocate=p=>p&&Math.abs(p.x+104)<31&&p.s>51&&p.s<109?{...p,x:p.x-228,s:p.s+(p.s>81?41:28)}:p;
+  data={...relocate(data),waiting:relocate(data.waiting)};
+  if(data.x> -365&&data.x< -250&&data.s>15&&data.s<200&&!gonioDeck(data.x,data.s)&&!data.coastTrip)Object.assign(data,{x:-239,s:108});
+ }
+ if(typeof closedGonio==='function'){
+  if(closedGonio(data.x,data.s))data={...data,x:-332,s:118,heading:Math.PI,mounted:false};
+  if(data.waiting&&closedGonio(data.waiting.x,data.waiting.s))data={...data,waiting:{...data.waiting,x:-334,s:117}}
+ }
+ if(!opening&&data.sky)globalThis.weatherManager?.resumeAt?.(data.sky);
  if(!data.region&&data.s){
  let old=[-12,0,37,84,148,201,230,239],next=[-48,0,58,198,377,520,670,720],i=clamp(old.findIndex(v=>v>=data.s),1,7);
  let s=next[i-1]+(next[i]-next[i-1])*(data.s-old[i-1])/(old[i]-old[i-1]);
@@ -949,15 +1055,17 @@ function start(data,opening=false){
  $('hud').classList.toggle('inn',false);offshore=null;voyage=null;
  if(typeof riverTour!=='undefined'){riverTour.reset();$('leaveBoat').style.display=''}
  $('hud').classList.toggle('boating',false);
- waypoint=typeof navTarget==='function'?storage.get(crownSlot?'crownPin':winterSlot?'winterPin':'waypoint',null):null;camp=clamp(data.camp||0,0,14);found=data.found.slice();potions=data.potions;combat=false;shake=combo=surge=0;burst.length=0;shot=null;heading=data.heading||0;
- player=Object.assign(actor('ediseu'),{x:data.x,s:data.s,lastSwing:-10,hp:data.hp,stamina:100,angle:-heading,mounted:data.mounted??true,cooldown:0,immune:0});
+ waypoint=typeof navTarget==='function'?storage.get(crownSlot?'crownPin':winterSlot?'winterPin':'waypoint',null):null;
+ if(waypoint&&typeof closedGonio==='function'&&closedGonio(waypoint.x,waypoint.s)){waypoint={...stages[5]};storage.set('waypoint',waypoint)}
+ camp=clamp(data.camp||0,0,14);found=data.found.slice();potions=data.potions;combat=false;shake=combo=surge=0;burst.length=0;shot=null;heading=data.heading||0;
+ player=Object.assign(actor('ediseu'),{x:data.x,s:data.s,unarmed:data.unarmed===true,lastSwing:-10,hp:data.hp,stamina:100,angle:-heading,mounted:data.mounted??true,cooldown:0,immune:0});
  // Old saves could place a horse in the throne room. Keep the rider's position.
  if(player.mounted&&(inSnowHome(player)||inCottage(player)||palaceGround(player.x,player.s)))player.mounted=false;
  // Older checkpoints can be inside the new, wider foundations.
  const radius=player.mounted?.72:.43;
  const onWatch=!player.mounted&&roofs.some(b=>b.kind==='mosini'&&data.roof===b.id&&onRoof(b,player.x,player.s));
- const inNewLand=typeof wildlands!=='undefined'&&(wildlands.inValley(player.x,player.s)||wildlands.inGold(player.x,player.s));
- if(!onWatch&&localWalls(player.x,player.s).some(b=>(b.home||b.wildland)&&Math.abs(b.x-player.x)<b.w/2+radius&&Math.abs(b.s-player.s)<b.d/2+radius)){
+ const inNewLand=[4,9].includes(sector(player.x,player.s))||typeof wildlands!=='undefined'&&(wildlands.inValley(player.x,player.s)||wildlands.inGold(player.x,player.s));
+ if(!onWatch&&localWalls(player.x,player.s).some(b=>(b.home||b.wildland||gonioDeck(player.x,player.s))&&Math.abs(b.x-player.x)<b.w/2+radius&&Math.abs(b.s-player.s)<b.d/2+radius)){
   const safe=safeSpot(player,radius,inNewLand?24:9);
   if(safe)Object.assign(player,safe)
  }
@@ -970,6 +1078,9 @@ function start(data,opening=false){
  player.vow=['watch','river'].includes(data.vow)?data.vow:null;
  player.coat=Number.isInteger(data.coat)?clamp(data.coat,0,3):0;
  player.runner=!!data.runner;restoreRoof(player,data.roof);
+ if(data.thorns)player.thorns={...data.thorns};
+ if(data.hollow)player.hollow={...data.hollow};
+ globalThis.guardianChapter?.restore(data.guardian);
  saba=null;syncCompanion();
  if(saba&&data.sabaWait){
   saba.wait=true;
@@ -987,6 +1098,7 @@ function start(data,opening=false){
  if(typeof household!=='undefined')household.reset(data.polarFamily);
  if(isleAt(player.x,player.s))Object.assign(horseState,shoreSpot(player));crownReset();restoreCoast(data);
  if(opening)return;
+ if(globalThis.guardianChapter?.active){resume();guardianChapter.loaded();return}
  if(inCrown()&&player.crown>0&&data.pendingScene===24+player.crown){story(data.pendingScene);return}
  if(winterActive()&&player.winter>0&&data.pendingScene===19+player.winter){story(data.pendingScene);return}
  if([[],[1,watchScene],[2],[3,4,5,6],[7],[8],[11],[12],[13],[14],[15],[16],[17],[18],[19]][camp]?.includes(data.pendingScene)){story(data.pendingScene);return}
@@ -1012,7 +1124,7 @@ function engage(staged=null){
  combat=true;player.dodge=player.attack=0;
  enemies=staged||makeOpponents();
  if(!staged&&distance(player,stageGoal())<3)player.s-=4;
- aim();soundMix();tone(86,1,.4,'triangle',33);if(!boss&&!winterActive())say(10,true)
+ aim();soundMix();tone(86,1,.4,'triangle',33);if(!staged?.[0]?.nightBoss&&!boss&&!winterActive()&&!(camp===1&&player.guardian?.river?.complete))say(10,true)
 }
 function nearest(){let best,range=Infinity;for(const a of enemies)if(a.hp>0){let d=distance(player,a);if(d<range){best=a;range=d}}return best}
 let waypoint=null;
@@ -1022,7 +1134,14 @@ function aim(){
  if(o)heading=Math.atan2(o.x-player.x,o.s-player.s)
 }
 function action(k){
+ if(mode==='play'&&player?.bout){chidaoba.control(k);return}
+ if(mode==='play'&&k==='KeyE'&&player&&typeof chidaoba!=='undefined'&&chidaoba.enter(player))return;
+ if(k==='KeyE'&&mode==='play'&&typeof blackthorn!=='undefined'&&blackthorn.inside(player)){
+  if(wakePlayer()||blackthorn.use())return
+ }
+ if(mode==="play"&&globalThis.guardianChapter?.action(k))return;
  if(wakePlayer())return;
+ if(mode==='play'&&k==='KeyE'&&typeof riverfolk!=='undefined'&&riverfolk.use(player))return;
  if(mode==='play'&&player?.dive)return;
  if(mode==='play'&&player?.eagle?.phoenix){
   if(k==='KeyH'||k==='KeyZ')callEagle(player);
@@ -1083,6 +1202,11 @@ function action(k){
  if(p.rear>0)return;
  if(k==='KeyT'&&(crownAction()||winterAction()))return;
  if(p.traverse)return;
+ if(k==='KeyU'&&!p.mounted&&!p.dodge&&!p.tavern&&!p.freshWater){
+  if(p.attack)p.switchStyle=!p.switchStyle;
+  else changeStyle(p);
+  return
+ }
  if(k==='KeyE'&&p.roof){announce(L('Climb down before calling your horse','ჯერ სახურავიდან ჩამოდი'));return}
  if(k==='Space'&&!p.mounted&&!combat&&useMosiniLadder(p))return;
  if(k==='Space'&&p.mounted){riderJump();return}
@@ -1113,23 +1237,41 @@ const swordMoves=[
  [.39,10,.29,.51,'sword-point',1.19]
 ];
 const cutOrder=[0,3,2,1,4,5],pointOrder=[3,0,2,5,4,1];
+// A jab, rear cross, compact left hook, and a rising counter. Like cuts,
+// duration, energy, reach and facing use the contact clock below.
+const fistMoves=[[.34,7,-1.16,.48],[.4,9,-1.06,.42],[.49,11,-1.16,.18],[.39,8,-1.09,.37]];
+function changeStyle(p){
+ p.unarmed=!p.unarmed;p.switchStyle=false;
+ p.lastSwing=-10;p.queueCut=p.counterUntil=0;
+ p.bladeRest=4;p.fistReady=p.unarmed?.14:0;
+ announce(p.unarmed?L('Bare hands','ხელჩართული ბრძოლა'):L('Sword','ხმალი'),1.25)
+}
+function fistSound(strong=false){
+ noise(.115,strong?.37:.26,strong?610:850);tone(strong?125:166,.115,.14,'sine',51)
+}
 function strike(buffer=false){
  const p=player;
- if(p.mounted||rideTransition||p.traverse||p.flight||p.dodge>0||p.guard)return;
+ if(p.mounted||rideTransition||p.traverse||p.flight||p.dodge>0||p.guard||p.eagle||p.launch||p.bout)return;
+ if(p.unarmed&&(p.stow??.64)<.64){
+  if(buffer)p.queueCut=now+.35;
+  return
+ }
  if(p.attack>0){
   if(buffer&&p.attack<=.145)p.queueCut=now+.18;
   return
  }
- const chain=now-p.lastSwing<1.01,idx=chain?(combo+1)%6:0;
+ const chain=now-p.lastSwing<1.01,idx=chain?(combo+1)%(p.unarmed?3:6):0;
  if(!chain)p.leadThrust=!!(keys.KeyW||keys.ArrowUp||stickY>.44);
  const riposte=p.counterUntil>now;
  let moveId=(p.leadThrust?pointOrder:cutOrder)[idx];
  if(!chain&&(keys.KeyA||keys.ArrowLeft||stickX<-.45))moveId=4;
  if(!chain&&(keys.KeyD||keys.ArrowRight||stickX>.45))moveId=5;
  if(riposte)moveId=6;
- const spec=swordMoves[moveId];
+ if(p.unarmed)moveId=riposte?3:idx;
+ const spec=(p.unarmed?fistMoves:swordMoves)[moveId];
  if(p.stamina<spec[1])return;
  p.drawFrom=p.stow??.64;p.bladeRest=0;
+ if(p.unarmed){p.stow=.64;p.fistReady=1}
  p.attack=p.cutDuration=spec[0];p.stamina-=spec[1];p.struck=false;
  p.queueCut=p.counterUntil=0;p.cutSound=false;
  combo=idx;p.combo=moveId;p.lastSwing=now
@@ -1138,7 +1280,9 @@ function bladeBeat(p){
  if(!p.attack||p.struck)return false;
  const phase=1-p.attack/(p.cutDuration||.49),spec=swordMoves[p.combo]||swordMoves[0];
  if(!p.cutSound&&phase>=.26){
-  effect(spec[4],.73,spec[5],p.combo===5?.16:-.12);p.cutSound=true
+  if(p.unarmed)noise(.09,.085,1220);
+  else effect(spec[4],.73,spec[5],p.combo===5?.16:-.12);
+  p.cutSound=true
  }
  return phase>=.45
 }
@@ -1170,16 +1314,19 @@ function advanceSparks(dt){
 }
 function hit(a,d){
  if(a.immortal)return;
- let p=player,spec=swordMoves[p.combo]||swordMoves[0];
+ let p=player,spec=(p.unarmed?fistMoves:swordMoves)[p.combo]||swordMoves[0];
  if(p.struck||!freeLine(p,a,.03)||d>(a.boss?3.91:2.96)+spec[2])return;
  if(d>.65&&((a.s-p.s)*cos(p.angle)-(a.x-p.x)*sin(p.angle))<d*spec[3])return;
- let power=(p.combo===2?45:p.combo===6?36:28)+found.length*6;
+ let power=(p.combo===2?45:p.combo===6?36:28)+found.length*6+(player.guardian?.seals?5:0);
+ if(p.unarmed)power=[16,21,29,33][p.combo];
+ if(a.keeper)return guardianChapter.hit(a,power);
  if(a.boss&&a.wind>0&&opts.difficulty>0){power=Math.floor(power*.2);bell(1230);announce(L('Guard or dodge','დაიცავი თავი ან აირიდე'),.65)}
  if(a.stunned>0)power+=20;
  a.hp-=power;a.hurt=.23;shake=.065;
- let kb=a.boss?.16:.48;move(a,kb*(a.x-p.x)/Math.max(.4,d),kb*(a.s-p.s)/Math.max(.4,d));
+ let kb=p.unarmed?(p.combo<2?.065:.21):a.boss?.16:.48;move(a,kb*(a.x-p.x)/Math.max(.4,d),kb*(a.s-p.s)/Math.max(.4,d));
  if(!a.boss&&p.combo===2)a.wind=0;
- effect('sword-mail',.82,p.combo===2?.8:1+.03*(p.combo||0));sparksAt(a);
+ if(p.unarmed){fistSound(p.combo>=2);p.struck=true}
+ else{effect('sword-mail',.82,p.combo===2?.8:1+.03*(p.combo||0));sparksAt(a)}
  if(a.hp<=0){p.hp=Math.min(100,p.hp+9);a.wind=0}
 }
 // A short click spans at least one simulation frame. A held mouse button
@@ -1199,9 +1346,9 @@ function enemyHit(a,d){
  let p=player;if(!freeLine(a,p,.03)||d>(a.boss?4.55:2.52)||p.immune>0)return;
  if(p.guard&&p.stamina>=8&&now-p.guardStart<=.21){
   p.guardStart=-1;p.stamina=Math.min(100,p.stamina+10);a.stunned=1.85;a.hurt=.27;p.immune=.48;shake=.065;
-  p.counterUntil=now+1.05;sparksAt(a);effect('sword-parry',.82);announce(L('Perfect parry · Strike now','ზუსტი მოგერიება · შეუტიე'),1.25);return
+  p.counterUntil=now+1.05;if(p.unarmed)fistSound();else{sparksAt(a);effect('sword-parry',.82)}announce(L('Perfect parry · Strike now','ზუსტი მოგერიება · შეუტიე'),1.25);return
  }
- if(p.guard&&p.stamina>=8){p.stamina-=8;effect('sword-block',.78);sparksAt(p);a.cooldown+=.68;a.stunned=1.1;p.immune=.29;shake=.036;announce(L('Counter now','ახლა შეუტიე'),.85);return}
+ if(p.guard&&p.stamina>=8){p.stamina-=8;if(p.unarmed)fistSound();else{effect('sword-block',.78);sparksAt(p)}a.cooldown+=.68;a.stunned=1.1;p.immune=.29;shake=.036;announce(L('Counter now','ახლა შეუტიე'),.85);return}
  if(!a.boss)effect('sword-mail',.58,.84);
  p.hp-=(a.boss?26:14)*[.48,1,1.52][opts.difficulty];p.hurt=.41;p.immune=.59;shake=.123;noise(.4,.54,740);tone(115,.28,.23,'sawtooth',39);
  if(p.hp<=0){p.hp=0;menu('dead');tone(123,.93,.3,'triangle',48)}
@@ -1211,10 +1358,11 @@ function move(p,x,z){
  let ox=p.x,os=p.s;p.x=clamp(p.x+x,worldEdge.minX,worldEdge.maxX);p.s=clamp(p.s+z,worldEdge.minS,worldEdge.maxS);
  const steed=p.mounted||p===horseState||p===companionMount;
  resolveBarriers(p,ox,os);
- if(combat&&p===player){let c=stageGoal(),d=distance(p,c);if(d>14){p.x=c.x+(p.x-c.x)*14/d;p.s=c.s+(p.s-c.s)*14/d}}
+ if(combat&&p===player&&!globalThis.guardianChapter?.fighting){let c=stageGoal(),d=distance(p,c);if(d>14){p.x=c.x+(p.x-c.x)*14/d;p.s=c.s+(p.s-c.s)*14/d}}
  nearby(p.x,p.s,7,b=>{if(!b.hit||Math.abs(b.s-p.s)>6||Math.abs(b.x-p.x)>6)return;
  let d=distance(p,b),r=b.hit+(p.mounted||p===horseState||p===companionMount?.61:.37);if(d===0)p.x+=r;else if(d<r){p.x=b.x+(p.x-b.x)*r/d;p.s=b.s+(p.s-b.s)*r/d}});
  resolveBarriers(p,ox,os)
+
  // Deflect side-on approaches without pushing either horse through a wall.
  if(p===player&&p.mounted&&saba?.mounted&&!saba.flight&&distance(p,saba)<1.46){
   let gap=distance(p,saba),limit=Math.min(1.46,Math.hypot(ox-saba.x,os-saba.s));
@@ -1447,7 +1595,7 @@ function follow(dt,target){
  a.aimYaw=clamp(Math.atan2(sin(Math.atan2(a.x-target.x,target.s-a.s)-a.angle),cos(Math.atan2(a.x-target.x,target.s-a.s)-a.angle)),-1.18,1.18);
  a.drawing=a.shot<=.68&&freeLine(a,target,.06);
  if(a.shot<=0&&a.drawing){
- a.drawing=false;a.shot=a.mounted?3.65:4.3;shot=arrowShot;shot.life=.26;shot.target=target;tone(420,.23,.08,'triangle',100);target.hp=Math.max(1,target.hp-9)
+ a.drawing=false;a.shot=a.mounted?3.65:4.3;shot=arrowShot;shot.life=.26;shot.target=target;tone(420,.23,.08,'triangle',100);if(!target.keeper)target.hp=Math.max(1,target.hp-9)
  }}
 let lastDraw=0,ambientDebt=0;
 // Exposure belongs to a single uninterrupted visit, counted in game
@@ -1484,6 +1632,11 @@ function mireTick(p,dt){
 const heroTimers=['attack','hurt','immune','cooldown','dodge'],noMotion=[0,0];
 const markerReach=[4.7,11,5,12,5];
 function update(dt,draw=true,elapsed=dt,frameDt=dt){
+ if(player?.bout){
+  now+=dt;chidaoba.tick(dt);
+  if(draw&&player.bout){chidaoba.render(frameDt);lastDraw=now}
+  return
+ }
  // Suspend world simulation, quest timers and controls for both directions.
  const resting=!!concert;
  if(typeof household!=='undefined'&&player.s>1040&&player.x<=304)household.tick(elapsed);
@@ -1541,7 +1694,13 @@ function update(dt,draw=true,elapsed=dt,frameDt=dt){
  for(const k of heroTimers)p[k]=Math.max(0,p[k]-dt);
  // The draw finishes during wind-up, before the first damage frame.
  // Hold through a combo, then return the point to the scabbard.
- if(p.mounted)p.stow=.64;
+ if(!p.attack&&p.switchStyle)changeStyle(p);
+ if(p.mounted||p.traverse)p.stow=.64;
+ else if(p.unarmed){
+  p.stow=Math.min(.64,(p.stow??.64)+dt*3.6);
+  const ready=p.attack||guardInput()||combat||now-p.lastSwing<2.15;
+  p.fistReady=clamp((p.fistReady||0)+dt*(ready?9:-4),0,1)
+ }
  else if(p.attack>0){p.bladeRest=0;p.stow=drawBlade((p.cutDuration||.49)-p.attack,p.drawFrom)}
  else if(guardInput()&&(combat||p.spirit)&&!rideTransition&&!p.dodge&&!p.traverse){
   p.bladeRest=0;p.stow=Math.max(0,(p.stow??.64)-dt*4.9)
@@ -1567,6 +1726,7 @@ function update(dt,draw=true,elapsed=dt,frameDt=dt){
   if(p.tired||p.reinBrake||keys.KeyX)dash=false
  }else p.pullHeld=p.reinBrake=false;
  let vel=p.mounted?dash?gallopSpeed:keys.KeyX?2.3:6.3:combat?3.1:2.06;
+ if(p.mounted&&p.x>1172&&p.x<1204&&p.s>508&&p.s<526)vel=Math.min(vel,5.8);
  if(!combat&&!ridingLocked&&onFoot(p)&&(x||z))vel=runningPace(p,dash,dt);
  else{
   p.runDrive=p.driveRate=0;
@@ -1618,11 +1778,11 @@ function update(dt,draw=true,elapsed=dt,frameDt=dt){
  let covered=mountStep+Math.hypot(p.x-oldX,p.s-oldS);
  p.speed=covered/dt;
  urgeHorse(p,dash&&!ridingLocked&&!airborne);
- p.endurance=clamp(p.endurance+dt*(p.mounted&&dash&&p.speed>7?-3.4:p.mounted&&p.speed>4?4:12),0,100);
+ p.endurance=clamp(p.endurance+dt*(p.mounted&&dash&&p.speed>7?-100/fullGallopSeconds:p.mounted&&p.speed>4?4:12),0,100);
  if(!p.tired&&p.endurance<=.01){p.tired=true;effect('snort',.5);announce(L('Horse winded · Slow down','ცხენი დაიღალა · შეანელე'))}
  p.odometer=(p.odometer||0)+covered;
  if(combat&&target&&d<6.8)face(p,target.x-p.x,target.s-p.s,dt);else if(!p.mounted&&!airborne&&!p.traverse&&(x||z))face(p,x,z,dt);
- if(ambientDt){lifeTick(ambientDt);swingDoors(ambientDt);trailConversation(ambientDt)}
+ if(ambientDt){lifeTick(ambientDt);swingDoors(ambientDt);if(!globalThis.guardianChapter?.active)trailConversation(ambientDt)}
  if(typeof headwaters!=='undefined')headwaters.tick(p,dt);
  if(!p.freshWater&&advanceWalk(p,covered,dt)&&p.speed>1&&!rideTransition&&!p.dodge)bootStep(p,1)
  if(!combat&&!p.flight&&!rideTransition&&p.traverse?.kind!=='hop'){
@@ -1632,17 +1792,23 @@ function update(dt,draw=true,elapsed=dt,frameDt=dt){
  // Keep the last safe checkpoint while crossing poisonous ground.
  if(!p.mireTime&&(autosave-=dt)<0)checkpoint();
  if(p.rally&&(!saba||saba.wait||distance(p,p.rally.goal)>13||now-p.rally.since>6.1))delete p.rally;
+ if(globalThis.guardianChapter?.active){if(guardianChapter.tick(dt))return}else{
  if(frostTrigger()||winterTrigger())return;
  if(camp>=5&&camp<=13&&distance(p,stages[camp])<(camp===5?3.3:6)&&!waitForSaba(stages[camp])){
  if(camp===10||camp===12){engage();return}
  let old=camp++;p.hp=Math.min(100,p.hp+18);potions++;story(old+6);return
  }
  if(camp<5&&distance(p,stages[camp])<markerReach[camp]&&!waitForSaba(stages[camp])){
- if(camp===1){story(watchScene);return}
- else if(camp===3){story(6);return}
+ if(camp===1){if(p.guardian?.river?.complete)engage();else story(watchScene);return}
+ else if(camp===3){
+  if(p.guardian?.seals){camp=4;aim();checkpoint();announce(L('The hollow is quiet. Follow the road to Gonio.','ხეობაში სიჩუმეა. გაჰყევი გზას გონიოსკენ.'));return}
+  story(6);return
+ }
+ else if(camp===2&&p.guardian?.met){camp=3;syncCompanion();aim();checkpoint();announce(L('Saba rejoins you on the forest road.','საბა ტყის გზაზე გიერთდება.'));return}
  else{let i=[1,0,3,0,8][camp++];syncCompanion();story(i);return}
  }}
- target=nearest();follow(dt,target);
+ }
+ target=nearest();if(!target?.keeper)follow(dt,target);
  const contact=bladeBeat(p);
  for(let a of enemies){
  if(!a.root.visible)continue;
@@ -1650,6 +1816,8 @@ function update(dt,draw=true,elapsed=dt,frameDt=dt){
  let r=distance(a,p);
  a.hurt=Math.max(0,a.hurt-dt);a.attack=Math.max(0,a.attack-dt);
  if(combat){
+ if(a.nightBoss&&blackthorn.tick(dt,a))return;
+ if(a.keeper){guardianChapter.fight(a,dt,contact);if(mode!=="play")return;continue}
  if(a.frost){frostAttack(a,dt);if(mode!=='play')return}
  a.stunned=Math.max(0,a.stunned-dt);a.cooldown=Math.max(0,a.cooldown-dt);face(a,p.x-a.x,p.s-a.s,dt);
  a.speed=0;
@@ -1671,46 +1839,74 @@ function update(dt,draw=true,elapsed=dt,frameDt=dt){
  if(contact)p.struck=true;
  if(mode!=='play')return;
  if(combat&&!enemies.some(a=>a.hp>0)){
+ if(enemies[0]?.nightBoss)return blackthorn.finish(enemies[0]);
+ if(globalThis.guardianChapter?.fighting)return guardianChapter.won();
  combat=false;
  if(winterActive()){p.attack=0;p.hp=Math.min(100,p.hp+32);p.stamina=100;soundMix();if(inCrown())frostAdvance();else advanceWinter();return}
  camp++;p.attack=0;p.hp=Math.min(100,p.hp+32);p.stamina=100;aim();bell(440);soundMix();
+ if(camp===2&&p.guardian?.river?.complete){camp=4;syncCompanion();aim();checkpoint();return}
  story(camp===2?2:camp===4?7:camp===11?16:18);return
  }
  surge+=((combat?1:0)-surge)*Math.min(1,dt*4);shake*=Math.exp(-10*dt);if(shake<.00001)shake=0;if(surge<.00001)surge=0;
  if(draw){paintWorld(clamp(now-lastDraw,.001,.05));lastDraw=now;hud(nearest())}
 }
-function objective(){return nearest()||(inCrown()?crownGoal():winterActive()?winterGoal():stages[camp]||stones.find((_,i)=>!found.includes(i)))}
+function objective(){if((ringVisit||parkourVisit)&&!combat)return null;if(wildlifeVisit&&!combat)return null;if((nightVisit==='highland'||nightVisit==='snowroad')&&!combat&&Math.hypot(player.x+65,player.s-939)<179)return null;if(fortVisit&&!combat&&Math.hypot(player.x+313,player.s-264)<127)return null;if(!combat&&typeof blackthorn!=='undefined'&&blackthorn.inside(player))return blackthorn.goal();if(valleyVisit&&!combat&&sector(player.x,player.s)===4)return null;return nearest()||globalThis.guardianChapter?.goal()||(inCrown()?crownGoal():winterActive()?winterGoal():stages[camp]||stones.find((_,i)=>!found.includes(i)))}
 function goalText(){
+ if(ringVisit&&!combat)return L('Wrestle Givi in the circle','შეეჭიდე გივის წრეში');
+ if(parkourVisit&&!combat)return player.runner?L('Course complete','გზა დასრულებულია'):L('Reach the last rooftop','მიაღწიე ბოლო სახურავს');
+ if(wildlifeVisit&&!combat)return player.wildlifeView?L('Walk to leave the viewing spot','გასასვლელად გაიარე'):L('Explore the wilds','გამოიკვლიე ბუნება');
+ if((nightVisit==='highland'||nightVisit==='snowroad')&&!combat&&Math.hypot(player.x+65,player.s-939)<179)return L('Explore Highland Crown','დაათვალიერე მთის გვირგვინი');
+ if(fortVisit&&!combat&&Math.hypot(player.x+313,player.s-264)<127)return L('Explore Tsikhisdziri Fortress','დაათვალიერე ციხისძირის ციხე');
+ if(typeof blackthorn!=='undefined'&&blackthorn.inside(player))return blackthorn.task();
+ if(valleyVisit&&!combat&&sector(player.x,player.s)===4)return L('Explore the valley','გამოიკვლიე ხეობა');
+ if(globalThis.guardianChapter?.active)return guardianChapter.task();
+ if(player?.guardian?.river?.complete&&camp===1&&!combat)return L('Follow the copper map to the watchtower','სპილენძის რუკით საგუშაგოსკენ წადი');
+ if(player?.guardian?.complete&&camp===3&&!combat&&!winterActive()&&!inCrown())return L('Follow the road through the hollow','გაჰყევი გზას ხეობაში');
  if(player?.rally)return L('Wait for Saba','დაელოდე საბას');
  if(player?.spirit)return L('Tkashmafa is immortal · Escape the mist','ტყაშმაფა უკვდავია · დატოვე ნისლი');
  if(inCrown()){
  let f=frostChapters[player.crown];return combat?L('Defeat the Frost Devi','დაამარცხე ყინულის დევი'):f?L(f[2],f[3]):player.vow==='river'?L('The spring runs free','წყარო თავისუფალია'):L('The watch has begun','დარაჯობა დაიწყო')
- }if(winterActive())return combat?L('Defeat the pass raiders','დაამარცხე უღელტეხილის მძარცველები'):L(...winterTasks[player.winter]);if(camp>=5){if(combat)return camp===12?L('Defeat Ardazi','დაამარცხე არდაზი'):L('Defend Ksani','დაიცავი ქსანი');return (camp<14?L(chapterNames[camp-5][0],chapterNames[camp-5][1]):L('Explore the kingdom','გამოიკვლიე სამეფო'))}return combat?(camp===1?L('Defeat the raiders','დაამარცხე მძარცველები'):L('Face the Devi','შეებრძოლე დევს')):L(['Find the stranger','Reach the watchtower','Follow the forest trail','Find the first seal','Reach the pass','Explore the valley'],['იპოვე უცნობი','მიაღწიე კოშკს','გაჰყევი ტყის ბილიკს','იპოვე პირველი ბეჭედი','მიაღწიე უღელტეხილს','გამოიკვლიე ხეობა'])[camp]}
-let lastHud=-100;
+ }if(winterActive())return combat?L('Defeat the pass raiders','დაამარცხე უღელტეხილის მძარცველები'):L(...winterTasks[player.winter]);if(camp>=5){if(combat)return camp===12?L('Defeat Ardazi','დაამარცხე არდაზი'):L('Defend Gonio','დაიცავი გონიო');return (camp<14?L(chapterNames[camp-5][0],chapterNames[camp-5][1]):L('Explore the kingdom','გამოიკვლიე სამეფო'))}return combat?(camp===1?L('Defeat the raiders','დაამარცხე მძარცველები'):L('Face the Devi','შეებრძოლე დევს')):L(['Find the stranger','Reach the watchtower','Follow the forest trail','Find the first seal','Reach the pass','Explore the valley'],['იპოვე უცნობი','მიაღწიე კოშკს','გაჰყევი ტყის ბილიკს','იპოვე პირველი ბეჭედი','მიაღწიე უღელტეხილს','გამოიკვლიე ხეობა'])[camp]}
+let lastHud=-100,compassTime=-1,compassX=NaN,compassS=NaN,compassHeading=NaN;
+// Preserve responsive heading and motion. Only throttle the expensive compass
+// paint while stationary, still refreshing moving visitors and quest markers.
+function refreshCompass(){
+ if(now>=compassTime&&now-compassTime<.09&&compassX===player.x&&compassS===player.s&&compassHeading===heading)return;
+ compassTime=now;compassX=player.x;compassS=player.s;compassHeading=heading;
+ drawMap(false);
+}
 function hud(a){
  if(typeof kupreHud==='function')kupreHud(player);
  let p=player,o=waypoint&&!combat?waypoint:objective(),dist=o?Math.round(distance(p,o)):0;
  if(p.eagle){
   if(now-lastHud>.1||now<lastHud){
    lastHud=now;
-   $('task').textContent=(waypoint?waypointName(waypoint):goalText())+(o?'  ·  '+dist+L(' m',' მ'):'');
+   $('task').textContent=(waypoint?waypointName(waypoint):goalText())+(o?'  ·  '+dist+L('\u00a0m','\u00a0მ'):'');
    touchPrompts?.refresh(p);
    eagleHUD(p.eagle)
   }
-  drawMap(false);
+  refreshCompass();
   const focal=F;
   if(p.eagle.phoenix)F*=1-.091*p.eagle.burst;
-  try{drawGoalDiamond(o)}finally{F=focal}
+  try{drawGoalMarker(o)}finally{F=focal}
   return
  }
  if(now-lastHud>.1||now<lastHud){lastHud=now;
  mireWarning(p);
  $('hp').style.width=p.hp+'%';$('energy').style.width=(p.mounted?p.endurance:p.stamina)+'%';$('damage').style.opacity=p.hurt*1.65;
- $('zone').textContent=zone();$('task').textContent=(waypoint&&!combat&&!p.spirit?waypointName(waypoint):goalText())+(!combat&&!p.spirit&&o?'  ·  '+dist+L(' m',' მ'):'');
+ $('zone').textContent=zone();$('task').textContent=(waypoint&&!combat&&!p.spirit?waypointName(waypoint):goalText())+(!combat&&!p.spirit&&o?'  ·  '+dist+L('\u00a0m','\u00a0მ'):'');
  $('kit').textContent=L('Level ','დონე ')+level()+'  ·  '+L('Remedy','წამალი')+'  × '+potions+'  ·  ✧  '+found.length+'/3';
+ if(nightVisit==='gonio'&&!waypoint&&!combat&&distance(p,{x:-332,s:118})<12)$('task').textContent=L('Palace closed · King in Sector 3','სასახლე დაკეტილია · მეფე მესამე სექტორშია');
+ if(courtVisit&&distance(p,kingPalace.pin)<105&&!combat&&!waypoint){
+  $('task').textContent=kingPalace.inside(p.x,p.s)?L('Audience with the king','მეფესთან შეხვედრა'):p.s<kingPalace.S-18?L('Cross the stone bridge','გადაკვეთე ქვის ხიდი'):L('Enter the throne hall','შედი სატახტო დარბაზში')
+ }
  $('foe').hidden=!combat||!a;
- if(combat&&a){$('enemyName').textContent=a.frost?L('Frost Devi','ყინულის დევი'):a.ardazi?L('Ardazi','არდაზი'):a.boss?L('Devi','დევი')+(a.hp<.5*a.max?L('   ·   Enraged','   ·   განრისხებული'):''):L('Raider','მძარცველი');$('enemyHP').style.width=clamp(a.hp/a.max*100,0,100)+'%'}
- $('hint').textContent=touch?(combat?L('Guard on red','წითელზე დაიცავი თავი'):''):combat?L('J   Strike     ·     RMB / K   Block / parry     ·     Space   Dodge     ·     R   Heal','J   დარტყმა     ·     RMB / K   დაცვა     ·     Space   არიდება     ·     R   წამალი'):p.s<20?L('WASD   Move   ·   Mouse   Look   ·   V   3D model   ·   E   Horse   ·   H   Eagle   ·   M   Map','WASD   მოძრაობა   ·   V   3D მოდელი   ·   E   ცხენი   ·   H   არწივი   ·   M   რუკა'):L('Space   Jump     ·     E   Horse     ·     H   Eagle     ·     M   Map','Space   ნახტომი     ·     E   ცხენი     ·     H   არწივი     ·     M   რუკა');
+ if(combat&&a){$('enemyName').textContent=a.nightBoss?L(a.en,a.ka):a.frost?L('Frost Devi','ყინულის დევი'):a.ardazi?L('Ardazi','არდაზი'):a.boss?L('Devi','დევი')+(a.hp<.5*a.max?L('   ·   Enraged','   ·   განრისხებული'):''):L('Raider','მძარცველი');$('enemyHP').style.width=clamp(a.hp/a.max*100,0,100)+'%'}
+ $('hint').textContent=touch?(combat?L('Guard on red','წითელზე დაიცავი თავი'):''):combat?L('J  Strike  ·  U  Sword / fists  ·  RMB / K  Guard  ·  Space  Dodge  ·  R  Heal','J  დარტყმა  ·  U  იარაღი  ·  RMB / K  დაცვა  ·  Space  არიდება  ·  R  წამალი'):p.s<20?L('WASD   Move   ·   Mouse   Look   ·   V   3D model   ·   E   Horse   ·   H   Eagle   ·   M   Map','WASD   მოძრაობა   ·   V   3D მოდელი   ·   E   ცხენი   ·   H   არწივი   ·   M   რუკა'):L('Space   Jump     ·     E   Horse     ·     H   Eagle     ·     M   Map','Space   ნახტომი     ·     E   ცხენი     ·     H   არწივი     ·     M   რუკა');
+ if(touch&&!p.eagle){
+  const button=$('strikeAction'),label=p.bout?L('Grip','ჩავლება'):p.unarmed?L('Punch','მუშტი'):L('Strike','დარტყმა');
+  if(button&&button.textContent!==label)button.textContent=label
+ }
  if(touch)$('jumpAction').textContent=combat||p.spirit&&!p.mounted?L('Roll','არიდება'):L('Jump','ნახტომი');
  else if(p.mounted&&p.speed>8.5&&sprintHeld())$('hint').textContent=L('S   Brake    ·    Space   Jump    ·    Shift + E   Vault off','S   დამუხრუჭება    ·    Space   ნახტომი    ·    Shift + E   გადმოხტომა');
  else if(p.mounted)$('hint').textContent=L('S   Brake    ·    Space   Jump    ·    Shift   Gallop    ·    E   Dismount    ·    M   Map','S   დამუხრუჭება    ·    Space   ნახტომი    ·    Shift   ჭენება    ·    E   ჩამოქვეითება    ·    M   რუკა');
@@ -1727,7 +1923,7 @@ function hud(a){
   let hint=frostHint()||(!combat&&winterHint());if(hint)$('hint').textContent=hint
  }
  if(!touch&&!combat&&!p.mounted&&inYard())$('hint').textContent=L('Y   Choose horse    ·    E   Ride    ·    T   Talk','Y   აირჩიე ცხენი    ·    E   შეჯდომა    ·    T   საუბარი');
- if(p.mounted&&(Math.abs(p.x+65)<4&&p.s>952&&p.s<956||Math.abs(p.x+104)<4&&p.s>85&&p.s<89.5))$('hint').textContent=L('E · Dismount at the palace','E · ჩამოქვეითდი სასახლესთან');
+ if(p.mounted&&(Math.abs(p.x+65)<4&&p.s>952&&p.s<956||Math.abs(p.x-1872)<4&&p.s>580&&p.s<588))$('hint').textContent=L('E · Dismount at the palace','E · ჩამოქვეითდი სასახლესთან');
  if(p.traverse?.hang)$('hint').textContent=L('A / D   Shimmy    ·    Space   Pull up    ·    S   Drop','A / D   გადაადგილება    ·    Space   ასვლა    ·    S   ჩამოსვლა');
  const boatNearby=!combat&&!rideTransition&&!p.mounted&&nearSkiff(p);
  if(boatNearby)$('hint').textContent=L('E   Board fishing boat','E   ჩაჯექი სათევზაო ნავში');
@@ -1783,34 +1979,57 @@ function hud(a){
   $('hint').textContent=p.mounted?L('E · Dismount to climb','E · ასასვლელად ჩამოქვეითდი'):(touch?'':'Space · ')+verb;
   if(touch&&!p.mounted)$('jumpAction').textContent=verb
  }
+ if(!combat&&Math.abs(p.x+332)<4.3&&p.s>116.5&&p.s<122.7&&!p.eagle&&!rideTransition)
+  $('hint').textContent=L('Palace closed · The King is in Sector 3','სასახლე დაკეტილია · მეფე მესამე სექტორშია');
+ if(typeof blackthorn!=='undefined'&&blackthorn.inside(p)){
+  const a=blackthorn.nearby(p);
+  if(a)$('hint').textContent=(touch?'':'E · ')+blackthorn.verb(a)+' · '+L(a.en,a.ka)
+ }
  touchPrompts?.refresh(p,speaker,elder,local);
  if(waypoint&&!combat&&distance(player,waypoint)<1.65){
   if(!atInn(p))announce(L('Destination reached','დანიშნულების ადგილზე ხარ'),1.6);
   setWaypoint(null)
  }
  }
- drawMap(false);
+ refreshCompass();
  if(!combat&&distance(p,pubDoor)<29&&!inRoyalHall(p.x,p.s)){
   const q=project(pubDoor,4.18);
   if(q.d>1&&q.x>0&&q.x<W&&q.y>0&&q.y<H){
-   ctx.save();ctx.font='bold '+clamp(H*.026,13,22)+'px Georgia,serif';ctx.textAlign='center';
+   ctx.save();ctx.font='bold '+clamp(H*.026,13,22)+'px Kartuli,Georgia,serif';ctx.textAlign='center';
    const label=ramName(),w=ctx.measureText(label).width+24;
    ctx.fillStyle='#211208e8';ctx.fillRect(q.x-w/2,q.y-21,w,31);
    ctx.fillStyle='#ffdb8e';ctx.fillText(label,q.x,q.y+1);ctx.restore()
   }
  }
  if(!combat&&waypoint)o=routePoint()||waypoint;
- if(!combat)drawGoalDiamond(o);
+ if(!combat&&!(courtVisit&&!waypoint&&(distance(p,kingPalace.pin)<105||nightVisit==='gonio'&&Math.hypot(p.x+332,p.s-118)<12)))drawGoalMarker(o);
+ if(typeof riverfolk!=='undefined')riverfolk.hud(p);
+ if(globalThis.guardianChapter?.active)guardianChapter.hud();else if(player?.guardian?.river)guardianChapter.river.hud();
+ if(typeof chidaoba!=='undefined')chidaoba.hud(p);
  if(a&&a.wind>0){ctx.save();ctx.fillStyle='#ff6135';ctx.font='bold '+H*.045+'px Georgia';ctx.textAlign='center';ctx.fillText('◆',W/2,H*.175);ctx.restore()}
 }
-function drawGoalDiamond(o){
+function drawGoalMarker(o){
  if(!o||!ctx)return;
  // Use the actual aerial camera, including its orbit. Fly straight to a
  // custom pin instead of steering towards the next turn of a walking route.
  const q=project(o,2.72),ahead=q.d>.01;
- const x=clamp(ahead?q.x:locationOf(o,viewCampaign0).x>0?W:0,W*.06,W*.94);
- const y=clamp(ahead?q.y:H*.46,H*.24,H*(player.eagle?.78:.56))+sin(now*2)*3;
- ctx.save();ctx.translate(x,y);ctx.scale(H/700,H/700);ctx.rotate(pi/4);ctx.shadowColor='#ffac20';ctx.shadowBlur=14;ctx.fillStyle='#6e2508';ctx.fillRect(-8,-8,16,16);ctx.strokeStyle='#ffe9a5';ctx.lineWidth=2;ctx.strokeRect(-9,-9,18,18);ctx.fillStyle='#ffcf61';ctx.fillRect(-4,-4,8,8);ctx.restore()
+ const px=ahead?q.x:locationOf(o,viewCampaign0).x>0?W:0;
+ const x=clamp(px,W*.06,W*.94),y=clamp(ahead?q.y:H*.46,H*.24,H*(player.eagle?.78:.56));
+ const size=Math.max(.8,Math.min(H/720,W/680));
+ ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+ // Turn the gilded point towards a target beyond either side of the view.
+ if(!ahead||px<0||px>W)ctx.rotate(px>x?-pi/2:pi/2);
+ ctx.lineJoin='round';ctx.strokeStyle='#291911';ctx.lineWidth=2.2;
+ ctx.beginPath();ctx.moveTo(-9,-4);ctx.lineTo(0,.25);ctx.lineTo(9,-4);
+ ctx.lineTo(0,9);ctx.closePath();ctx.stroke();
+ ctx.fillStyle='#ffe4a0';ctx.fill();
+ ctx.beginPath();ctx.moveTo(0,.25);ctx.lineTo(9,-4);ctx.lineTo(0,9);
+ ctx.fillStyle='#d89944';ctx.fill();
+ // A small four-point star above the open notch, legible against snow or trees.
+ ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(1.3,-7.3);ctx.lineTo(4.4,-6);
+ ctx.lineTo(1.3,-4.7);ctx.lineTo(0,-1.5);ctx.lineTo(-1.3,-4.7);
+ ctx.lineTo(-4.4,-6);ctx.lineTo(-1.3,-7.3);ctx.closePath();
+ ctx.stroke();ctx.fillStyle='#fff1bc';ctx.fill();ctx.restore()
 }
 let radarTile,wideAtlas=false;
 const atlasView={zoom:1,x:-56,s:496};
@@ -1843,7 +2062,7 @@ function toggleAtlas(wide){
  wideAtlas=wide;atlasDrag=null;Object.assign(atlasView,{zoom:1,x:wide?862:-56,s:wide?1040:496});
  const sheet=$('atlas');sheet.width=wide?1862:570;sheet.height=wide?1014:720;
  sheet.classList.toggle('wide',wide);
- $('atlasZoom').textContent=wide?L('Campaign detail','ძირითადი რუკა'):L('All sectors','ყველა სექტორი');
+ $('atlasZoom').textContent=wide?L('Detail map','ძირითადი რუკა'):L('All sectors','ყველა სექტორი');
  drawMap(true)
 }
 function coastDrawing(c){
@@ -1860,9 +2079,13 @@ function coastDrawing(c){
 function atlasArrow(c,p,scale){
  c.save();c.translate(p.x,p.s);c.rotate(-heading);c.scale(scale,scale);
  c.beginPath();c.moveTo(0,34);c.lineTo(-21,-22);c.lineTo(0,-13);c.lineTo(21,-22);c.closePath();
- c.fillStyle='#fff1c3';c.fill();c.strokeStyle='#46281b';c.lineWidth=5;c.stroke();c.restore()
+ c.fillStyle='#fff8cf';c.fill();c.strokeStyle='#140f1b';c.lineWidth=6;c.stroke();
+ c.beginPath();c.moveTo(0,24);c.lineTo(15,-16);c.lineTo(0,-9);c.closePath();
+ c.fillStyle='#df9536';c.fill();c.restore()
 }
-function wideMap(c,w,h,p){
+function wideMap(top,w,h,p){
+ const layer=typeof atlasWeather!=='undefined'&&atlasWeather.prepare(atlasView);
+ let c=layer?layer.ground:top;
  const z=atlasScale(),cx=atlasView.x,cs=atlasView.s;
  c.clearRect(0,0,w,h);c.fillStyle='#0d1c21';c.fillRect(0,0,w,h);
  c.save();c.translate(w/2,h/2);c.scale(z,-z);c.translate(-cx,-cs);
@@ -1871,13 +2094,19 @@ function wideMap(c,w,h,p){
   if(typeof polarMap==='function')polarMap(c,true,p)
  }
  if(typeof riverfolkMap!=='undefined'&&atlasView.zoom>=3)riverfolkMap.detail(c);
+ if(typeof highroad!=='undefined')highroad.map(c,atlasView.zoom);
+ if(typeof emerald!=='undefined')emerald.map(c,atlasView.zoom);
+ if(typeof blackthorn!=='undefined')blackthorn.map(c,atlasView.zoom);
  for(const b of fleet){c.fillStyle='#ffdea2';c.fillRect(b.x-6,b.s-7,12,14)}
- for(const o of landmarks){
+ if(atlasView.zoom>=1.65)for(const o of landmarks){
+  if(typeof highroad!=='undefined'&&highroad.pins.includes(o)||typeof emerald!=='undefined'&&emerald.pins.includes(o)||typeof blackthorn!=='undefined'&&blackthorn.pins.includes(o))continue;
+  if(o.id==='tsikhisdziri'){tsikhisdziri.chart(c,atlasView.zoom);continue}
+  if(o.id==='highCourt'){kingPalace.chart(c,atlasView.zoom);continue}
   if(o.id==='riverfolk'&&typeof riverfolkMap!=='undefined'){riverfolkMap.label(c,o,atlasView.zoom);continue}
   if(typeof wildlands!=='undefined'&&wildlands.names.includes(o)){
    if(atlasView.zoom>=2){
     c.save();c.translate(o.x,o.s);c.scale(1/atlasView.zoom,-1/atlasView.zoom);
-    c.textAlign='center';c.font='bold 28px Georgia,Kartuli,serif';c.lineWidth=6;c.strokeStyle='#241910';c.fillStyle='#ffe3a8';
+    c.textAlign='center';c.font='bold 28px Kartuli,Georgia,serif';c.lineWidth=6;c.strokeStyle='#241910';c.fillStyle='#ffe3a8';
     const label=opts.ka?o.ka:o.en;c.strokeText(label,0,42);c.fillText(label,0,42);c.restore()
    }
    continue
@@ -1885,9 +2114,27 @@ function wideMap(c,w,h,p){
   c.beginPath();c.arc(o.x,o.s,5.8/atlasView.zoom,0,7);c.fillStyle='#f7d090';c.fill();c.strokeStyle='#49341e';c.lineWidth=2/atlasView.zoom;c.stroke()
 
  }
- if(waypoint&&!combat)drawPinRoute(c,true,p);
  const goal=waypoint||objective();
- if(goal){c.beginPath();c.arc(goal.x,goal.s,19/atlasView.zoom,0,7);c.fillStyle='#b6461f';c.fill();c.lineWidth=5/atlasView.zoom;c.strokeStyle='#ffd594';c.stroke()}
+ if(layer){
+  c.restore();c=top;c.clearRect(0,0,w,h);
+  c.save()
+ }
+ if(typeof surveyLegend!=='undefined'){
+  c.restore();surveyLegend.draw(c,atlasView.zoom,cx,cs,false,[p,goal],layer?.prints);
+  if(layer)atlasWeather.paint();
+  c.save();c.translate(w/2,h/2);c.scale(z,-z);c.translate(-cx,-cs)
+ }
+ if(typeof riverfolkMap!=='undefined')riverfolkMap.notices(c,p,atlasView.zoom);
+ if(waypoint&&!combat)drawPinRoute(c,true,p);
+ if(goal){
+  // The red gem is centred on the exact waypoint, even when zoomed.
+  c.save();c.translate(goal.x,goal.s);c.scale(1/atlasView.zoom,1/atlasView.zoom);
+  c.beginPath();c.moveTo(0,28);c.lineTo(21,0);c.lineTo(0,-28);c.lineTo(-21,0);c.closePath();
+  c.fillStyle='#a21f1d';c.fill();c.lineWidth=10;c.strokeStyle='#241420';c.stroke();
+  c.lineWidth=5;c.strokeStyle='#ffdb80';c.stroke();
+  c.beginPath();c.moveTo(0,19);c.lineTo(14,0);c.lineTo(-14,0);c.closePath();c.fillStyle='#ff8263';c.fill();
+  c.fillStyle='#fffad4';c.fillRect(-4,-4,8,8);c.restore()
+ }
  if(typeof kuprePin==='function')kuprePin(c,p,17/atlasView.zoom);
  atlasArrow(c,p,1/atlasView.zoom);c.restore()
 }
@@ -1912,7 +2159,7 @@ function mapTerrain(c,full,p){
  c.fillStyle='#cab48c';c.fillRect(coastalRoad(344),343,western(344)-coastalRoad(344),2);c.fillRect(western(42),41,pathX(42)-western(42),2);
  for(let s of fords){c.fillStyle='#cab48c';c.fillRect(western(s),s-1,eastern(s)-western(s),2)}
  if(end>684){
-  c.beginPath();for(let [x,s] of snowRoad)c.lineTo(x,s);c.moveTo(-151,783);for(let [x,s] of ridgeWay)c.lineTo(x,s);c.strokeStyle='#584739';c.lineWidth=3;c.stroke();c.strokeStyle='#fbe5b6';c.lineWidth=1.55;c.stroke();
+  c.beginPath();for(let [x,s] of snowRoad)c.lineTo(x,s);c.moveTo(-151,783);for(let [x,s] of ridgeWay)c.lineTo(x,s);if(typeof crownTrail!=='undefined'){c.moveTo(...crownTrail[0]);for(let [x,s] of crownTrail)c.lineTo(x,s)}c.strokeStyle='#584739';c.lineWidth=3;c.stroke();c.strokeStyle='#fbe5b6';c.lineWidth=1.55;c.stroke();
  }
  if(!full&&p.x<shoreX(p.s)+126){
   c.beginPath();c.moveTo(p.x-80,start);for(let k=start;k<=end;k+=2)c.lineTo(shoreX(k),k);
@@ -1929,14 +2176,19 @@ function drawMap(full){
  const unit=full?1:radarUnit(),z=full?atlasScale():sketchScale/unit;
  const canvas=$(full?'atlas':'radar'),c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,p=player;
  if(full&&wideAtlas)return wideMap(c,w,h,p);
+ if(full&&typeof atlasWeather!=='undefined')atlasWeather.hide();
  c.clearRect(0,0,w,h);c.save();c.translate(w/2,h/2);
  let circle=(x,y,r,color,edge,l=1)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=color;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=l;c.stroke()}};
  if(full){c.fillStyle='#132021';c.fillRect(-w/2,-h/2,w,h)}
  else{circle(0,0,156,'#201a12','#17110a',10);circle(0,0,154,'#13201af2','#d3ac6b',4);circle(0,0,146,'transparent','#806236',2);c.clip()}
  let ox=full?atlasView.x:p.x,os=full?atlasView.s:p.s;
  c.scale(z,-z);c.translate(-ox,-os);
- if(!full&&typeof easternPass!=='undefined'&&easternPass.atlas(c,p,146/z)){
+ if(full&&typeof easternPass!=='undefined'&&easternPass.atlas(c,{x:ox,s:os},Math.max(w,h)/z*.51)){
+  c.restore();surveyLegend.draw(c,atlasView.zoom,ox,os,true);
+  c.save();c.translate(w/2,h/2);c.scale(z,-z);c.translate(-ox,-os)
+ }else if(!full&&typeof easternPass!=='undefined'&&easternPass.atlas(c,p,146/z)){
   if(typeof riverfolkMap!=='undefined')riverfolkMap.detail(c,p);
+  if(typeof kingPalace!=='undefined'&&distance(p,kingPalace.pin)<161)kingPalace.chart(c,1,true);
   if(typeof polarBears!=='undefined')polarBearMarkers(c,true,p)
  }else if(full||!document.createElement)mapTerrain(c,full,p);
  else{
@@ -1953,6 +2205,11 @@ function drawMap(full){
   c.save();c.scale(1,-1);c.imageSmoothingEnabled=true;
   c.drawImage(tile,tile.anchor.x-80,-tile.anchor.s-80,160,160);c.restore()
  }
+ if(full||Math.abs(p.x+332)<230&&Math.abs(p.s-108)<245){if(typeof gonioMap==='function')gonioMap(c)}
+ if(typeof tsikhisdziri!=='undefined'&&(full||distance(p,tsikhisdziri.pin)<221))tsikhisdziri.chart(c,1,true);
+ if(typeof highroad!=='undefined')highroad.map(c,full?atlasView.zoom:1,full?null:p);
+ if(!full&&typeof emerald!=='undefined')emerald.map(c,1,p);
+ if(!full&&typeof blackthorn!=='undefined')blackthorn.map(c,1,p);
  if(!full)for(let i=0;i<3;i++){
   const group=i===0?folk:i===1?visitors:crownPeople;
   for(let j=0;j<group.length;j++){
@@ -1991,9 +2248,9 @@ function drawMap(full){
  c.restore();
  if(full){
  c.fillStyle='#f0d094';c.font='600 18px Cinzel,Kartuli';c.textAlign='center';
- for(let [s,x,label] of [[-9,-65,L('Svaneti','სვანეთი')],[191,85,L('Watchtower','კოშკი')],[390,-95,L('Colchis','კოლხეთი')],[520,106,L('First Seal','პირველი ბეჭედი')],[664,-96,L('Vani Pass','ვანის უღელტეხილი')]])c.fillText(label,w/2+(x-ox)*z,h/2+(os-s)*z);
+ for(let [s,x,label] of [[-9,-65,L('Svaneti','სვანეთი')],[191,85,L('Watchtower','კოშკი')],[390,-95,L('Colchis','კოლხეთი')],[388,32,L('First Seal','პირველი ბეჭედი')],[664,-96,L('Vani Pass','ვანის უღელტეხილი')]])c.fillText(label,w/2+(x-ox)*z,h/2+(os-s)*z);
  for(let o of landmarks){
-  let dx=o.id==='cascade'?52:o.id==='mosini'?73:o.id==='ram'?-115:o.id==='crown'?-45:o.id==='shrine'?34:o.id==='enguri'?-20:o.id==='ushguli'?19:o.id==='hall'?-16:o.id==='ksani'?73:o.id==='martvili'?-24:0,dy=o.id==='mosini'?44:o.id==='ram'?1:o.id==='shrine'?-10:o.id==='hall'?-14:o.id==='ksani'?12:o.id==='cave'?-15:21;
+  let dx=o.id==='cascade'?52:o.id==='mosini'?73:o.id==='ram'?-115:o.id==='crown'?-45:o.id==='shrine'?34:o.id==='enguri'?-20:o.id==='ushguli'?19:o.id==='hall'?-16:o.id==='gonio'?73:o.id==='martvili'?-24:0,dy=o.id==='mosini'?44:o.id==='ram'?1:o.id==='shrine'?-10:o.id==='hall'?-14:o.id==='gonio'?12:o.id==='cave'?-15:21;
   c.fillStyle='#f9e7bf';c.font='600 13px Cinzel,Kartuli';c.shadowColor='#101511';c.shadowBlur=5;
   const name=opts.ka?o.ka:o.en,px=w/2+(o.x-ox)*z+dx,py=h/2+(os-o.s)*z+dy;
   if(o.id==='ram'){
@@ -2035,7 +2292,7 @@ function showMap(){
  if(mode==='map'){resume();return}
  if(!player||!['play','pause'].includes(mode))return;screen('map');showPosition(player);toggleAtlas(true);
  let list=$('landmarkSelect');list.setAttribute('aria-label',L('Choose landmark','აირჩიე ადგილი'));list.innerHTML='';let empty=document.createElement('option');empty.value='';empty.textContent=L('Choose landmark…','აირჩიე ადგილი…');list.append(empty);for(let a of landmarks){let e=document.createElement('option');e.value=a.id;e.textContent=L(a.en,a.ka);list.append(e)}
- $('mapScreen').querySelector('h2').textContent=L('World map','მსოფლიოს რუკა');$('clearPin').textContent=L('Clear pin','ნიშნულის წაშლა');$('storyPin').textContent=L('Story objective','სიუჟეტის მიზანი');$('mapNext').textContent=L('Return to game','თამაშში დაბრუნება');mapCaption()
+ $('mapScreen').querySelector('h2').textContent=L('World map','მსოფლიოს რუკა');$('clearPin').textContent=L('Clear pin','ნიშნულის წაშლა');$('storyPin').textContent=L('Objective','მიზანი');$('mapNext').textContent=L('Return','დაბრუნება');mapCaption()
 }
 $('atlasZoom').onclick=()=>toggleAtlas(!wideAtlas);
 $('atlas').onpointerdown=e=>{
@@ -2061,7 +2318,7 @@ $('atlas').onclick=e=>{
  const side=typeof kupreTarget==='function'&&kupreTarget(player);
  if(side&&distance(p,side)*atlasScale()<9){setWaypoint(side);return}
  const pubLabel=!wideAtlas&&Math.abs(dx-(pubDoor.x-atlasView.x)*atlasScale()+115)<=60&&Math.abs(dy-(atlasView.s-pubDoor.s)*atlasScale()+3)<12;
- const near=landmarks.filter(a=>distance(a,p)<(wideAtlas&&(a.id==='riverfolk'||typeof wildlands!=='undefined'&&wildlands.names.includes(a))?49:8/Math.sqrt(atlasView.zoom))).sort((a,b)=>distance(a,p)-distance(b,p))[0];
+ const near=landmarks.filter(a=>distance(a,p)<(wideAtlas&&(typeof blackthorn!=='undefined'&&blackthorn.pins.includes(a)||typeof emerald!=='undefined'&&emerald.pins.includes(a)||typeof highroad!=='undefined'&&highroad.pins.includes(a)||a.id==='highCourt'||a.id==='riverfolk'||typeof wildlands!=='undefined'&&wildlands.names.includes(a))?49:8/Math.sqrt(atlasView.zoom))).sort((a,b)=>distance(a,p)-distance(b,p))[0];
  if(!pubLabel&&!near&&isSea(p.x,p.s)){$('mapScreen').querySelector('p').textContent=L('Pick a point on land for directions','მარშრუტისთვის აირჩიე ხმელეთი');return}
  setWaypoint(pubLabel?pubDoor:near||p)
 };
@@ -2082,7 +2339,7 @@ $('oathConfirm').onclick=()=>{
 };
 $('oathBack').onclick=()=>{$('oathBack').blur();back()};
 $('close').onclick=back;$('pause').onclick=()=>menu('pause');
-$('language').onclick=()=>{opts.ka=!opts.ka;labels();soundMix();if(mode==='panel')openPanel(panel);else if(mode==='story')story(sceneID);else if(mode==='map')mapCaption();else if(['title','pause','dead'].includes(mode))menu(mode);$('language').blur()};
+$('language').onclick=()=>{opts.ka=!opts.ka;labels();soundMix();if(mode==='panel')openPanel(panel);else if(mode==='story'&&!globalThis.guardianChapter?.busy)story(sceneID);else if(mode==='map')mapCaption();else if(['title','pause','dead'].includes(mode))menu(mode);$('language').blur()};
 $('sound').onclick=()=>{opts.sound=!opts.sound;soundMix();bell();$('sound').blur();if(mode==='panel')openPanel(panel)};$('fullscreen').onclick=fullscreen;$('scene').onclick=e=>{if((sceneID!==29&&sceneID!==0&&!encounter&&!film)||e.target.closest('button'))nextScene(e.target.id==='vow'?'watch':'river')};
 for(const event of ['keydown','keyup','pointermove','mousemove','pointerdown','pointerup','pointercancel','mousedown','mouseup','click','contextmenu','touchstart','touchmove','wheel','blur'])
  addEventListener(event,e=>{
@@ -2111,6 +2368,7 @@ document.addEventListener('mousedown',e=>{
 
 addEventListener('keydown',e=>{
  if(typeof journeys!=='undefined'&&journeys.open)return;
+ if(globalThis.guardianChapter?.keyboard(e)){e.preventDefault();return}
  if(e.code==='Escape'&&(mode==='map'||mapEscapeHeld)){
   e.preventDefault();e.stopImmediatePropagation?.();
   if(!e.repeat&&!mapEscapeHeld){
@@ -2140,7 +2398,11 @@ addEventListener('keydown',e=>{
  else if(k==='Enter')$('action3').click();
  else{keys[k]=true;studioSpin=false;viewerLabels()}
  }else if(mode==='play'){captureLook();keys[k]=true;action(k)}
- else if(mode==='map'){if(k==='Enter')resume()}else if(mode==='story'){if(sceneID===29&&(k==='Digit1'||k==='Digit2'||k==='Enter'||k==='Space'))nextScene(k==='Digit2'||k!=='Digit1'&&document.activeElement===$('vow')?'watch':'river');else if(sceneID!==29&&['Enter','Space','KeyJ'].includes(k))nextScene()}
+ else if(mode==='map'){
+  const button={KeyZ:'atlasZoom',KeyX:'clearPin',KeyO:'storyPin'}[k];
+  if(button){e.preventDefault();$(button).click()}
+  else if(k==='Enter')resume()
+ }else if(mode==='story'){if(sceneID===29&&(k==='Digit1'||k==='Digit2'||k==='Enter'||k==='Space'))nextScene(k==='Digit2'||k!=='Digit1'&&document.activeElement===$('vow')?'watch':'river');else if(sceneID!==29&&['Enter','Space','KeyJ'].includes(k))nextScene()}
  else if(mode==='panel'){let a=$('content').querySelectorAll('button');if(k==='Enter'||k==='Space'){if(document.activeElement.matches('#panel button'))document.activeElement.click();else back()}else if(a.length){
   const x=['ArrowRight','KeyD'].includes(k)?1:['ArrowLeft','KeyA'].includes(k)?-1:0;
   const y=['ArrowDown','KeyS'].includes(k)?1:['ArrowUp','KeyW'].includes(k)?-1:0;
@@ -2158,8 +2420,8 @@ addEventListener('keyup',e=>{
 addEventListener('pagehide',()=>{if(mode==='play')checkpoint()});
 document.addEventListener('visibilitychange',()=>{
  globalThis.audioEngine?.setEnabled(!document.hidden&&mode==='play'&&opts.sound);
- last=0;fpsCount=fpsTime=0;
- for(let a of [...Object.values(library),voice,concert?.started&&fluteTrack].filter(Boolean)){if(document.hidden)a.pause();else if(a!==voice||!a.ended)a.play().catch(()=>{})}});
+ globalThis.guardianChapter?.syncVoice?.();last=0;fpsCount=fpsTime=0;
+ for(let a of [...Object.values(library),voice,concert?.started&&fluteTrack].filter(Boolean)){if(document.hidden)a.pause();else if(a!==voice||!a.ended&&opts.sound&&opts.dub===a.spokenDub&&(mode==='play'||mode==='story'))a.play().catch(()=>{})}});
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('pointerdown',e=>{if(!['play','inspect'].includes(mode)||e.target.closest('button,#radar,#stick'))return;
  if(e.button!==0||drag&&drag.id!==e.pointerId)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,total:0}
@@ -2174,7 +2436,7 @@ function orbitPointer(e){
  const dy=held&&!locked?e.clientY-drag.y:e.movementY||0;
  if(held){drag.x=e.clientX;drag.y=e.clientY;drag.total+=Math.abs(dx)+Math.abs(dy)}
  if(mode==='inspect'){inspectYaw+=dx*.009;inspectTilt=clamp(inspectTilt+dy*.004,-.38,.49);return}
- if(mode!=='play'||combat||(!dx&&!dy))return;
+ if(mode!=='play'||combat||player?.bout||(!dx&&!dy))return;
  const turn=clamp(dx,-135,135)*.0057;
  if(offshore?.boat)offshore.look+=turn;
  else if(voyage)voyage.look=clamp(voyage.look+turn,-1.85,1.85);
@@ -2197,14 +2459,39 @@ addEventListener('mousemove',e=>{
 // Pointer lock and chorded mouse buttons still emit mousedown/up.
 addEventListener('mousedown',pressGuard);
 addEventListener('mouseup',releaseGuard);
-addEventListener('pointerup',e=>{if(e.button===0&&drag?.id===e.pointerId){if(mode==='play'&&drag.total<5)action('KeyJ');drag=null}});
+addEventListener('pointerup',e=>{if(e.button===0&&drag?.id===e.pointerId){if(mode==='play'&&drag.total<5&&!globalThis.guardianChapter?.river?.tap(e))action('KeyJ');drag=null}});
 touchControls=bindTouchControls();
 if(touch){touchPrompts=bindTouchPrompts();touchLayout.init(true)}
 let simulationDebt=0;
 let fpsTime=0,fpsCount=0,fpsAvg=60,scale3=1;
-// Keep detail and screen resolution independent. A tab switch, a loading
-// hitch, or a 30 Hz browser must not progressively shrink the canvas.
+// A short stall must not keep resizing the canvas. Lower distant detail
+// first and recover gradually. Only auto resolution + auto scale can
+// change the pixel budget. Manual graphics settings always win.
+let slowSamples=0,fastSamples=0,nextRender=0;
 function scaleQuality(raw){
+ if(typeof opts!=='undefined'&&opts.detail===4&&raw>0&&raw<.5&&!document.hidden){
+  const goal=Math.min(opts.limit||60,60);
+  const pixels=(gpu||opts.adaptive)&&!opts.resolution&&!opts.pixelScale;
+  slowSamples=fpsAvg<.82*goal?slowSamples+1:0;
+  fastSamples=fpsAvg>=.96*goal?fastSamples+1:0;
+  if(slowSamples>=2||fastSamples>=10){
+   const prev=autoPixels,prevTier=autoTier;
+   if(slowSamples){
+    if(autoTier===2)autoTier=1;
+    else if(pixels&&autoPixels===100)autoPixels=85;
+    else if(autoTier===1)autoTier=0;
+    else if(pixels&&autoPixels===85&&fpsAvg<.66*goal)autoPixels=75;
+    else if(!gpu&&pixels&&autoPixels===75&&fpsAvg<22)autoPixels=60;
+   }else if(pixels&&autoPixels===60)autoPixels=75;
+   else if(pixels&&autoPixels===75)autoPixels=85;
+   else if(!autoTier)autoTier=1;
+   else if(pixels&&autoPixels===85)autoPixels=100;
+   else autoTier=2;
+   slowSamples=fastSamples=0;
+   if(prevTier!==autoTier)stillKey='';
+   if(autoPixels!==prev)resizeGame()
+  }
+ }
  if(!opts.adaptive||gpu){scale3=1;return}
  if(raw<=0||raw>=.5||document.hidden)return;
  // Hysteresis avoids a foliage tier flip every second at 27/42 FPS.
@@ -2214,6 +2501,11 @@ function scaleQuality(raw){
 }
 function animate(t){
  if(document.hidden){last=0;simulationDebt=0;fpsCount=fpsTime=0;requestAnimationFrame(animate);return}
+ if(opts.limit&&(mode==='play'||mode==='story')){
+  const spacing=1000/opts.limit;
+  if(nextRender>t+.65&&nextRender-t<=spacing){requestAnimationFrame(animate);return}
+  nextRender=(Math.abs(nextRender-t)<spacing?nextRender:t)+spacing
+ }else nextRender=0;
  if(screenCanvas&&renderDpr!==(window.devicePixelRatio||1))resizeGame();
  // Pace to the display. Discard suspended time and bound the cost of
  // recovering from shader compilation, window moves and other stalls.
@@ -2223,7 +2515,7 @@ function animate(t){
  const releasePad=typeof pollPad==="function"?pollPad(dt):null;
  if(mode==='play'){
   if(typeof tickEnvironment==='function'&&player)tickEnvironment(dt,player);
-  if(resumed){fpsCount=0;fpsTime=0}
+  if(resumed){fpsCount=0;fpsTime=0;slowSamples=fastSamples=0}
   else{
    fpsCount++;fpsTime+=raw;
    if(fpsTime>=1){
@@ -2233,7 +2525,7 @@ function animate(t){
     if(opts.fps)r.textContent=fpsAvg+' FPS · '+millis.toFixed(1)+' ms · '+(gpu?'WebGL 2':'CPU')+' · '+W+'×'+H
    }
   }
- }else{fpsTime=0;fpsCount=0}
+ }else{fpsTime=0;fpsCount=0;slowSamples=fastSamples=0}
  if(mode==='play'){
   // Accumulate fractional ticks across irregular RAF intervals. Use the
   // same quantum at 60, 144 and 240 Hz, with at most twelve catch-up ticks.
@@ -2244,13 +2536,15 @@ function animate(t){
   for(let i=0;i<steps&&mode==='play';i++)update(step,i===steps-1,step,steps*step)
  }else{
  simulationDebt=0;
- if(ready&&descent)descentFrame(gap>0?Math.min(gap,.5):dt);
+ if(globalThis.guardianChapter?.busy)guardianChapter.frame(Math.min(.35,gap||dt));
+ else if(ready&&descent)descentFrame(gap>0?Math.min(gap,.5):dt);
  else if(ready&&encounter)encounterFrame(gap>0?Math.min(gap,.5):dt);
  else if(ready&&film)filmFrame(gap>0?Math.min(gap,.5):dt);
  else if(ready&&(mode==='story'||mode==='inspect')){now+=dt;cinema(dt)}
- if(!descent&&!encounter&&!film&&mode!=='inspect'&&mode!=='inventory')motes(t)
+ if(!globalThis.guardianChapter?.busy&&!descent&&!encounter&&!film&&mode!=='inspect'&&mode!=='inventory')motes(t)
  }
  releasePad?.();
+ if(mode==='map'&&wideAtlas&&typeof atlasWeather!=='undefined')atlasWeather.tick(t);
  if(typeof padPrompts==="function")padPrompts();
  requestAnimationFrame(animate)
 }
@@ -2260,7 +2554,7 @@ function viewerLabels(){
  $('inspectHeader').querySelector('p').textContent=L('Drag to rotate · Scroll to zoom','გადაათრიე მოსაბრუნებლად · გაადიდე ბორბლით');
  $('leave3').title=L('Back','უკან');
  $('rotate3').textContent=studioSpin?L('Stop rotation','შეჩერება'):L('Rotate','ბრუნვა');
- $('action3').textContent=L(['Idle','Walk','Strike','Trot','Run','Gallop'],['დგომა','სიარული','დარტყმა','ჩორთი','სირბილი','ჭენება'])[studioAction]+'  ›'
+ $('action3').textContent=L(['Idle','Walk','Sword','Trot','Run','Gallop','Bare hands'],['დგომა','სიარული','ხმალი','ჩორთი','სირბილი','ჭენება','ხელჩართული ბრძოლა'])[studioAction]+'  ›'
 }
 function inspectHero(){
  inspectLast=mode;inspectYaw=-.38;studioSpin=true;studioAction=0;inspectZoom=1;inspectTilt=0;
@@ -2268,7 +2562,7 @@ function inspectHero(){
 }
 $('leave3').onclick=back;
 $('rotate3').onclick=()=>{studioSpin=!studioSpin;viewerLabels()};
-$('action3').onclick=()=>{studioAction=(studioAction+1)%6;viewerLabels()};
+$('action3').onclick=()=>{studioAction=(studioAction+1)%inspectSpeeds.length;studioTime=0;viewerLabels()};
 $('out3').onclick=()=>inspectZoom=Math.min(1.28,inspectZoom+.14);
 $('in3').onclick=()=>inspectZoom=Math.max(.36,inspectZoom-.14);
 addEventListener('wheel',e=>{
@@ -2282,4 +2576,107 @@ addEventListener('pointercancel',e=>{
  if(e.pointerType==='mouse'){delete keys.mouseGuard;delete keys.guardUntil}
 });
 labels();menu();requestAnimationFrame(animate);
+if(courtVisit){
+ const wait=document.createElement('div');
+ wait.id='courtLoading';wait.setAttribute('role','status');
+ wait.style.cssText='position:fixed;inset:0;background:#0e1016ed;color:#f6da9e;display:grid;place-items:center;z-index:2147483647;font:1.3rem Georgia,serif';
+ if(valleyVisit)wait.style.background='#091711 linear-gradient(150deg,#152b2d,#0c1d1a 64%,#111915)';
+ wait.textContent=ringVisit?L('Entering the wrestling ground…','საჭიდაო მოედანი…'):parkourVisit?L('Entering Enguri…','ენგური…'):wildlifeVisit?L(...wildlifeVisit.title)+'…':fortVisit?L('Entering Tsikhisdziri…','ციხისძირში შესვლა…'):nightVisit==='highland'||nightVisit==='snowroad'?L('Entering Highland Crown…','მთის გვირგვინი…'):nightVisit?(nightVisit==='gonio'||nightVisit==='throne'?L('Entering the court…','ეზოში შესვლა…'):L('Entering Blackthorn Hollow…','ეკლიან ხეობაში შესვლა…')):valleyVisit?L('Entering Emerald Valley…','ზურმუხტის ხეობაში შესვლა…'):storyVisit?L('Entering Colchis…','კოლხეთში შესვლა…'):villageVisit?L('Entering Sector 3…','მესამე სექტორში შესვლა…'):L('Entering the King’s Palace…','მეფის სასახლეში შესვლა…');
+ document.body.append(wait);
+ document.documentElement.classList.remove('at-start');
+ oathMenu.reveal()
+}
 const worldReady=Promise.all([assets,loadSteeds(),...Object.keys(castFiles).map(loadCast)]).then(initRealm).then(()=>{document.documentElement.classList.add('rendered')}).catch(e=>{console.error(e);$('subtitle').textContent=L('Reload to retry','განაახლე გვერდი')});
+
+if(courtVisit)worldReady.then(()=>{
+ const wait=$('courtLoading');
+ if(ready&&mode==='title'&&storyVisit){
+  const devi=storyVisit==='devi',iron=storyVisit==='iron'||devi,street=storyVisit==='hollow';
+  const enter=document.createElement('button');
+  enter.type='button';
+  enter.textContent=storyVisit==='gonio-room'?L('Play · Morning at Gonio','ნახვა · დილა გონიოში'):devi?L('Play · The Fallen Devi','ნახვა · დამარცხებული დევი'):iron?L('Play · The Iron Seal','ნახვა · რკინის ბეჭედი'):street?L('Visit Riverfolk Hollow','მდინარელთა სოფელში შესვლა'):L('Play · Mzia’s Threshold','ნახვა · მზიას ზღურბლთან');
+  enter.style.cssText='cursor:pointer;font:inherit;color:inherit;padding:1em 2em;background:#211d18;border:1px solid #b9975e;letter-spacing:.04em';
+  wait.replaceChildren(enter);enter.focus();
+  enter.onclick=()=>{
+   enter.disabled=true;listen();wait.remove();
+   if(storyVisit==='gonio-room'){
+    start({region:2,gonio:1,x:-346,s:99,heading:0,mounted:false,camp:0,found:[],hp:100,potions:3,
+     guardian:{v:1,step:'morning',met:true,ring:true,letter:true,seals:1}});
+    return
+   }
+   const p=iron?{x:pathX(388)-1.35,s:386.6}:street?{x:1189,s:515}:guardianChapter.river.points.mint;
+   const guardian=iron?{v:1,fallen:devi,step:'seal',met:true,ring:true,letter:true}:
+    {v:1,coastal:1,step:'river',complete:true,met:true,seals:1,river:{step:'mint',route:'bank',away:true,north:true,fitted:true,promise:true,floats:0,boot:0}};
+   timeManager.setTime(iron?17:15.5);
+   start({region:2,...p,heading:street?1.54:0,mounted:false,camp:0,found:[],hp:100,potions:3,guardian});
+   if(street)announce(L('Riverfolk Hollow · Temporary visit','მდინარელთა სოფელი · დროებითი ვიზიტი'),4);
+   else if(!devi)guardianChapter.action('KeyE')
+  };
+  return
+ }
+ wait.remove();
+ if(!ready||mode!=='title')return;
+ if(wildlifeVisit){
+  const {x,s,heading,title}=wildlifeVisit;
+  timeManager.setTime(10.5);
+  start({region:2,gonio:1,x,s,heading,mounted:false,camp:0,found:[],hp:100,potions:3});
+  player.wildlifeView=1;
+  Object.assign(horseState,safeSpot({x:x-6,s:s-4},.83,4)||horseState);
+  announce(L(...title)+L(' · Temporary visit',' · დროებითი ვიზიტი'),3);
+  return
+ }
+ if(nightVisit){
+  if(nightVisit==='highland'||nightVisit==='snowroad'){
+   const ridge=nightVisit==='highland';
+   timeManager.setTime(ridge?18.85:15.94);
+   weatherManager.resumeAt({sector:5});
+   const pos=ridge?[-37,848,.024]:[-133.32,847.34,.781];
+   start({region:2,x:pos[0],s:pos[1],heading:pos[2],mounted:false,camp:0,found:[],hp:100,potions:5});
+   Object.assign(horseState,{x:pos[0]-6,s:pos[1]-6});
+   announce(L('Highland Crown · Temporary visit','მთის გვირგვინი · დროებითი ვიზიტი'),4);
+   return
+  }
+  const palace=nightVisit==='throne',fort=nightVisit==='gonio';
+  const pos=palace?[1872,612,0]:fort?[-332,115.7,0]:nightVisit==='nightfall'?[2552.62,1422.21,-.167]:nightVisit==='chapel'?[2724.35,1546.62,-.46]:nightVisit==='serpent'?[2519.6,1802.63,.02]:[2535.6,1507.31,.042];
+  timeManager.setTime(palace||fort?11:18.48);
+  weatherManager.resumeAt({sector:palace?3:fort?0:9});
+  start({region:2,gonio:1,x:pos[0],s:pos[1],heading:pos[2],mounted:false,camp:0,found:[],hp:100,potions:5});
+  if(!palace)Object.assign(horseState,{x:pos[0]-6.8,s:pos[1]-4});
+  announce((palace?L('King’s Palace · Sector 3','მეფის სასახლე · სექტორი 3'):fort?L('Gonio Fortress','გონიოს ციხე'):L('Blackthorn Hollow · Sector 9','ეკლიანი ხეობა · სექტორი 9'))+L(' · Temporary visit',' · დროებითი ვიზიტი'),4);
+  return
+ }
+ if(fortVisit){
+  timeManager.setTime(16.6);
+  start({region:2,gonio:1,...tsikhisdziri.at(9,39.8),heading:0,mounted:true,camp:0,found:[],hp:100,potions:3});
+  announce(L('Tsikhisdziri · Temporary visit','ციხისძირი · დროებითი ვიზიტი'),3);
+  return
+ }
+ if(valleyVisit){
+  const pos=valleyVisit==='valley'?[2421,511,1.33]:valleyVisit==='falls'?[2506,847,.79]:[2556.9,531.8,.19];
+  timeManager.setTime(15.25);
+  start({region:2,x:pos[0],s:pos[1],heading:pos[2],mounted:false,camp:0,found:[],hp:100,potions:3});
+  Object.assign(horseState,{x:pos[0]-3.7,s:pos[1]-1.2});
+  announce(L('Emerald Valley · Sector 4 · Temporary visit','ზურმუხტის ხეობა · სექტორი 4 · დროებითი ვიზიტი'),4);
+  return
+ }
+ timeManager.setTime(10);
+ if(ringVisit||parkourVisit){
+  const pos=ringVisit?{x:chidaoba.pin.x,s:chidaoba.pin.s+3.9,heading:pi}:{x:-149.6,s:793,heading:-pi/2};
+  start({region:2,gonio:1,...pos,mounted:false,camp:ringVisit?0:14,winter:parkourVisit?5:0,found:[],hp:100,potions:3});
+  Object.assign(horseState,ringVisit?{x:1826,s:268}:{x:-148,s:788});
+  announce(ringVisit?L('Chidaoba · Royal Village','ჭიდაობა · სამეფო სოფელი'):touch?L('Push the stick up to free-run','სირბილისთვის აწიე ჯოისტიკი'):L('Hold Shift + W to free-run','გეჭიროს Shift + W სირბილისთვის'),3);
+  return
+ }
+ if(villageVisit){
+  const t=villageVisit,p=highroad.place(t,-9,.3);
+  start({region:2,...p,heading:t.i===3?.43:-.87,mounted:false,camp:0,found:[],hp:100,potions:3});
+  Object.assign(horseState,highroad.place(t,-12,3.5));
+  setWaypoint(t.i===0?kingPalace.pin:highroad.towns[0]);
+  announce(L(t.en+' · Sector 3 · Temporary visit',t.ka+' · სექტორი 3 · დროებითი ვიზიტი'),4);
+  return
+ }
+ start({region:2,...kingPalace.at(9.8,78),heading:0,mounted:false,camp:0,found:[],hp:100,potions:3});
+ Object.assign(horseState,kingPalace.at(5.7,88));
+ setWaypoint(kingPalace.pin);
+ announce(L('King’s Palace · Sector 3 · Temporary visit','მეფის სასახლე · სექტორი 3 · დროებითი ვიზიტი'),4)
+});

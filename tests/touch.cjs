@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'../dist',file),'utf8');
 const html=read('index.html'),game=read('campaign.js');
-const buttons=Array.from(html.matchAll(/<button [^>]*data-key="(\w+)"/g),m=>({
+const buttons=Array.from(html.match(/<div id="actions">(.*?)<\/div>/s)[1].matchAll(/<button [^>]*data-key="(\w+)"/g),m=>({
  dataset:{key:m[1]},setPointerCapture(id){this.captured=id}
 }));
 assert(buttons.some(b=>b.dataset.key==='KeyH'));
@@ -43,6 +43,16 @@ vm.runInNewContext([
 ].join('\n'),context);
 const e=(id,x=100,y=300)=>({pointerType:'touch',pointerId:id,button:0,clientX:x,clientY:y,
  target:{closest:()=>null},preventDefault(){}});
+const guard=buttons.find(b=>b.dataset.key==='KeyK'),strike=buttons.find(b=>b.dataset.key==='KeyJ');
+context.changeStyle=()=>{};
+for(const bout of [null,{phase:'ready'}]){
+ context.player.bout=bout;
+ guard.onpointerdown(e(21));strike.onpointerdown(e(22));
+ assert.deepEqual(actions.splice(0),['KeyK',bout?'KeyJ':'KeyU']);
+ strike.onpointerup(e(22));guard.onpointerup(e(21));
+ assert(!context.keys.KeyK&&!context.keys.KeyJ)
+}
+delete context.player.bout;
 const sprint=()=>context.sprintHeld();
 stick.onpointerdown(e(1));assert.equal(stick.captured,1);
 stick.onpointermove(e(1,100,283));assert(Math.abs(context.stickY-.5)<1e-12);

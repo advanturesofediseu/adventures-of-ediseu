@@ -268,7 +268,7 @@ const villageCats=(()=>{
     [1046,1492],[1433,1529],stand(7,0,18,12),stand(7,1,-17,15),[1324,1190]],
    [[-65,939],[-31,769],[-187,783],[67,1408],[552,526],[-663,121],stand(2,0),stand(3,1),[1620,1455],[13,256]],
    [[68,1449],[83,1427],[22,1779],[171,1952],[53,1433],[-57,1376],[46,1794],[151,1935],[-14,1763],[-81,1359]],
-   [[-118,71],[-104,98],[147,307],[147,376],[0,51],[-924,569],stand(4,0),stand(9,1),[1814,1331],[786,315]],
+   [[-346,99],[-332,116],[147,307],[147,376],[0,51],[-924,569],stand(4,0),stand(9,1),[1814,1331],[786,315]],
    [[154,326],[-105,55],[748,785],[1826,1377],[1791,1362],[-625,905],stand(2,1),stand(9,0),[-131,857],[-16,513]],
    [[-303,341],[147,475],[-118,124],[1814,1378],[1832,1356],[4,16],stand(3,0),stand(4,1),[386,281],[158,435]],
    [[559,527],[747,530],[773,786],[715,676],[827,361],[888,382],[750,139],[836,122],[858,485],[820,622]]
@@ -278,8 +278,11 @@ const villageCats=(()=>{
   cat.seed=(Math.imul(cat.seed,1664525)+1013904223)>>>0;
   return cat.seed/4294967296
  }
+ function dryStep(x,s,region){
+  return sector(x,s)===region&&pointOpen(x,s,.34,3)&&!wildlands.wet(x,s)&&!polarPool(x,s)
+ }
  function clear(x,s,region){
-  if(sector(x,s)!==region||!pointOpen(x,s,.34,3)||wildlands.wet(x,s)||polarPool(x,s))return false;
+  if(!dryStep(x,s,region))return false;
   if(region===0&&Math.abs(x-riverX(s))<13)return false;
   if(region===5&&Math.hypot(x-67.4,s-1448)<2)return false;
   const y=floorLevel(x,s);
@@ -766,7 +769,14 @@ const villageCats=(()=>{
     const force=a.pace>3?10:4;
     a.speed=Math.min(a.pace,a.speed+dt*force,Math.sqrt(2*force*a.left));
     const q=Math.min(a.speed*dt,a.left);
-    a.x+=q*a.dx;a.s+=q*a.ds;a.left-=q;
+    // Route samples are 31 cm apart. Check the actual footfall as well,
+    // since the edge of a boulder or a narrow bank can lie between them.
+    const x=a.x+q*a.dx,s=a.s+q*a.ds;
+    if(!dryStep(x,s,a.region)){
+     if(a.fork)release(a);
+     a.left=a.speed=0;a.timer=.16;a.returning=true;return
+    }
+    a.x=x;a.s=s;a.left-=q;
     const h=floorLevel(a.x,a.s);
     a.pitch+=(clamp(Math.atan2(a.y-h,q),-.36,.36)-a.pitch)*(1-Math.exp(-12*dt));
     a.y=h

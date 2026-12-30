@@ -41,7 +41,17 @@ function renderSize(width,height,dpr,quality,hardware,adaptive,portrait=false,re
 }
 // Screens saved by earlier releases keep their original auto sizing.
 function sceneDetail(){
- return typeof opts==='undefined'?2:opts.detail??(opts.quality>=2?2:opts.quality??2)
+ if(typeof opts==='undefined')return 2;
+ if(opts.detail===4)return autoTier;
+ if(opts.detail===5)return 0;
+ return Math.min(2,opts.detail??(opts.quality>=2?2:opts.quality??2))
+}
+// Runtime only. Never persist a temporary slowdown as a graphics preference.
+let autoPixels=100;
+let autoTier=(globalThis.navigator?.deviceMemory||8)<=4?1:2;
+function sceneBudget(key){
+ const selected=opts[key]??0;
+ return selected?selected-1:(opts.detail===3||opts.detail===6)?3:sceneDetail()
 }
 let classicFrame=false,renderDpr=0,pixelExtent=null,displayObserver=null;
 function watchDisplay(){
@@ -74,7 +84,14 @@ function resizeGame(event){
  renderDpr=window.devicePixelRatio||1;
  if(pixelExtent&&(pixelExtent.cssW!==innerWidth||pixelExtent.cssH!==innerHeight||pixelExtent.dpr!==renderDpr))pixelExtent=null;
  const accelerated=typeof gpu!=='undefined'&&!!gpu;
- const [width,height]=renderSize(classicFrame?Math.min(innerWidth,innerHeight*4/3):innerWidth,innerHeight,renderDpr,opts.quality,accelerated,opts.adaptive,portraitDetail,opts.resolution,classicFrame?null:pixelExtent);
+ let [width,height]=renderSize(classicFrame?Math.min(innerWidth,innerHeight*4/3):innerWidth,innerHeight,renderDpr,opts.quality,accelerated,opts.adaptive,portraitDetail,opts.resolution,classicFrame?null:pixelExtent);
+ const automatic=(accelerated||opts.adaptive)&&opts.detail===4&&!opts.resolution&&!opts.pixelScale;
+ const percent=automatic?autoPixels:opts.pixelScale||(opts.detail===5&&!opts.resolution?75:100);
+ if(percent<100){
+  const factor=automatic?Math.min(1,Math.max(percent/100,(accelerated?540:320)/Math.min(width,height))):percent/100;
+  width=Math.max(1,Math.round(width*factor));
+  height=Math.max(1,Math.round(height*factor))
+ }
  if(W===width&&H===height&&screenCanvas.width===width&&screenCanvas.height===height&&(accelerated?!frame:frame&&frame.width===width&&frame.height===height)){
   if(previousDpr!==renderDpr&&typeof updateRenderStatus==='function')updateRenderStatus();
   return
@@ -325,4 +342,51 @@ function render(){
  // Soft film grain, with the same tonal range over geometry and painted scenery.
  for(let i=0;i<pixels.length;i++){let k=(i*3571+i*i*13|0)>>>6&3;pixels[i]=0xff000000|((pixels[i]&0xfcfcfc)+k*65793)}
  ctx.putImageData(frame,0,0)
+}
+
+// Only retain the camera pose. All samples come from the current frame,
+// so stopping, skipping a scene or walking behind cover cannot leave trails.
+const cameraShutter=(()=>{
+ let prev=null;
+ function reset(){prev=null}
+ function sample(scene,t){
+  const strength=typeof opts==='undefined'?0:opts.motionBlur;
+  if(!strength||typeof mode==='undefined'||(mode!=='play'&&mode!=='story')){
+   reset();return
+  }
+  const a=prev;
+  prev={t,mode,scene,W,H,F,U,V,x:viewX,s:viewS,y:cam.y,h:cam.hz};
+  if(!a||mode!==a.mode||scene!==a.scene||W!==a.W||H!==a.H||F!==a.F)return;
+  const dt=(t-a.t)*.001;
+  if(dt<=0||dt>.12)return;
+  const yaw=Math.atan2(V*a.U-U*a.V,U*a.U+V*a.V);
+  const dx=viewX-a.x,ds=viewS-a.s,dy=cam.y-a.y,dh=cam.hz-a.h;
+  if(Math.abs(yaw)>.36||dx*dx+ds*ds+dy*dy>9||Math.abs(dh)>.2*H)return;
+  // Estimate parallax at trail distance. Normalize to shutter time rather
+  // than frame count, limiting exposure at low FPS and on fast displays.
+  const level=Math.min(3,Math.max(1,strength|0));
+  const exposure=Math.min(.95,[0,.0045,.008,.012][level]/dt)*(mode==='story'?.68:1);
+  const side=(dx*U-ds*V)/11,forward=(dx*V+ds*U)/11;
+  const x=-(yaw+side)*F*exposure,y=(dh+dy*F/11)*exposure;
+  const zoom=forward*exposure,turn=yaw*exposure;
+  const limit=Math.max(1.5,Math.min(12,H*[0,.004,.008,.013][level]));
+  if(!(Math.abs(x)+Math.abs(y)+Math.abs(zoom)*W*.5+Math.abs(turn)*W*.25>Math.max(.52,H*.0008)))return;
+  return {x,y,zoom,turn,limit,level}
+ }
+ return {sample,reset}
+})();
+function presentWorld(scene){
+ const hw=typeof gpu!=='undefined'&&gpu;
+ if(hw)hw.flush();else ctx.putImageData(frame,0,0);
+ if(typeof opts==='undefined'||!opts.motionBlur){cameraShutter.reset();return}
+ const m=cameraShutter.sample(scene,performance.now());
+ if(!m)return;
+ if(hw){hw.motionBlur?.(m);return}
+ // One bounded, translucent resample for the software renderer. The
+ // scene's original ImageData, static scenery and UI are never modified.
+ if(!ctx.canvas||!ctx.drawImage)return;
+ const k=Math.min(.65,2/(Math.hypot(m.x,m.y)+Math.abs(m.zoom)*W*.5));
+ const z=m.zoom*k;
+ ctx.save();ctx.globalAlpha=.3;ctx.imageSmoothingEnabled=true;
+ ctx.drawImage(ctx.canvas,m.x*k-W*.5*z,m.y*k-cam.hz*z,W*(1+z),H*(1+z));ctx.restore()
 }

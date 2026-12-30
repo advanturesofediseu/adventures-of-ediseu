@@ -11,21 +11,22 @@ const RiverHouse=(()=>{
   const {dye}=OasisCraft;
   const stone=ink('colchis',635,641,1244,1240,0,0xd7d4cc);
   const ledge=ink('colchis',7,644,618,953);
-  const moss=ink('colchis',638,13,1238,617);
+  const moss=ink('colchis',638,13,1238,617,0,0x947349);
   const leaf=ink('grove',563,135,657,214,0,0xb0be87);
   const fern={...ink('grove',421,859,821,1242,0,0xb3bc8a),cut:true};
   const wood=dye([0x674435,0x584231,0x674a37][index%3],'oasisWood'),board=dye([0x8f6040,0x795032,0x7d5942][index%3],'oasisWood');
   const dark=dye(0x38271f,'oasisWood'),reed=dye(0xb0915e,'oasisWood');
-  const daub=dye([0xe0b67e,0xd5b184,0xceb18e,0xecc690][index%4],'oasisPlaster');
-  const metal=paint(0xc79049,.65),iron=paint(0x40352f,.36);
-  const glow={...paint(0xffdc86),candle:.74},berry=paint(0x573b56);
+  const daub=dye([0x8f806c,0x746253,0x928474,0x70614e][index%4],'oasisPlaster');
+  const metal={...paint(0xc79049,.65),coat:2},iron={...paint(0x40352f,.36),coat:2};
+  const glow={...paint(0xffdc86),candle:.26},berry=paint(0x573b56);
   const clay=dye(0xac543a,'oasisClay');
+  board.coat=clay.coat=dark.coat=1;stone.cutStone=ledge.cutStone=true;
   // Preserve the long grain on lintels and sloping barges. The normal
   // OasisCraft projection follows vertical posts, so turn the UVs only on
   // the two long faces of each horizontal beam before batching.
   function box(mat,x,y,z,w,h,d,top){
    const b=block3(g,'Joinery',mat,x,y,z,w,h,d,top);
-   if(mat.source==='oasisWood'&&Math.max(w,d)>h*2){
+   if(b.children.length>=4&&mat.source==='oasisWood'&&Math.max(w,d)>h*2){
     for(const k of w>d?[0,2]:[1,3]){
      const geo=b.children[k].geometry,uv=geo.attributes.uv;
      for(let j=0;j<4;j++)uv.setXY(j,uv.getY(j)*h/.55,uv.getX(j)*Math.max(w,d)/1.67);
@@ -107,7 +108,19 @@ const RiverHouse=(()=>{
     const tuft=.066*sin(x*3.7+z*1.2)*sin(z*5-x*3)+.044*cos(x*13+z*7);
     return [s*x,rise(x)+.279+tuft,z,u,v]
    }
-   grid(g,'Meadow sod',moss,w,h,turf,s<0);
+   grid(g,'Old thatch',moss,w,h,turf,s<0);
+   for(let j=0;j<11;j++){
+    const v=j/11;
+    grid(g,'Ragged eave',j%3?board:wood,4,2,(a,b)=>{
+     const [x,y,z]=turf(.68+a*(.33+.048*sin(index+j*3.89)),v+b/11);
+     return [x,y+.054+.021*cos(b*PI*2),z]
+    },s<0)
+   }
+   if(index%2===0)grid(g,'Oilcloth',dark,6,5,(a,b)=>{
+    const [x,y,z]=turf(.19+a*.48,.38+b*.35);return [x,y+.096,z]
+   },s<0);
+   for(let j=0;j<6;j++)box(j%2?board:wood,s*(3.12+.128*j),1.16,2.87,.114,2.32+.2*sin(index+j),.081);
+   box(dark,s*2.81,.62,2.97,2.15,.14,.121).rotation.z=s*.34;
    for(const e of [0,1])grid(g,'Root mat',moss,w,1,(u,v)=>{
     const [x,y,z]=turf(u,e);
     return [x,v?rise(x)+.014:y,z+(1-2*e)*v*.065,u,.65+v*.14]
@@ -137,7 +150,12 @@ const RiverHouse=(()=>{
    p.rotation.y=a;
    const trim=(m,x,y,z,w,h,d)=>block3(p,'Shutter',m,x,y,z,w,h,d);
    trim(dark,0,0,0,.919,.952,.129);
-   trim(glow,0,0,.065,.693,.804,.025);
+   const warm=a===0&&index%3!==1;
+   if(warm)trim(glow,0,0,.065,.693,.804,.025);
+   else {
+    for(let j=-1;j<=1;j++)trim(j?board:wood,j*.23,0,.129,.21,.89,.071).rotation.z=.041*sin(index+j);
+    trim(dark,0,0,.19,1.09,.117,.067).rotation.z=.43*side
+   }
    for(const s of signs){
     trim(wood,s*.392,0,.09,.101,1.012,.144);
     trim(wood,0,s*.474,.131,.987,.105,.197);
@@ -147,7 +165,7 @@ const RiverHouse=(()=>{
    }
    trim(wood,0,0,.088,.042,.81,.032);
    for(let i=-2;i<=2;i++)trim(dark,0,i*.146,.099,.72,.037,.048);
-   lights.push({x:x+.22*sin(a),y,z:z+.22*cos(a),kind:'window'})
+   if(warm)lights.push({x:x+.22*sin(a),y,z:z+.22*cos(a),kind:'window'})
   }
   windowAt(-side*2.227,2.843,0);
   for(const s of signs)windowAt(s*3.95,1.422,s*PI/2);
@@ -186,6 +204,7 @@ const RiverHouse=(()=>{
   box(dark,0,2.069,2.938,1.281,.066,.09);
   box(wood,0,2.298,2.94,1.536,.393,.271);
   for(const y of [2.126,2.467])box(board,0,y,3.073,1.414,.029,.039);
+  if(hero){
   ring(dark,0,2.3,3.081,.202,.201);
   ring(metal,0,2.3,3.087,.071,.021);
   for(let j=0;j<14;j++){
@@ -204,6 +223,8 @@ const RiverHouse=(()=>{
     for(const p of [-.079,.052])ibex([[p,0],[p-.024,-.051],[p+.016,-.114],[p+.035,-.114]],.009)
    }
   }
+  }
+  if(index%3===0){
   // Forged hanging lamp. Geometry emits even in the absence of point lights.
   const lx=side*.994,ly=1.9,lz=3.228;
   cane(iron,[[lx,2.217,2.823],[lx,2.28,3.22],[lx,2.12,lz]],.018);
@@ -217,7 +238,7 @@ const RiverHouse=(()=>{
     return [lx+sin(b)*r,2.039-.274*v,lz+cos(b)*r]
    })
   }
-  lights.push({x:lx,y:ly,z:lz,kind:'lamp'});
+  lights.push({x:lx,y:ly,z:lz,kind:'lamp'});}
   // Fragrant herbs hung from the projecting pole to dry. Keep the work
   // area underneath unoccupied for the riverfolk's interactions.
   cane(wood,[[side*1.23,2.13,2.8],[side*1.23,2.13,3.13],[side*2.825,2.067,3.13],[side*2.825,2.067,2.8]],.031,6);

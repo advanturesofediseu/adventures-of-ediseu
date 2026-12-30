@@ -1,0 +1,4 @@
+Update 133 · Riverfolk Hollow
+Explore the west bank across the rope bridge. Visit the market, waterwheel and fishing pier, meet the new residents and look for red seals on the eight errand notices. Use E or the touch action to help. Zoom in on the map for local markers.
+Crowds follow the time of day, weather and events at the bell. Graphics now includes Performance and Cinematic presets, crowd density and a separate market sound level.
+Reworked Ediseu’s rise at the inn and the Riverfolk arrival. Refined the prologue and reunion, added attack cues for Devi and the Drowned Bell, and kept existing voices and campaign saves.

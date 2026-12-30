@@ -5,7 +5,7 @@ const memo=new Map()
 let state=2356
 const seeded=Object.create(Math)
 seeded.random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
-const elements=new Map(),handlers={};const ctx={handlers,addEventListener:(k,f)=>handlers[k]=f,gpu:null,Blob,TextDecoder,bytes:key=>{const b=fs.readFileSync(key+'.glb');return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)},console,assert,Math:seeded,performance,matchMedia:()=>({matches:false}),window:{addEventListener(){}},THREE:require(process.cwd()+'/three.js'),Image:class{},Audio:class{play(){return Promise.resolve()}pause(){}},document:{body:{},getElementById(id){if(!elements.has(id))elements.set(id,{classList:{toggle(){}},style:{},getContext(){},querySelector(){return {}}});return elements.get(id)}},localStorage:{setItem:(k,v)=>memo.set(k,v),getItem:k=>memo.get(k)}}
+const elements=new Map(),handlers={};const ctx={handlers,addEventListener:(k,f)=>handlers[k]=f,gpu:null,Blob,TextDecoder,bytes:key=>{const b=fs.readFileSync(key+'.glb');return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)},console,assert,Math:seeded,performance,matchMedia:()=>({matches:false}),window:{addEventListener(){}},THREE:require(process.cwd()+'/three.js'),Image:class{},Audio:class{constructor(src){this.src=src}play(){return Promise.resolve()}pause(){}},document:{body:{},getElementById(id){if(!elements.has(id))elements.set(id,{classList:{toggle(){}},style:{},getContext(){},querySelector(){return {}}});return elements.get(id)}},localStorage:{setItem:(k,v)=>memo.set(k,v),getItem:k=>memo.get(k)}}
 vm.runInNewContext(['world','raster','lines','figures','village','regions','tavern','tkashmafa','realm','life','hunt','winter','navigation','cast','campfire'].map(read).join('\n')+read('campaign').split("$('leaveBoat').onclick")[0]+read('campaign').slice(read('campaign').indexOf("for(const event of ['keydown'"),read('campaign').indexOf("document.addEventListener('pointerdown',listen)"))+`
 world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions()
 const step=n=>{for(let t=0;t<n;t++)update(1/60,false)}
@@ -103,6 +103,9 @@ assert.equal(concert.state,'IDLE_CAMPFIRE')
 assert.equal($('campLine').textContent,'A good rest never hurt nobody');assert(!$('campLine').hidden)
 const companion=[saba.x,saba.s,saba.angle],stand=[player.x,player.s,heading]
 step(112);assert(concert.started&&fluteTrack.loop&&fluteTrack.volume>0)
+assert.equal(fluteTrack.src,'audio/guardian/edi-svaneti.mp3')
+opts.music=false;campAudio(concert,concert.time);assert.equal(fluteTrack.volume,0)
+opts.music=true;campAudio(concert,concert.time);assert(fluteTrack.volume>0)
 assert.equal(concert.wood,1);assert.equal(concert.fire,0)
 step(95);assert(concert.archer.fireTask.strike>.99)
 step(75);assert(concert.fire===1&&concert.archer.dance>0)

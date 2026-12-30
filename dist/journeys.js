@@ -112,7 +112,7 @@ const journeys=(()=>{
  }
  function detail(row){
   const cp=row.data[row.chapter];
-  const level=row.chapter==='crown'?16+(cp.crown||0):row.chapter==='winter'?15:Math.min(cp.camp+1,14);
+  const level=row.chapter==='crown'?16+(cp.crown||0):row.chapter==='winter'?15:cp.guardian?.river?.complete&&cp.camp===1?3:cp.guardian?.complete&&cp.camp===0?2:Math.min(cp.camp+1,14);
   return label('Level ','დონე ')+level+(row.time?'  ·  '+new Date(row.time).toLocaleString(opts.ka?'ka-GE':'en-GB',{dateStyle:'short',timeStyle:'short'}):'')
  }
  function pick(action){

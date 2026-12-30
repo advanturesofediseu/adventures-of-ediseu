@@ -75,20 +75,7 @@ for(let i=0;i<12*60;i++){
 assert(excursion>1.2,'horse stayed fixed at rest')
 action('KeyL');origin={...saba};step(360);assert(distance(origin,saba)<.01)
 console.info('Expanded floor, furniture, mounted exploration and hold passed',excursion)
-load({x:pathX(4),s:4,heading:0,camp:14,mounted:true})
-keys={KeyW:true,ShiftLeft:true}
-let gallop=0,offset=0,maxDistance=0
-for(let i=0;i<2100&&!player.tired;i++){
- heading=Math.atan2(pathX(player.s+6)-player.x,6)
- step(1)
- if(player.speed>7)gallop++
- offset=Math.max(offset,Math.abs(saba.roam?.offset||0))
- maxDistance=Math.max(maxDistance,distance(player,saba))
-}
-console.info('Seconds galloping',gallop/60,'horse lateral variation',offset,'max separation',maxDistance)
-assert(player.tired&&gallop/60>29&&gallop/60<30)
-assert(offset>.1)
-assert(maxDistance<15)
+// The full-length gallop and Saba's riding formation run in horse-endurance.cjs.
 load({x:stages[4].x,s:stages[4].s-5.25,heading:0,camp:4})
 Object.assign(saba,{x:player.x,s:player.s-8})
 keys={KeyW:true};begun=true;step(12)
