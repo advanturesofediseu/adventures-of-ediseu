@@ -53,6 +53,8 @@ node tests/pre-export.cjs
 node tests/render-performance.cjs
 node tests/offline.cjs
 node tests/packaged-files.cjs
+npm run build
+node tests/update-host.cjs
 ```
 
 ## Windows and Android releases
@@ -60,7 +62,19 @@ node tests/packaged-files.cjs
 Choose the x64 Setup EXE for Windows or the signed APK for Android from [the latest release](https://github.com/advanturesofediseu/adventures-of-ediseu/releases/latest). Both contain the game and can play offline.
 
 - **Windows** keeps saves under Documents. The launcher checks GitHub and falls back to the signed website feed. Use `--offline` to skip network checks.
-- **Android** needs Android 8 or later, a recent Android System WebView and WebGL 2 support. Open the APK on your phone to install it. Saves stay in that app on the device. For an update, install the new APK over the current app. Uninstalling the app or clearing its storage deletes local saves.
+- **Android** needs Android 8 or later, a recent Android System WebView and WebGL 2 support. Open the APK on your phone to install it. Saves stay in that app on the device. For game content, tap **Updates** or **Update to v152** on the title screen and select **Update now**. For a new Android launcher, install the new APK over the current app. Uninstalling the app or clearing its storage deletes local saves.
+
+### Checking the shared update server
+
+Deploy the browser build from `out/` after running `npm run build`. PC and Android expect the exact bytes listed in `dist/pc/latest.json` even between releases. The build separates browser changes and verifies every signed download before publication. If a changed file needs to be recovered, use a checkout with the history of the commit that published the signed feed.
+
+After publishing, use a restored previous release and the new APK to test the public downloads in a temporary directory. Run from the matching new release checkout with Node 22+, Bash and JDK 17+. Omit the APK argument to run just the PC checks.
+
+```sh
+node tests/live-update.cjs ../previous-release/dist /path/to/new-release.apk
+```
+
+This checks the game site manifest, downloads changed files through the PC updater, simulates a successful launch, reopens the installed files and checks a test save and backup. The Android test uses the same downloads with its own content store. GitHub Actions handles native installation separately.
 
 ### Building and publishing
 

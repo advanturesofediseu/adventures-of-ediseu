@@ -17,3 +17,6 @@ fs.cpSync(src,out,{recursive:true});
 fs.writeFileSync(path.join(out,bundle),body);
 fs.writeFileSync(path.join(out,'index.html'),page);
 console.log(scripts.length,'scripts compiled to',bundle);
+// Apply only after compiling the current browser revision. A mismatch in
+// any launcher's signed download must stop the build before it is packaged.
+require('./update-host.cjs').preserveRelease(root,out);
