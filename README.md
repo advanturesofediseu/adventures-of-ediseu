@@ -1,10 +1,18 @@
 # Adventures of Ediseu
 
-An open-world adventure through the forests, coast and mountains of mythical Georgia. Explore Ksani Fortress, ride with Saba, and travel north to the frozen lakes.
+An open-world adventure through the forests, coast and mountains of mythical Georgia. Explore Gonio Fortress, ride with Saba, and travel north to the frozen lakes.
 
-[Download for Windows x64 and Android](https://github.com/advanturesofediseu/adventures-of-ediseu/releases/latest) · [Play the web game](https://adventures-of-ediseu.adeptmoat32.chatgpt.site)
+[Windows releases](https://github.com/advanturesofediseu/adventures-of-ediseu/releases) · [Android installer](https://github.com/advanturesofediseu/adventures-of-ediseu/releases/tag/pc-v152.0.0) · [Play the web game](https://adventures-of-ediseu.adeptmoat32.chatgpt.site)
 
 ![Ediseu and the mountain fortress](dist/cover.webp)
+
+## Update 172
+
+Ride into Svaneti for the revised reunion with Saba and new English and Georgian performances. In **The Price of a Crossing**, Mzia and the White Sturgeon offer different ways onto a prison barge. Fight the King’s Hound and head for the watchtower. Explore new farms, Emerald Valley’s gardens and the Kaji caves along the way.
+
+[Meet Saba](https://adventures-of-ediseu.adeptmoat32.chatgpt.site/?saba) · [Start Level 2 on a temporary save](https://adventures-of-ediseu.adeptmoat32.chatgpt.site/?crossing)
+
+This checkout includes the signed game data for version 172. Earlier compatible Windows and Android launchers can check the game site for content updates. Back up your saves before upgrading.
 
 ## Update 152
 
@@ -59,10 +67,10 @@ node tests/update-host.cjs
 
 ## Windows and Android releases
 
-Choose the x64 Setup EXE for Windows or the signed APK for Android from [the latest release](https://github.com/advanturesofediseu/adventures-of-ediseu/releases/latest). Both contain the game and can play offline.
+Choose the x64 Setup EXE for Windows or the signed APK for Android from [Releases](https://github.com/advanturesofediseu/adventures-of-ediseu/releases). Both contain the game and can play offline.
 
 - **Windows** keeps saves under Documents. The launcher checks GitHub and falls back to the signed website feed. Use `--offline` to skip network checks.
-- **Android** needs Android 8 or later, a recent Android System WebView and WebGL 2 support. Open the APK on your phone to install it. Saves stay in that app on the device. For game content, tap **Updates** or **Update to v152** on the title screen and select **Update now**. For a new Android launcher, install the new APK over the current app. Uninstalling the app or clearing its storage deletes local saves.
+- **Android** needs Android 8 or later, a recent Android System WebView and WebGL 2 support. Open the APK on your phone to install it. Saves stay in that app on the device. For game content, tap **Updates** or **Update to v172** on the title screen and select **Update now**. For a new Android launcher, install the new APK over the current app. Uninstalling the app or clearing its storage deletes local saves.
 
 ### Checking the shared update server
 

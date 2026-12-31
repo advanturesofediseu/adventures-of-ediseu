@@ -161,6 +161,7 @@ function initGPU(){
  layout(location=7) in vec4 boneId;
  layout(location=8) in vec4 weight;
  layout(location=9) in float occlusion;
+ layout(location=10) in vec3 dye;
  uniform float aoStrength;
  uniform bool rigged,planted;
  uniform highp sampler2D heightMap;
@@ -193,6 +194,7 @@ function initGPU(){
  if(planted||cut>0.||clothMotion>0.||kind==31.){
   float gust=sin(time*2.47+p.x*.39-p.z*.28)+.41*cos(p.z*.71+time*4.18);
   float amount=clothMotion>0.?smoothstep(.45,2.,pos.y)*(.12+.054*cos(pos.x*3.)):min(.36,max(0.,pos.y)*.042);
+  if(cut>.5&&cut<.9)amount=.072*(1.-uv.y);
   if(kind==31.)amount=.076*smoothstep(.0,.27,pos.y)*min(1.,length(model[1].xyz));
   p.xz+=amount*windField.xy*gust;
  }
@@ -213,10 +215,12 @@ function initGPU(){
  if(kind!=1.&&kind!=2.&&shininess>0.)light+=shininess*(.12+.47*pow(min(spec,1.),12.)+.29*pow(max(0.,dot(n,normalize(vec3(-basis.y-.626,.692,basis.x+.36)))),36.)+.07*rim);
  if(cut>0.)light=.79+.29*abs(sun);
  light*=1.-aoStrength*occlusion;
+ // Non-painted meshes have the default (0,0,0) attribute.
+ if(rigged)bounce*=1.+dye;
  }`;
  const fs=`#version 300 es
  precision highp float;
- uniform vec4 birdShadows[5]; uniform int birdCount;
+ uniform float tavern; uniform vec4 grotto,brands;uniform vec4 birdShadows[5]; uniform int birdCount;
  in vec3 bounce,craftNormal;
  uniform float aoStrength;
  uniform vec4 solar,windField,hearths[6];uniform vec4 shades[12],shadeAxes[12];uniform int shadeCount;uniform int hearthCount;uniform float clothMotion;uniform float wetness,candle;
@@ -225,6 +229,14 @@ function initGPU(){
  in vec2 texUV;in float dist,light;in vec3 worldPos;out vec4 color;
  vec3 riverColor(float u){
   float x=worldPos.x,s=-worldPos.z;
+  if(x>1610.&&x<2050.&&s>765.&&s<1040.){
+   float shoal=smoothstep(.16,.52,abs(u));
+   float flow=x-1.25*time+1.1*sin(.48*s+.11*x)+.6*sin(.85*x+.31*s);
+   float chop=sin(3.6*flow+.5*s+cos(1.3*s))+.61*cos(6.8*flow-2.1*s-.8*time);
+   float wake=sin(.62*x+1.7*s-.85*time+.8*chop);
+   vec3 water=mix(vec3(.117,.311,.327),vec3(.393,.615,.583),.15+.61*shoal+.16*wake+.09*chop);
+   return water+vec3(.25,.28,.31)*smoothstep(1.27,1.90,chop+.32*wake)+.056*sin(.16*x-s*.14);
+  }
   // A slow forest backwater. Project each nearby lantern onto the
   // rippling water plane without another scene or reflection buffer.
   if(x>1100.&&x<1340.&&s<1040.){
@@ -276,16 +288,48 @@ function initGPU(){
  // Reduce stretching on boulders and escarpments in local and imported meshes.
  if(kind==30.)surfaceUV=worldPos.xz*.234+vec2(.062,.212)*worldPos.y;
  vec4 sampled=kind==2.?vec4(0.,0.,0.,1.):texture(image,surfaceUV);vec3 c=sampled.rgb;
+ // Indoor lighting is independent of the outdoor weather and shadow maps.
+ if(tavern>.5){
+  if(cut>0.&&(sampled.a<.5||(c.r+c.g+c.b>2.33&&min(c.r,min(c.g,c.b))>.604)))discard;
+  vec3 p=worldPos;
+  vec2 a=vec2(abs(p.x),p.z);
+  vec3 b=vec3(a.x-1.46,p.y-1.59,a.y+2.73);
+  vec3 q=vec3(a.x-3.94,p.y-1.85,abs(a.y-.43)-2.04);
+  vec3 f=p-vec3(-7.05,.74,.62);
+  float fire=(1.+.092*sin(time*8.)+.056*sin(time*13.))/(1.+dot(f,f)*.58);
+  float candles=(1.+.037*sin(7.*time+p.x))*(1.69/(1.+dot(b,b)*.88)+1.37/(1.+dot(q,q)*.87));
+  vec3 aperture=vec3(a.x-8.08,p.y-2.,abs(a.y+.49)-2.72);
+  float windowLight=(p.x>0.?2.52:1.21)/(1.+dot(aperture,aperture)*.46);
+  float glow=candles+2.5*fire;
+  float normalLight=.81+.19*craftNormal.y+.13*abs(craftNormal.x);
+  vec3 base=sampled.rgb*tint;
+  vec3 illumination=vec3(.415,.38,.37)+vec3(.89,.554,.294)*glow+
+    vec3(.793,.696,.56)*windowLight+vec3(.13,.15,.17)*actor;
+  vec3 lit=base*normalLight*illumination+vec3(.052,.018,.005)*glow*glow;
+  if(kind==32.)lit=base*(1.37+.072*sin(p.y*4.));
+  if(kind==33.)lit=base*1.14;
+  if(kind==34.)lit=tint*1.46;
+  color=vec4(lit,1.);return;
+ }
  if(kind==30.&&dist<130.){
   vec3 w=abs(craftNormal);w=w*w*w*w;w/=max(.0001,w.x+w.y+w.z);
   vec4 outcrop=texture(image,worldPos.zy*vec2(.242,-.316))*w.x+
     texture(image,worldPos.xz*.267)*w.y+texture(image,worldPos.xy*vec2(.242,-.316))*w.z;
   sampled=mix(sampled,outcrop,1.-smoothstep(80.,130.,dist));
   c=sampled.rgb;
+  // Iron staining on fracture planes and lichen on damp upward shelves.
+  vec3 beds=texture(rock,worldPos.xz*.089+worldPos.y*vec2(.028,-.141)).rgb;
+  float green=smoothstep(.28,.85,craftNormal.y)*smoothstep(.36,.52,beds.g);
+  float woods=smoothstep(155.,245.,-worldPos.z)*(1.-smoothstep(558.,710.,-worldPos.z));
+  c=mix(c,c*vec3(.79,.96,.56),green*woods);
+  c+=vec3(.13,.086,.035)*(beds.r-.37);
  }
  if(kind==4.&&worldPos.x>2221.&&sampled.a<.325)discard;
  bool seaSurface=(kind==3.&&worldPos.x< -230.)||(kind==1.&&abs(sampled.a*255.-4.)<.5);
  if(cut>0.&&(sampled.a<.5||(c.r+c.g+c.b>2.33&&min(c.r,min(c.g,c.b))>.604)))discard;
+ // Meadow tip mipmaps average transparent black into their edge pixels.
+ // Restore their leaf colour so thin, receding tufts do not leave dark rims.
+ if(cut>1.5)c=min(vec3(.88,.9,.48),c/sampled.a);
  if(kind==1.||kind==2.){
  float type=floor(sampled.a*255.+.5),trail=sampled.r,woods=sampled.g,lgt=sampled.b*1.371;
  vec2 tile=(worldPos.xz*vec2(2.,-3.25)+vec2(1024.,546.))*21./512.;
@@ -315,9 +359,36 @@ function initGPU(){
   float mottling=texture(soil,tile*.167).r-.39;
   float grit=mud.r-.4;
   float exposed=clamp(stone+(.49*mottling+.24*grit)*stone*(1.-stone)*4.,0.,1.);
-  c=mix(c,vec3(.12,.142,.162)+vein*.52+slate*.18,exposed*(1.-trail*.8));
+  vec3 bedrock=vec3(.12,.142,.162)+vein*.52+slate*.18;
+  float drift=0.;
+  if(worldPos.x<415.&&(worldPos.z< -636.||worldPos.z>46.)&&stone>.012){
+   // Coarse bedding has a common dip through adjoining cliffs. The
+   // smaller fractures use a second projection in the near pass below.
+   vec3 n=abs(craftNormal);n*=n;n*=n;n/=max(.0001,dot(n,vec3(1.)));
+   float seam=worldPos.y+.147*worldPos.x-.069*worldPos.z+2.6*mottling;
+   float layer=sin(seam*1.14+.46*sin(seam*2.4));
+   float fissure=smoothstep(.69,.98,layer)*(1.-smoothstep(.29,1.9,fwidth(seam)));
+   float nearRock=1.-smoothstep(108.,340.,dist);
+   vec3 grain=vein;
+   if(dist<340.){
+    vec3 p=vec3(worldPos.x*.064,-seam*.089,worldPos.z*.064);
+    grain=mix(vein,texture(rock,p.zy).rgb*n.x+texture(rock,p.xz).rgb*n.y+texture(rock,p.xy).rgb*n.z,nearRock);
+   }
+   float ledge=smoothstep(.35,.86,craftNormal.y);
+   vec3 face=mix(vec3(.218,.256,.302),vec3(.393,.389,.369),ledge);
+   float warm=smoothstep(-.13,.16,mottling+.18*layer)*nearRock;
+   bedrock=face+.86*(grain-vec3(.387,.4,.42))+.29*mottling+.17*(vein-.39)
+     +warm*vec3(.074,.033,-.013)-.079*fissure;
+   bedrock*=.88+.12*ledge+.22*solar.w*max(0.,dot(craftNormal,solar.xyz));
+   drift=clamp((.38+ledge)*(.83*(grain.g-.4)+.14*fissure)+.11*craftNormal.z,-.31,.33)*nearRock;
+  }
+  c=mix(c,bedrock,exposed*(1.-trail*.8));
   float frost=clamp(cover+(mottling*.98+.36*grit)*cover*(1.-cover)*4.,0.,1.);
-  c=mix(c,vec3(.77,.844,.905)+grit*.096+mottling*.074-vec3(.224,.231,.22)*trail,frost);
+  frost=clamp(frost+drift*4.*frost*(1.-frost),0.,1.);
+  vec3 firn=vec3(.77,.844,.905)+grit*.096+mottling*.074-vec3(.224,.231,.22)*trail;
+  float basin=(1.-clamp(craftNormal.y,0.,1.))*stone;
+  firn=mix(firn,vec3(.335,.546,.688)+.37*vein,basin*.74);
+  c=mix(c,firn,frost);
   float X=worldPos.x,S=-worldPos.z;
   if(X>943.&&X<1582.&&S> -48.&&S<1040.){
    float edge=smoothstep(0.,40.,min(min(X-943.,1582.-X),min(S+48.,1040.-S)));
@@ -345,6 +416,16 @@ function initGPU(){
    c=mix(c,c*vec3(.63,.83,.53),edge*exposed*(1.-frost)*smoothstep(-.5,1.,hummock));
    meadow=mix(meadow,vec3(.58,.459,.305)+grit*.32,1.-smoothstep(1.75,3.8,road+1.8*mottling));
    c=mix(c,meadow,edge*(1.-frost)*(1.-exposed));
+  }
+  if(X>1360.&&X<2050.&&S>540.&&S<1040.){
+   float w=smoothstep(0.,58.,min(min(X-1360.,2050.-X),min(S-540.,1040.-S)));
+   float seam=worldPos.y+.092*X+.073*S+1.35*mottling+sin(.074*X+.047*S);
+   float cleft=smoothstep(.51,.93,sin(1.31*seam+.52*sin(.4*seam)));
+   float strata=.031*cos(.89*seam)-.086*cleft;
+   float patchiness=.32*sin(.027*X+.061*S)+.21*cos(.058*X-.015*S)+mottling;
+   vec3 grass=mix(vec3(.13,.249,.112),vec3(.485,.527,.219),smoothstep(-.7,.75,patchiness))+.32*(gr-.32)+.15*grit;
+   vec3 rockface=vec3(.412,.393,.361)+strata+.32*mottling+.62*(vein-.39);
+   c=mix(c,mix(mix(grass,rockface,exposed),firn,frost),w*(1.-.96*trail)*.84);
   }
   if(X>1582.&&X<2221.&&S>1040.&&S<2128.){
    float edge=smoothstep(0.,32.,min(min(X-1582.,2221.-X),min(S-1040.,2128.-S)));
@@ -396,6 +477,9 @@ function initGPU(){
    float edge=smoothstep(0.,38.,min(min(X-2221.,2860.-X),min(S+48.,1040.-S)));
    float field=sin(X*.066+S*.049)+.59*cos(S*.14-X*.037)+mottling*3.4;
    vec3 meadow=mix(vec3(.18,.313,.117),vec3(.493,.589,.226),smoothstep(-1.74,1.87,field))+.45*(gr-.34)+.21*grit;
+   // Low-frequency swathes stay legible beyond the last individual blades.
+   vec3 swath=texture(valleyTurf,mat2(.019,.009,-.009,.019)*worldPos.xz).rgb;
+   meadow+=smoothstep(6.,34.,dist)*.47*(swath-vec3(.375,.475,.161));
    float contour=sin(1.34*worldPos.y+.41*sin(X*.43)+.66*sin(S*.36));
    vec3 chalk=vec3(.291,.32,.308)+.46*vein+.18*slate+.037*contour+.12*mottling;
    // World-space projection also covers the steep faces of the upper ravine.
@@ -410,6 +494,8 @@ function initGPU(){
    chalk+=.79*(cliff-vec3(.585,.56,.51))+.117*(texture(valleyCliff,strata*.38).rgb-.5);
    float fault=sin(X*.143+S*.128+worldPos.y*.017)+.63*cos(X*.298-S*.27-worldPos.y*.073)+.43*sin(.73*X+.64*S+.094*worldPos.y);
    chalk+=smoothstep(24.,141.,dist)*(.093*fault-.076+.04*sin(.47*worldPos.y+.23*fault));
+   float shelf=(1.-smoothstep(49.,139.,worldPos.y+10.*fault))*smoothstep(.07,.75,craftNormal.y);
+   chalk=mix(chalk*vec3(.91,.98,1.04),meadow*vec3(.71,.84,.94),shelf*.68);
    float upland=smoothstep(147.,201.,worldPos.y+18.*mottling+field*4.);
    vec3 ridge=mix(chalk,vec3(.85,.91,.93)+grit*.13,upland*(.64+.36*frost));
    meadow=mix(meadow,vec3(.33,.355,.286)+slate*.19,1.-smoothstep(9.7,11.34,worldPos.y-.0045*(S-524.)+.32*grit));
@@ -465,6 +551,7 @@ function initGPU(){
   float green=(1.-trail)*(1.-arid)*(1.-face)*(1.-snow);
   float nearFade=1.-smoothstep(28.,104.,dist);
   vec2 uv=mat2(.419,.101,-.101,.419)*worldPos.xz;
+  if(green>.2&&dist<32.)uv+=vec2(.012,-.007)*sin(time*1.8+worldPos.x*.85+.6*worldPos.z)*(1.-smoothstep(10.,32.,dist));
   vec4 grain=texture(grass,uv);
   float blades=(grain.a-.37);
   float strataHeight=0.;
@@ -538,6 +625,9 @@ function initGPU(){
    float coast=mix(-335.+15.*sin(p.y*.019)+8.*sin(p.y*.047),-253.+1.5*sin((p.y-108.)*.056),inlet);
    float shallows=(1.-smoothstep(.0,6.,coast-p.x+.24*wave))*(1.-smoothstep(64.,110.,dist));
    c=mix(c,vec3(.262,.48,.47)+wave*.046,shallows*.85);
+   float curl=sin((coast-p.x)*3.17+time*2.31+.72*ripple+wave*.27);
+   float lace=texture(soil,p*.48+vec2(-.08*time,0.)).r;
+   c=mix(c,vec3(.795,.87,.83),shallows*smoothstep(.85,1.36,curl+lace-.12)*(.32+.52*shallows));
   }
  }
 
@@ -572,6 +662,17 @@ function initGPU(){
   float shine=max(0.,dot(reflect(normalize(worldPos-eye),micro),solar.xyz));
   c*=1.04+.52*solar.w*(max(0.,ndl)-max(0.,dot(n,solar.xyz)));
   c+=vec3(1.,.79,.48)*solar.w*max(0.,ndl)*(1.-roughness)*.39*pow(shine,mix(64.,12.,roughness));
+  if(kind==19.&&worldPos.x>2221.&&worldPos.z> -1040.&&worldPos.y>38.){
+   // Broken shale strata and darker seams follow the world, not repeated UVs.
+   float fold=sin(dot(worldPos.xz,vec2(.084,.103)))+cos(.17*worldPos.z-.13*worldPos.x);
+   float vein=sin(worldPos.y*.38+fold*1.3);
+   float low=1.-smoothstep(62.,142.,worldPos.y+9.*fold);
+   vec2 rockUV=vec2(.029*(worldPos.x+worldPos.z),.041*worldPos.y+.012*fold);
+   vec3 grain=texture(valleyCliff,rockUV).rgb;
+   c=mix(c,grain*tint*bounce*clamp(light,.42,1.1),smoothstep(29.,124.,dist)*.53);
+   c*=vec3(.86,.96,1.055)*(.87+.11*fold+.048*vein+.12*max(0.,ndl));
+   c*=mix(vec3(1.),vec3(.68,.81,.59),low*smoothstep(-.33,.55,n.y));
+  }
   // The local varnish is a dielectric layer over pigmented grain or burnished metal.
   if(kind==16.||kind==17.){
    vec3 v=normalize(eye-worldPos),h=normalize(v+solar.xyz);
@@ -718,32 +819,47 @@ function initGPU(){
 
  float radius=length(worldPos.xz-eye.xz);
  float opacity=1.;
- float haze=1.-exp(-max(0.,dist-mix(3.5,8.,actor))*(mix(.003,.004,actor)+darkness*.028));
+ float haze=1.-exp(-max(0.,dist-mix(3.5,8.,actor))*(mix(.0018,.0024,actor)+darkness*.016));
  if(kind==1.||kind==2.||kind==6.){
-  haze=1.-exp(-radius*(.00105+darkness*.0048));
+  haze=1.-exp(-radius*(.00066+darkness*.0031));
+  // Broken wisps below the snowline. Keep actors, the crown and the
+  // nearby road clear even in the lowest visibility settings.
+  if(worldPos.x<330.&&worldPos.z< -708.&&worldPos.z> -1320.&&radius>65.){
+   float bank=sin(worldPos.z*.056+time*.081)+sin(worldPos.x*.083-time*.117);
+   float envelope=1.-smoothstep(4.,21.,abs(worldPos.y-79.+4.1*bank));
+   float cloud=smoothstep(-1.36,1.81,bank)*envelope*smoothstep(65.,234.,radius);
+   haze=mix(haze,1.,cloud*.24);
+   c*=1.-.085*cloud;
+  }
   float fade=smoothstep(1070.,1490.,radius);
   if(kind==2.)opacity=1.-fade;
   else haze=mix(haze,1.,fade);
  }
  if(kind==7.){
-  haze=mix(1.-exp(-radius*(.00079+darkness*.005)),1.,smoothstep(1120.,1490.,radius));
+  haze=mix(1.-exp(-radius*(.00051+darkness*.0032)),1.,smoothstep(1120.,1490.,radius));
  }
  // Keep the oasis skyline separate from the valley cutoff. Weather
  // extinction still applies below, including sandstorm whiteout.
  if(actor<.5&&(kind==0.||kind>=11.)&&worldPos.x>304.&&worldPos.x<944.&&worldPos.z< -1040.){
-  haze=1.-exp(-radius*(.00195+darkness*.021));
+  haze=1.-exp(-radius*(.00132+darkness*.014));
   haze=mix(haze,1.,smoothstep(320.,420.,radius));
  }else if(kind==0.&&actor<.5)haze=mix(haze,1.,smoothstep(195.,330.,dist));
- if(seaSurface)haze=mix(clamp((radius*.72+darkness*72.)/256.,.098,.78),1.,smoothstep(280.,1180.,radius));
+ if(seaSurface)haze=mix(clamp((radius*.49+darkness*46.)/256.,.056,.78),1.,smoothstep(280.,1180.,radius));
  if(mire>0.){
   float low=1.-smoothstep(4.5,8.5,worldPos.y);
   float veil=mire*(1.-exp(-max(0.,dist-4.8)*(.047+.028*low)));
   haze=mix(haze,1.,veil);
   if(kind==1.)c*=mix(vec3(1.),vec3(.54,.81,.65),mire);
  }
- if(eye.x>2221.&&eye.z> -1040.){
-  float valley=smoothstep(2221.,2362.,eye.x)*smoothstep(-1040.,-940.,eye.z);
-  haze+=valley*(1.-haze)*(1.-exp(-.00131*max(0.,radius-14.)));
+ // Give the valley floor, vegetation and rock the same depth response.
+ // Fade across region boundaries and leave weather extinction to windField.
+ float valleyAir=0.;
+ if(eye.x>2180.&&eye.z> -1040.&&actor<.5&&filmSet==0.&&!seaSurface){
+  float edge=min(min(eye.x-2180.,2896.-eye.x),min(eye.z+1040.,88.-eye.z));
+  float inner=min(min(worldPos.x-2172.,2910.-worldPos.x),min(worldPos.z+1090.,96.-worldPos.z));
+  valleyAir=smoothstep(0.,85.,edge)*smoothstep(0.,50.,inner);
+  float depth=1.-exp(-max(0.,radius-4.)*(.00048+.0021*darkness));
+  haze=mix(haze,mix(depth,1.,smoothstep(1070.,1490.,radius)),valleyAir);
  }
  // Cool, drifting fog collects below the palace causeway, leaving the skyline legible.
  float ravine=1.-smoothstep(61.,155.,length(worldPos.xz-vec2(1872.,-570.)));
@@ -758,13 +874,13 @@ function initGPU(){
   float rail=(1.-smoothstep(0.,.87,abs(abs(palace.x-10.)-2.09)))*step(18.,palace.z)*step(palace.z,82.)*(1.-smoothstep(.02,.85,palace.y));
   c*=1.-min(.73,tunnel*.64+eaves*.38+corner*.33+rail*.39);
   if(kind==0.&&actor<.5&&palace.y>12.)c*=vec3(.83,.91,1.04);
-  haze=mix(haze,1.,ravine*mist*smoothstep(1.,21.,radius)*.96);
+  haze=mix(haze,1.,ravine*mist*smoothstep(5.,32.,radius)*.67);
   c=mix(c,vec3(dot(c,vec3(.299,.587,.114))),.19*ravine);
  }
  float watch=1.-smoothstep(90.,176.,length(eye.xz-vec2(1872.,-570.)));
  haze=mix(haze,1.,watch*.94*smoothstep(79.,220.,radius));
  float hollow=1.-smoothstep(56.,176.,length(eye.xz-vec2(1220.,-512.)));
- if(hollow>0.)haze=mix(haze,1.,hollow*.67*smoothstep(19.,137.,radius));
+ if(hollow>0.)haze=mix(haze,1.,hollow*.39*smoothstep(28.,147.,radius));
  haze=1.-(1.-haze)*exp(-windField.w*max(0.,dist-1.8));
  if(sceneLamp.w!=0.){
   float spread=abs(sceneLamp.w);
@@ -808,13 +924,20 @@ function initGPU(){
    c+=vec3(.034,.046,.057)+shaft*vec3(.104,.133,.154);
   }else c=c*vec3(.9,.96,1.04)+shaft*vec3(.047,.063,.081);
   haze=0.;
+ }else if(filmSet==6.){
+  vec3 p=vec3(abs(worldPos.x)-4.83,worldPos.y-.76,worldPos.z+1.7);
+  float fire=(1.+.071*sin(time*12.))/(1.+.44*dot(p,p));
+  float shaft=exp(-.09*dot(worldPos.xz,worldPos.xz));
+  c=c*vec3(.48,.61,.77)+vec3(.029,.046,.069);
+  c+=fire*vec3(.53,.186,.045)+shaft*(.059+.081*actor)*vec3(.81,.88,.94)+c*actor*shaft*.45;
+  c=mix(c,vec3(.062,.11,.154),clamp((dist-8.)*.023,0.,.82));haze=0.;
  }else if(filmSet>=2.){
   vec3 mist=filmSet==4.?vec3(.94,.762,.6):filmSet==3.?vec3(.42,.51,.6):vec3(.44,.55,.59);
   c*=filmSet==4.?vec3(1.18,1.007,.851):vec3(.74,.89,.95);
   if(filmSet==2.)c+=vec3(.52,.142,.026)*(.94+.06*sin(time*14.))/(1.+.81*dot(worldPos,worldPos));
   c=mix(c,mist,clamp((dist-4.5)*(filmSet==2.?.029:.017),0.,.85));haze=0.;
  }
- vec3 air=fog;
+ vec3 air=fog*mix(vec3(1.),vec3(.80,.94,1.07),valleyAir*(1.-darkness)*.76);
  if(eye.x>2221.&&eye.z< -1040.&&filmSet==0.){
   float edge=smoothstep(0.,62.,min(eye.x-2221.,-eye.z-1040.));
   float smoke=sin(time*.29+.2*worldPos.x+.086*worldPos.z)+cos(.28*worldPos.z+time*.17);
@@ -833,12 +956,72 @@ function initGPU(){
   float pass=1.-smoothstep(95.,172.,length((eye.xz-vec2(-65.,-939.))*vec2(1.,1.22)));
   float rise=worldPos.y-eye.y;
   float low=1.-smoothstep(1.,17.,rise+sin(.23*worldPos.x+time*.25)*1.94);
-  float fogRate=.0034+.0037*low+.46*windField.w;
+  float fogRate=.0021+.0024*low+.46*windField.w;
   haze=mix(haze,1.-exp(-max(0.,radius-4.)*fogRate),pass);
   c*=mix(vec3(1.),vec3(.51,.76,.904),pass*(1.-.74*actor)*(.81-.29*darkness));
   if(kind==2.)opacity*=1.-pass*.72*smoothstep(230.,621.,radius)*smoothstep(.04,.19,rise/max(1.,radius));
  }
- color=vec4(mix(clamp(c,0.,1.),air,haze),opacity);
+ // In the karst, occlusion is local. Daylight only reaches the two portals and sinkholes.
+ vec3 finalRGB=mix(clamp(c,0.,1.),air,haze);
+ if(grotto.x>.001&&filmSet==0.){
+  vec2 xy=worldPos.xz*vec2(1.,-1.);
+  vec2 origin=eye.xz*vec2(1.,-1.);
+  float ingress=smoothstep(411.,418.,xy.y)*(1.-smoothstep(442.,449.,xy.y));
+  float interior=max(ingress,smoothstep(159.,166.,xy.x));
+  float fadeIn=max(interior,.28)*(1.-smoothstep(49.,94.,dist)*(1.-interior));
+  vec2 lumen=xy.y<414.&&xy.x<198.?vec2(181.,402.):origin.x>239.?vec2(252.,449.):origin.x>207.?vec2(225.,origin.y<413.?396.:467.):
+   origin.y>452.?vec2(191.,474.):vec2(189.,432.);
+  float below=worldPos.y-15.;
+  vec2 offset=xy-lumen-vec2(.32,.09)*below;
+  float shaft=exp(-dot(offset,offset)*.039);
+  float rift=exp(-abs(offset.x*.4+offset.y+sin(.48*offset.x))*1.45)*shaft;
+  float diffuse=exp(-dot(offset,offset)*.005);
+  float black=smoothstep(204.,220.,xy.x)*(1.-smoothstep(231.,243.,xy.x))*(1.-smoothstep(1.,16.,abs(xy.y-430.)));
+  vec3 teal=mix(vec3(.46,.89,.83),vec3(.53,.69,.96),smoothstep(231.,245.,xy.x));
+  vec3 N=normalize(craftNormal+vec3(.00001)),ray=normalize(eye-worldPos);
+  vec3 L=normalize(vec3(lumen.x+5.,36.,-lumen.y)-worldPos);
+  float side=.16+.84*abs(dot(N,L));
+  float brand=grotto.z/(1.+dot(xy-brands.xy,xy-brands.xy)*.43)+.81*grotto.w/(1.+dot(xy-brands.zw,xy-brands.zw)*.5);
+  brand*=1.-smoothstep(1.3,5.5,abs(worldPos.y-eye.y));
+  float slick=pow(abs(dot(N,normalize(L+ray))),24.)*(.24+sampled.a*.22);
+  float dusk=(1.-.82*black)*grotto.y;
+  vec3 pigment=kind==1.?mix(vec3(dot(c,vec3(.33))),c,.23):c;
+  if(kind==1.)pigment=mix(pigment,texture(rock,xy*.23).rgb,.68);
+  vec3 local=pigment*(vec3(.27,.31,.32)*dusk+actor*.37+teal*side*(.56*diffuse+shaft*.95)+vec3(1.52,.69,.26)*brand);
+  if(xy.y<417.&&abs(xy.x-181.)<16.){
+   vec2 lamp=vec2(abs(xy.x-181.)-8.,min(abs(xy.y-397.),abs(xy.y-390.)));
+   float glow=(.94+.06*sin(time*5.3+xy.x))/(1.+.26*dot(lamp,lamp)+.31*pow(abs(below-2.3),2.));
+   local+=(xy.x>181.?vec3(1.65,.69,.18):vec3(.22,1.28,1.4))*glow*(.06+pigment);
+   if(kind==0.&&tint.r>.99&&tint.g>.62&&tint.b<.39)local+=tint*.88;
+  }
+  local+=teal*(.15+diffuse)*slick*(1.-actor);
+  if(kind==30.)local+=vec3(.026,.084,.061)*max(0.,N.y)*diffuse;
+  if(kind==0.&&tint.g>.93&&tint.b>.75&&tint.r<.59)local+=tint*.62;
+  if(kind==3.||kind==4.){
+   float wave=sin(xy.y*12.+time*2.+sin(xy.x*4.9+time))+sin(xy.x*3.6+xy.y*29.-time*1.3);
+   float glitter=smoothstep(1.,1.94,wave);
+   if(kind==3.)local=teal*(.073+.12*diffuse+glitter*.19+.025*wave)+teal*shaft*(.28+.08*wave)+vec3(1.,.54,.16)*brand*(.14+glitter*.74);
+   else local=teal*(.29+.21*diffuse+.084*sin(texUV.x*105.+sin(time*3.+texUV.y*24.))+.13*wave);
+  }
+  // Integrate a tilted light shaft up to the first visible surface.
+  vec2 start=origin-lumen-vec2(.32,.09)*(eye.y-15.),path=offset-start;
+  float l2=max(dot(path,path),.001),t=clamp(-dot(start,path)/l2,0.,1.);
+  vec2 nearest=start+path*t;
+  float width=dot(nearest,nearest);
+  float beam=exp(-width*.119)*smoothstep(0.,6.,t*dist)*smoothstep(0.,5.,(1.-t)*dist+2.);
+  float veil=(1.-exp(-.018*max(dist-4.,0.)))*dusk;
+  local=mix(local,teal*(.135+.27*diffuse+.047*sin(.66*xy.x+time*.17)*sin(.38*xy.y)),veil);
+  float lowMist=1.-smoothstep(.0,2.9,abs(below-.65+.42*sin(xy.x*.42+time*.3)+.23*sin(xy.y*.77+time*.24)));
+  local+=teal*.086*lowMist*veil;
+  local+=teal*beam*(.24+.026*max(0.,below))*(.85+.15*cos(3.*nearest.y));
+  local+=vec3(.74,1.,.94)*(shaft*.85+rift*2.2)*smoothstep(7.,16.,below);
+  if(actor<.5&&kind==1.){
+   float ghost=length((xy-vec2(225.+2.2*sin(time*.36),429.+sin(time*.51)))*vec2(.93,2.8));
+   local*=.48+.52*smoothstep(.18,1.,ghost);
+  }
+  finalRGB=mix(finalRGB,local,grotto.x*fadeIn);
+ }
+ color=vec4(finalRGB,opacity);
  }`;
  const p=program(vs,fs),sky=program(`#version 300 es
  out vec2 uv;void main(){vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=q;gl_Position=vec4(q*2.-1.,1.,1.);}`,`#version 300 es
@@ -926,7 +1109,7 @@ function initGPU(){
     +vec3(1.,.95,.74)*1.3*exp(-.35*b));
  }
  color=vec4(mix(c,fog,mire*.84),1.);}`);
- const u=(name)=>gl.getUniformLocation(p,name), uniforms=Object.fromEntries(['strikeLight','filmSet','sceneLamp','aoStrength','shadeCount','shades[0]','shadeAxes[0]','solar','sunColor','upperSky','lowerSky','windField','clothMotion','wetness','hearths[0]','hearthCount','candle','singleModel','instanced','heightMap','oasisSand','highRoad','planted','mire','rigged','joints[0]','shadow0','shadow1','bearShadow','birdShadows[0]','birdCount','eye','basis','proj','horizon','shininess','actor','cut','kind','image','soil','leaf','rock','grass','tint','fog','darkness','time'].map(k=>[k,u(k)]));
+ const u=(name)=>gl.getUniformLocation(p,name), uniforms=Object.fromEntries(['tavern','grotto','brands','strikeLight','filmSet','sceneLamp','aoStrength','shadeCount','shades[0]','shadeAxes[0]','solar','sunColor','upperSky','lowerSky','windField','clothMotion','wetness','hearths[0]','hearthCount','candle','singleModel','instanced','heightMap','oasisSand','highRoad','planted','mire','rigged','joints[0]','shadow0','shadow1','bearShadow','birdShadows[0]','birdCount','eye','basis','proj','horizon','shininess','actor','cut','kind','image','soil','leaf','rock','grass','tint','fog','darkness','time'].map(k=>[k,u(k)]));
  const su=Object.fromEntries(['tempest','aspect','winterCourt','bankMap','forkMap','zenith','skyEdge','keyTint','cloudCover','aurora','mire','fog','darkness','time','horizon','yaw','disc','focal','moon','meteor[0]','meteor[1]','meteor[2]','meteorScale','intensity'].map(k=>[k,gl.getUniformLocation(sky,k)]));
  const heights=gl.createTexture();gl.activeTexture(gl.TEXTURE5);
  gl.bindTexture(gl.TEXTURE_2D,heights);
@@ -958,7 +1141,7 @@ function initGPU(){
  gl.bindBuffer(gl.ARRAY_BUFFER,inst);
  gl.bufferData(gl.ARRAY_BUFFER,64,gl.STREAM_DRAW);
  let serial=0;
- const materials={rubbleWall:28,oakRelief:29,quarry:30,bladeBed:31,gonioAshlar:28,petraStone:28,ground:1,mountain:2,ocean:3,falling:4,torrent:4,mire:5,atoll0:6,atoll1:6,atoll2:6,vista:7,polarWater:8,current:9,solar:10,
+ const materials={innGlass:32,innFloor:33,rubbleWall:28,oakRelief:29,quarry:30,bladeBed:31,gonioAshlar:28,petraStone:28,ground:1,mountain:2,ocean:3,falling:4,torrent:4,mire:5,atoll0:6,atoll1:6,atoll2:6,vista:7,polarWater:8,current:9,solar:10,
   oasisPlaster:11,oasisWood:12,oasisCloth:13,oasisSand:14,oasisClay:15,valleyOak:18,valleyStone:19,valleyRock:19,nightWall:19,nightCliff:19,nightFlags:19,nightHeather:20,meadow4:20};
  const landscape=['mud','leaves','slate','grass'];
  for(let i=0;i<4;i++)gl.uniform1i(uniforms[['soil','leaf','rock','grass'][i]],i+1);
@@ -1024,6 +1207,11 @@ function initGPU(){
    gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,a.itemSize,gl.FLOAT,false,0,0);
    attrs.push({key:k,buffer,version:a.version})
   }
+ if(g.attributes.dye){
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER,g.attributes.dye.array,gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(10);gl.vertexAttribPointer(10,3,gl.FLOAT,false,0,0)
+ }
  if(g.attributes.occlusion){
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER,g.attributes.occlusion.array,gl.STATIC_DRAW);
@@ -1220,6 +1408,7 @@ function initGPU(){
  function flush(){
  gl.useProgram(p);
  const shot=mode==='story'&&globalThis.guardianChapter?.cueIndex;
+ gl.uniform1f(uniforms.tavern,cam?.pub?1:0);
  gl.uniform1f(uniforms.strikeLight,typeof guardianFilm!=='undefined'&&mode==='story'?guardianFilm.flash:0);
  gl.uniform1f(uniforms.filmSet,typeof guardianFilm!=='undefined'&&mode==='story'?guardianFilm.stage:0);
  if(typeof shot!=='number'||!opts.cinema||shot>=37&&shot<=41||shot>=42&&shot<=46)gl.uniform4f(uniforms.sceneLamp,0,0,0,0);
@@ -1252,7 +1441,7 @@ function initGPU(){
   const a=mode==='play'?(idx?(concert?.archer||saba):player):typeof descent!=='undefined'&&descent?(idx?(player.mounted?null:horseState):player):null;
   const grounded=a&&a.root?.visible!==false&&!a.eagle&&!a.roof&&!a.traverse&&!a.swimming&&!a.dive;
   gl.uniform4f(uniforms[shadowNames[idx]],a?.x||0,grounded?floorLevel(a.x,a.s):0,-(a?.s||0),grounded?1:0)
- }gl.uniform3f(uniforms.eye,viewX,cam.y,-viewS);gl.uniform2f(uniforms.basis,U,V);gl.uniform2f(uniforms.proj,2*F/W,2*F/H);gl.uniform1f(uniforms.horizon,1-2*cam.hz/H);gl.uniform3fv(uniforms.fog,fog);gl.uniform1f(uniforms.darkness,darkness);gl.uniform1f(uniforms.mire,mireMix);gl.uniform1f(uniforms.time,now);
+ }if(typeof caverns!=="undefined")caverns.uniforms(gl,uniforms);gl.uniform3f(uniforms.eye,viewX,cam.y,-viewS);gl.uniform2f(uniforms.basis,U,V);gl.uniform2f(uniforms.proj,2*F/W,2*F/H);gl.uniform1f(uniforms.horizon,1-2*cam.hz/H);gl.uniform3fv(uniforms.fog,fog);gl.uniform1f(uniforms.darkness,darkness);gl.uniform1f(uniforms.mire,mireMix);gl.uniform1f(uniforms.time,now);
  if(globalThis.weatherManager){
   const w=weatherManager,c=w.sky,l=w.light,dir=w.windDirection;
   gl.uniform4f(uniforms.solar,l[0],l[1],l[2],w.keyPower);
@@ -1283,6 +1472,7 @@ function initGPU(){
  for(let pass=0;pass<2;pass++){
  const list=pass?ridges:batches;
  if(pass){
+  if(typeof caverns!=='undefined'&&caverns.deep())break;
   if(specialSky){
    gl.activeTexture(gl.TEXTURE0+14);bindMap('storm-drift');
    gl.activeTexture(gl.TEXTURE0+15);bindMap('forks');gl.activeTexture(gl.TEXTURE0)
@@ -1307,7 +1497,7 @@ function initGPU(){
   gl.bindBuffer(gl.ARRAY_BUFFER,inst);gl.bufferData(gl.ARRAY_BUFFER,mat,gl.STREAM_DRAW,0,used)
  }else gl.uniformMatrix4fv(uniforms.singleModel,false,mat,0,16);
  if(last!==info.source){bindMap(info.source);last=info.source}
- const kind=info.alpine?20+info.alpine:info.coat?15+info.coat:materials[info.source]||0,t=info.tint,shine=info.shine||0,cut=info.cut?1:0;
+ const kind=info.pubFlame?34:info.alpine?20+info.alpine:info.coat?15+info.coat:materials[info.source]||0,t=info.tint,shine=info.shine||0,cut=info.source==='meadowTips'?2:info.crop?.75:info.cut?1:0;
  if(globalThis.weatherManager){
   const flame=info.spirit?-.81:info.candle||0,cloth=info.windCloth?1:0;
   if(flame!==lastCandle){gl.uniform1f(uniforms.candle,flame);lastCandle=flame}

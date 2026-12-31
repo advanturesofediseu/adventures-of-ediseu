@@ -2,6 +2,26 @@ const viewLife0={}, viewLife1={}, viewLife2={}, viewLife3={}, viewLife4={};
 // Independent living actors and mount state. Transitions advance in simulation time.
 let companionMount=null,horseState=null,rideTransition=null,hoofClock=0,breathClock=0,worldAmbience=null,ambientKind='';
 const soundPool={},effectCache=new Map(),playingEffects=new Set();
+// Each voice plays every take once per shuffle. Exclude the last take
+// when refilling, without consuming the world's seeded random sequence.
+function soundTakes(prefix,count){
+ const files=Array.from({length:count},(_,i)=>prefix+(i+1)),bag=[];
+ let last;
+ return {files,next(){
+  if(!bag.length)bag.push(...files);
+  const skip=bag.indexOf(last);
+  let i=Math.floor(Math.random()*(bag.length-(skip>=0?1:0)));
+  if(skip>=0&&i>=skip)i++;
+  last=bag.splice(i,1)[0];
+  return last
+ }}
+}
+const horseVoices={
+ whistle:soundTakes('ediseu-whistle-',6),
+ neigh:soundTakes('horse-neigh-',6),
+ snort:soundTakes('horse-snort-',2)
+};
+const horseVoiceFiles=Object.values(horseVoices).flatMap(v=>v.files);
 function warmEffect(name){
  if(!ac||!opts.sound||effectCache.has(name)||typeof ac.decodeAudioData!=='function'||typeof fetch!=='function')return;
  effectCache.set(name,null);
@@ -46,11 +66,24 @@ function localSound(at,name,level,range,rate=1,pan=0){
 function effect(name,volume=.6,rate=1,pan=0,source=null){
  if(!opts.sound||!begun)return;
  volume*=opts.fxGain??1;
+ // The player's call is centred. Positional companion calls keep their own voice.
+ if(Object.hasOwn(horseVoices,name)&&!(name==='whistle'&&source)){
+  if(volume<=0)return;
+  name=horseVoices[name].next()
+ }
  const clip=effectCache.get(name);
  if(clip&&ac?.state==='running'){
   const src=ac.createBufferSource(),gain=ac.createGain(),stereo=(pan||source)&&ac.createStereoPanner?.();
   src.buffer=clip;src.playbackRate.value=rate;gain.gain.value=clamp(volume,0,1);
-  src.connect(gain);
+  src.connect(gain);if(typeof caverns!=='undefined')caverns.echo(gain);
+  // Only gameplay impacts feed the rock reflection. Dialogue and music
+  // stay on their existing buses. The tap naturally ends with its source.
+  if(name.startsWith('hp-')&&player&&player.s>820&&player.s<976&&player.x<30&&ac.createDelay){
+   const wall=player.s>867&&player.s<883&&Math.abs(player.x+166)<4;
+   const tap=ac.createDelay(.3),echo=ac.createGain();
+   tap.delayTime.value=wall?.062:.185;echo.gain.value=wall?.29:.11;
+   gain.connect(tap);tap.connect(echo);echo.connect(ac.destination)
+  }
   if(stereo){stereo.pan.value=clamp(pan,-1,1);gain.connect(stereo);stereo.connect(ac.destination)}
   else gain.connect(ac.destination);
   playingEffects.add(src);
@@ -98,6 +131,7 @@ function updateAmbient(){
   stream=Math.max(stream,.12*(1-seaSmooth(Math.hypot(bank,player.eagle?.height||0)/13)))
  }
  if(cascade<49)stream=.49*(1-seaSmooth(cascade/49));
+ if(typeof caverns!=='undefined'&&!player.eagle&&caverns.at(x,s))stream=caverns.stream(x,s)*(opts.fxGain??1);
  const type=player.tavern?(opts.dub===2?'':'pub'):Math.abs(x+65)<9&&s>956&&s<974?'royal':
   cascade<49?'stream':winterMix(x,s)>.5?'snow':voyage?'stream':typeof kingPalace!=='undefined'&&kingPalace.inside(x,s)?'royal':shore<surfRange?'surf':
   stream>0?'stream':'';
@@ -156,6 +190,7 @@ function resetLife(){
  if(typeof tsikhisdziri!=='undefined')tsikhisdziri.residents();
  if(typeof kingPalace!=='undefined'){kingPalace.guards();kingPalace.court()}
  if(typeof highroad!=='undefined')highroad.residents();
+ if(typeof husbandry!=='undefined')husbandry.residents();
  if(typeof emerald!=='undefined')emerald.residents()
  for(const a of wild)a.joy=0;
  // Retain all seven antlered animals and the original fox territories.
@@ -175,6 +210,10 @@ function resetLife(){
 }
 // Resuming indoors must not create a horse in the room or block the door.
 function hitchOutside(h,p,side){
+ if(typeof caverns!=='undefined'&&(caverns.at(p.x,p.s)||caverns.at(h.x,h.s))){
+  const curb={x:157+side*1.84,s:p.s>430?451:409};
+  Object.assign(h,safeSpot(curb,.78,1)||curb,{angle:p.s>430?pi:0});return true
+ }
  const house=typeof highroad!=='undefined'&&(highroad.inside(p.x,p.s)||highroad.inside(h.x,h.s));
  if(house){
   const curb=highroad.place(house,side*2.5,7.5);
@@ -293,6 +332,7 @@ function whistleHorse(p=player,h=horseState,quiet=false){
 
  if(combat){tell(L('Finish the fight first','ჯერ ბრძოლა დაასრულე'));return}
 
+ if(!p.mounted&&typeof caverns!=='undefined'&&caverns.at(p.x,p.s)){tell(L('The horses wait outside','ცხენები გარეთ გელოდებიან'));return}
  if(!p.mounted&&(inRoyalHall(p.x,p.s)||inAudience(p.x,p.s))){tell(L('Call your horse outside the palace','ცხენს სასახლის გარეთ დაუძახე'));return}
  if(p.mounted){
   for(let side of [-1,1])for(let off of [0,-.52,.52]){
@@ -318,7 +358,8 @@ function whistleHorse(p=player,h=horseState,quiet=false){
  Object.assign(h,{state:'coming',callTime:0,speed:0,dock:null,route:null,settling:false,retry:0,blocked:0,ridePhase:h.phase,saddleSpeed:0,lastHorseSpeed:0,contacts:null,finalBearing:null,travelTurn:0});
  h.quiet=quiet;
  if(!quiet){p.whistle=.85;localSound(p,'whistle',main?.65:.28,16,main?1:1.19)}
- if(main)callPartner(true);
+ // Both horses come together. Only the lead pair exchange calls.
+ if(main)callPartner(true,true);
  tell(L('Your horse is coming','ცხენი მოდის'),2.4)
 }
 function dockHorse(h,p){
@@ -396,7 +437,10 @@ function mountTick(dt,p=player,h=horseState){
  if(p.roof||p.traverse||palaceGround(p.x,p.s)||h.callTime>26||h.retry>3){
   haltCall(h);if(main)announce(L('Call again on open ground','თავისუფალ ადგილზე დაუძახე'));return false
  }
- if(!h.quiet&&was<.58&&h.callTime>=.58)localSound(h,'neigh',main?.29:.17,16,main?.97:1.09);
+ // Leave room for the longest call (1.12 s). The horse moves immediately
+ // on its usual schedule, and cancelling the approach cancels its reply.
+ const replyAt=main?1.18:.84;
+ if(!h.quiet&&was<replyAt&&h.callTime>=replyAt)localSound(h,'neigh',main?.29:.17,main?38:16,main?.97:1.09);
  // Stop the rider for the last few strides. Replanning continuously against
  // held movement used to leave the horse parked behind the player.
  if(p.dodge>0||p.attack>.08){h.settling=false;h.dock=null;h.speed=0;return false}
@@ -430,6 +474,8 @@ function mountTick(dt,p=player,h=horseState){
  return h.settling||!!h.transition
 }
 function terrainSound(a){
+ if(a.s>=860&&a.s<=900&&Math.abs(a.x+196)<1.87&&pilgrimDeck(a.x,a.s)!=null)return a.s<880?'wood':'stone';
+ if(a.s>815&&a.s<940&&a.x< -156&&a.x> -220&&pilgrimDistance(a.x,a.s)<1.84)return 'gravel';
  if(mireDepth(a.x,a.s)>14&&altitude(a.x,a.s)<marshLevel+.03)return 'water';
  if(crossings(a.s)<2.6&&Math.abs(a.x-riverX(a.s))<8)return a.s<200?'stone':'wood';
  if(Math.abs(a.x-riverX(a.s))<6&&crossings(a.s)>2.5)return 'water';
@@ -443,7 +489,7 @@ function terrainSound(a){
 // Boots use a short heel impact and surface noise, never the hoof sample pool.
 function bootStep(a,gain){
  if(!ac||!opts.sound||gain<.035)return;
- const surface=terrainSound(a),snow=surface==='snow',water=surface==='water';
+ const surface=typeof caverns!=='undefined'&&caverns.at(a.x,a.s)?'stone':terrainSound(a),snow=surface==='snow',water=surface==='water';
  const hard=surface==='stone'||surface==='wood';
  tone((hard?120:88)+rand()*9,.088,.15*gain,'sine',hard?73:53,.006);
  noise(water?.26:snow?.18:hard?.071:.117,(water?.28:.13)*gain,water?2800:snow?1890:hard?1250:760)
@@ -624,6 +670,7 @@ function lifeTick(dt){
    a.distantTime=(a.distantTime||0)+dt;
    if(a.distantTime<.1)continue
   }
+  if(a.fieldJob){husbandry.tick(a,a.distantTime||dt);a.distantTime=0;continue}
   townStep(a,a.distantTime||dt,crowd);a.distantTime=0
  }
  for(let a of wild){
@@ -866,6 +913,7 @@ function villagerRig(a){
   oval3(hand,'Thumb',flesh,-.021*sign,-.026,.04,.019,.039,.019,8,5);
   r.arms.push({shoulder:arm,elbow,hand})
  }
+ if(a.fieldJob)husbandry.kit(a,r);
  torso.scale.x=build;
  if(guard){
   const haft=r.arms[0].hand;r.spear=true;
@@ -902,7 +950,7 @@ function drawLife(dt){
  if(typeof treasure!=='undefined'&&!player.tavern)treasure.draw();
  if(viewS>540&&viewX<880&&typeof drawPolarLife==='function')drawPolarLife();
  if(typeof drawBirds==='function')drawBirds();
- drawTracks();drawCrown(dt);renderTrade();drawHerd();drawPastures();
+ drawTracks();drawPassWildlife();drawCrown(dt);renderTrade();drawHerd();drawPastures();
  for(let h of [horseState,saba&&companionMount]){
  if(h&&h.state!=='ridden'&&(!inRoyalHall(player.x,player.s)||inRoyalHall(h.x,h.s))&&distance(player,h)<42&&locationOf(h,viewLife0).s>.1&&!(player.dialoguePan>.12&&locationOf(h,viewLife1).s<3.35)){
  let projected=locationOf(h,viewLife2);

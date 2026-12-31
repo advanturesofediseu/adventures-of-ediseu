@@ -32,7 +32,13 @@ function alpine(x,s,h,slope){
  const snowLine=seaSmooth((h-83+band*10)/50);
  const ice=Math.max(snowLine,clamp(cold+band*.27*cold*(1-cold)*3,0,1));
  const stone=seaSmooth((slope-.42+.11*band)/.95);
- const snow=ice*(1-.92*seaSmooth((slope-.54+.18*band)/1.35));
+ const snow=ice*(1-.974*seaSmooth((slope-.47+.17*band)/1.16));
+ // Snow catches on upper ledges, with narrow fingers in the gullies.
+ if(x>1360&&x<1820&&s>540&&s<1040&&typeof husbandry!=='undefined'){
+  const rim=seaSmooth(Math.min(x-1360,1820-x,s-540,1040-s)/66);
+  const cover=seaSmooth((h-94+15*band)/35)*(1-.83*seaSmooth((slope-1.18+.32*band)/1.82));
+  return [Math.max(snow,rim*cover),Math.max(stone,seaSmooth((h-58+band*8)/55))]
+ }
  return [snow,Math.max(stone,seaSmooth((h-58+band*8)/55))]
 }
 function snowHeight(x,s,base){
@@ -51,6 +57,7 @@ function winterTrees(place){
   let x=r()*483-310,s=721+r()*121;
   if(s>797&&highRoad(x,s)<6||x<shoreX(s)+12||Math.abs(x-riverX(s))<9||winterRoad(x,s)<5.4||x< -129&&x> -227&&s>750&&s<820||Math.hypot(x+79,s-754)<17||Math.hypot(x+31,s-769)<10||Math.abs(x-4)<14&&s>757&&s<778)continue;
   let tree=r()<.62,h=tree?5+11*r():.42+2*r()**3;
+  if(s>818&&(pilgrimDistance(x,s)<4.7||Math.hypot(x+189,s-849)<7))continue;
   let o=place(tree?0:6,x,s,h,tree?.038*h:h>1.3?.53*h:0);if(o)o.species=tree?13:14
  }
 }
@@ -311,6 +318,7 @@ function footJump(p,dx=0,ds=0){
  if(p.traverse.cross)p.angle=Math.atan2(-dx,ds);
 }
 function roofMotion(p,x,z,dt,dash){
+ if(typeof caverns!=='undefined'&&p.x>237&&p.x<240&&caverns.climb(p,x,z))return true;
  if(p.traverse?.kind==='hop'){
   const q=p.traverse,t=q.t=Math.min(1,q.t+dt/.84);
   const u=clamp((t-.14)/.86,0,1),drive=t<.17?1:1-Math.exp(-dt*3.8);
@@ -492,6 +500,41 @@ function winterHint(){
 const ridgeWay=[[-151,783],[-151,809],[-151,825],[-132,849],[-105,871],[-84,888],[-65,907],[-65,940],[-65,950],[-65,962],[-65,950],[-39,950],[6,950],[32,950]];
 const crownTrail=[[-84,888],[-70,872],[-56,849],[-44,844],[-37,848],[-33,856],[-35,869],[-42,883],[-56,894],[-65,907]];
 const crownRoads=[ridgeWay,crownTrail];
+// A side loop from White Pass. Keep the authored high road independent
+// of its grade so the gates, lake shore and encounter never move.
+const pilgrimWay=[[-151,825],[-168,838],[-190,842],[-196,848],[-196,900],[-185,905],[-171,904],[-166,887],[-166,866],[-151,856],[-132,849]];
+const pilgrimPin={id:'snowChapel',x:-185,s:910,en:'Chapel of the Pass',ka:'უღელტეხილის სამლოცველო'};
+landmarks.push(pilgrimPin);
+function pilgrimDistance(x,s){
+ if(x< -220||x> -130||s<817||s>936)return 999;
+ let best=999;
+ for(let i=1;i<pilgrimWay.length;i++){
+  const a=pilgrimWay[i-1],b=pilgrimWay[i],u=x-a[0],v=s-a[1],dx=b[0]-a[0],ds=b[1]-a[1];
+  const t=clamp((u*dx+v*ds)/(dx*dx+ds*ds),0,1);
+  best=Math.min(best,(u-dx*t)**2+(v-ds*t)**2)
+ }
+ return Math.sqrt(best)
+}
+function pilgrimBench(x,s){
+ const ascent=clamp((s-882)/18,0,1)*seaSmooth((-x-167)/13);
+ return 47+clamp((s-813)*.28,0,12)+ascent*4.5+4.5*seaSmooth((s-884)/23)*(1-seaSmooth((-x-167)/13))
+}
+function pilgrimDeck(x,s){
+ if(Math.abs(x+196)>1.86)return null;
+ if(s>=860&&s<=876)return 59.09;
+ if(s>=882&&s<900)return 59.12+.125*Math.floor((s-882)*2);
+ return null
+}
+// Broken bedding and arêtes. The weathered crest flattens toward the
+// cirque floor. Domain warp shifts the drainage lines along the ridge.
+function highSpine(x,s){
+ const t=.036*x+.019*s+.33*sin(.053*s-.028*x);
+ const r=.029*s-.014*x+.27*cos(.041*x+.024*s);
+ const comb=1-Math.abs(sin(t)),peak=1-Math.abs(cos(r));
+ const blade=1-Math.abs(sin(3.34*t-1.73*r+.36*sin(.127*s)));
+ const rib=1-Math.abs(sin(.38*x+.19*s+blade*1.4));
+ return 16+comb*(24+98*peak)+blade*blade*(12+24*comb)+rib*(4+7*comb)
+}
 function highRoad(x,s){
  let best=1e6;
  for(const road of crownRoads)for(let i=1;i<road.length;i++){
@@ -506,16 +549,24 @@ function highLand(x,s,land){
  let low=s<834?land+(snowHeight(x,s,land)-land)*(1-seaSmooth((s-812)/22)):land;
  if(!k)return low;
  let height=47+clamp((s-813)*.28,0,12)+clamp((s-889)*.28,0,9);
- const side=clamp((highRoad(x,s)-4)/27,0,1);
+ const road=highRoad(x,s),side=clamp((road-4)/27,0,1);
  let ledge=clamp(Math.max(-110-x,x-47,914-s,s-989)/16,0,1);
  let lake=clamp((Math.hypot((x+135)*.78,s-881)-14)/8,0,1);
  let peak=3.4*sin(.15*x+.04*s)+2.5*cos(.25*s)+.59*sin(.48*x+.3*s);
- let crags=Math.max(0,Math.min(1,(highRoad(x,s)-21)/60));
- height+=ledge*lake*(side*side*(peak+mountainRise*crags*(31+24*Math.abs(sin(.05*x+.03*s))+9*sin(.18*x+.11*s)))+.095*sin(.46*x+.7*s));
+ let crags=seaSmooth((road-17)/54);
+ height+=ledge*lake*(side*side*(peak+mountainRise*crags*highSpine(x,s))+.095*sin(.46*x+.7*s));
+ if(x< -135&&s<936&&road>7){
+  const branch=pilgrimDistance(x,s);
+  const terrace=Math.min(branch,Math.max(0,Math.hypot(x+185,s-911)-7),Math.max(0,Math.hypot(x+189,s-849)-4));
+  const weight=(1-seaSmooth((terrace-3.4)/12))*seaSmooth((road-7)/7);
+  const gorge=seaSmooth((6.9-Math.abs(s-868))/3.7)*seaSmooth((16-Math.abs(x+196))/10);
+  const saddle=seaSmooth((x+202)/23)*seaSmooth((-x-141)/17)*seaSmooth((s-850)/28)*seaSmooth((944-s)/32);
+  height+=(pilgrimBench(x,s)-height)*Math.max(weight,.73*saddle)-8.7*gorge;
+ }
  // Soften the last steep crags before they meet the northern foothills.
  const end=seaSmooth((s-994)/46);
  const fold=1-Math.abs(sin(.035*x+.018*(s-1040)+.57*sin(x*.051-.021*(s-1040))));
- height+=(68+mountainRise*(15+38*fold+8*sin(.051*x+.039*(s-1040)))-height)*end;
+ height+=(68+mountainRise*(10+39*fold+.64*highSpine(x,s))-height)*end;
  height+=mountainRise*Math.max(0,s-992)*.58;
  return low+(height-low)*k*k*(3-2*k)
 }
@@ -526,6 +577,13 @@ function highTrees(place){
   if(s<907&&s>842&&Math.abs(x+37)<4.1+(s-842)*.81)continue;
   if(highRoad(x,s)<6.4||x>-117&&s>904&&s<997||Math.hypot((x+135)*.78,s-881)<18||Math.hypot(x+105,s-871)<19)continue;
   let tree=r()<.66,h=tree?4+11*r():.7+3*r()**3;
+  if(pilgrimDistance(x,s)<6||Math.hypot(x+185,s-911)<13||Math.hypot(x+189,s-849)<10)continue;
+  const y=altitude(x,s);
+  if(tree){
+   const line=101+8*sin(x*.086+s*.107);
+   if(y>line||Math.abs(altitude(x+1,s)-y)>.87||Math.abs(altitude(x,s+1)-y)>.87)continue;
+   h*=1-.51*seaSmooth((y-line+26)/26)
+  }
   let a=place(tree?0:6,x,s,h,tree?.046*h:.47*h);if(a)a.species=tree?13:14
  }
 }
@@ -827,7 +885,12 @@ function crownWeather(){
 const snowTracks=[];
 let trackIndex=0,trackStamp=null;
 function leaveTracks(a){
- if(!a||polarPool(a.x,a.s)||inAudience(a.x,a.s)||a.flight||a.roof||a.traverse||a.speed<.25||a.s<690&&roadDistance(a.x,a.s)>2.8)return;
+ if(!a||polarPool(a.x,a.s)||inAudience(a.x,a.s)||a.flight||a.roof||a.traverse||a.speed<.25)return;
+ if(pilgrimDeck(a.x,a.s)!=null)return;
+ if(a.s<690&&roadDistance(a.x,a.s)>2.8){
+  const shore=a.x-shoreX(a.s);
+  if(shore<1||shore>strandWidth(a.s)||a.s>=649||gonioDeck(a.x,a.s))return
+ }
  const step=a.mounted?.78:.57;
  if(a.strideAt!=null&&a.odometer-a.strideAt<step)return;
  a.strideAt=a.odometer||0;
@@ -835,7 +898,7 @@ function leaveTracks(a){
  let x=a.x+gap*cos(a.angle),s=a.s+gap*sin(a.angle);
  const idx=trackIndex++%84,o=snowTracks[idx]??={};
  o.x=x;o.s=s;o.angle=a.angle;o.time=now;o.mounted=a.mounted;o.y=floorLevel(x,s)+.035;
- o.sand=x>304&&x<2221&&s>1040;
+ o.sand=x>304&&x<2221&&s>1040||s<649&&x>shoreX(s)&&x<shoreX(s)+strandWidth(s)&&!gonioDeck(x,s);
  o.snow=!o.sand&&winterMix(x,s)>.5
 }
 function drawTracks(){
@@ -847,7 +910,7 @@ function drawTracks(){
  }
  for(let o of snowTracks){
   if(now-o.time>28||distance(player,o)>18||locationOf(o,viewWinter0).s<.3)continue;
-  const fade=o.sand?1-seaSmooth((now-o.time)/9):1;if(fade<=.005)continue;
+  const fade=o.sand?1-seaSmooth((now-o.time)/9):o.snow?1-seaSmooth((now-o.time-18)/10):1;if(fade<=.005)continue;
   trackStamp.children[0].visible=o.snow;trackStamp.children[1].visible=o.sand;trackStamp.children[2].visible=!o.snow&&!o.sand;
   trackStamp.scale.set((o.mounted?1.23:.8)*fade,1,(o.mounted?.71:1)*fade);
   trackStamp.position.set(o.x,o.y,-o.s);trackStamp.rotation.y=o.angle;
@@ -856,6 +919,7 @@ function drawTracks(){
 }
 
 function highDetails(){
+ buildPilgrimWay();
  // Trails of crimson wool, then a hearth with the broken bronze seal.
  for(let [x,s] of [[-148,825],[-141,834],[-135,848],[-121,855],[-114,860]]){
   let g=joint(null,'Path of wool');
@@ -913,4 +977,222 @@ function exchangeLine(a){
   ['The stable is behind my stall. You can change horses there.','საჯინიბო ჩემი დახლის უკანაა. იქ ცხენს გამოცვლი.'],
   ['The chain was still hot when they brought it out of the snow.','თოვლიდან რომ ამოიღეს, ჯაჭვი ისევ ცხელი იყო.']
  ][a.variant])
+}
+
+// West of White Pass, the old pilgrims' circuit is optional and rideable.
+// Deck collision and the trail cut are in metres, like the rest of the pass.
+function buildPilgrimWay(){
+ const lime=fieldMaterial('rubbleWall',0xe4dabf),slate=fieldMaterial('quarry',0x828a98);
+ const cedar={...wood3,tint:0xad8460};
+ const bridge=joint(null,'Rope bridge · White Pass');
+ for(let k of [-1,1]){
+  const x=k*1.79;
+  block3(bridge,'Stringer',cedar,x,-.18,0,.22,.29,16.4);
+  boundary(-196+x,868,.18,15.6,1.1);
+  for(let i=-4;i<=4;i++){
+   const y=.83+.25*(i/4)**2,z=i*1.94;
+   rod(bridge,'Post',cedar,[x,-.28,z],[x,y+.14,z],.077,.063,6);
+   if(i<4)rod(bridge,'Hemp',leather,[x,y,z],[x,.83+.25*((i+1)/4)**2,z+1.94],.037,.037,5);
+   if(i%2===0)oval3(bridge,'Frost',snowCap,x,y+.14,z,.105,.06,.11,6,3)
+  }
+ }
+ for(let n=0;n<40;n++){
+  const z=7.8-.4*n;
+  block3(bridge,'Split pine',cedar,.037*sin(n*8),.017,z,3.72+.11*sin(n*3),.143,.389);
+  if(n%3===0)block3(bridge,'Drift',snowCap,(n%2?1:-1)*1.43,.097,z,.52,.04,.36)
+ }
+ putStructure(bridge,-196,868,0,59);
+ const stair=joint(null,'Pilgrim steps');
+ for(let i=0;i<36;i++){
+  block3(stair,'Schist',slate,0,-.19+i*.125,8.75-i*.5,3.72+.18*cos(i*7),.62,.513);
+  if(i%5===1)block3(stair,'Remnant',lime,(i%2?1:-1)*2.12,.13+i*.125,8.75-i*.5,.47,1.06,.85)
+ }
+ putStructure(stair,-196,891,0,59);
+ const ice=paint(0x92bdce,.35);ice.coat=1;
+ // Small, overlapping skewed plates break up the mouth of the through-cave.
+ const arch=joint(null,'Ice throat');
+ for(let k of [-1,1]){
+  boundary(-166+4.14*k,875,3.1,12,8);
+  for(let j=-3;j<=3;j++){
+   const z=1.8*j,h=7+1.1*cos(j*7.44+k);
+   rod(arch,'Buttress',rockFace,[5*k,-3,z],[4.76*k,h,z-.33],2.53,2.22,7);
+   const slab=block3(arch,'Overhang',slate,2*k,h-.48,z,5.25,2.4,2.63);
+   slab.rotation.z=.23*k;
+   oval3(arch,'Cornice',snowCap,2*k,h+.87,z,3.4,.48,1.73,8,4);
+   if(j%2)rod(arch,'Ice tooth',ice,[2.29*k,6,z],[2.14*k,4.04+.57*sin(j),z],.22,.012,6)
+  }
+ }
+ block3(arch,'Capstone',rockFace,0,7.66,0,6.8,2.22,11.7).rotation.x=.069;
+ oval3(arch,'Wind slab',snowCap,0,8.64,0,4.34,.83,6.14,11,4);
+ putStructure(arch,-166,875,0,59);
+ // Plank lean-to on the sheltered side below the bridge.
+ const hut=joint(null,'Shepherd’s rest');
+ for(let k of [-1,1]){
+  for(let z of [-1.8,1.8])rod(hut,'Cedar',cedar,[k*2.47,-1.3,z],[k*2.47,2.76,z],.13,.1,7);
+  for(let j=0;j<5;j++)block3(hut,'Wall',cedar,k*2.48,.21+j*.46,0,.18,.45,3.7);
+  boundary(-189+2.48*k,849,.21,3.7,2.65);
+  for(let layer of [0,1])block3(hut,'Gable',layer?snowCap:cedar,k*1.46,3.15+.16*layer,0,3.41,.18,4.73).rotation.z=-k*.41
+ }
+ boundary(-189,850.86,4.9,.21,2.7);
+ for(let j=0;j<7;j++)block3(hut,'Split logs',cedar,0,-.45+.48*j,-1.86,5.15,.47,.23);
+ for(let i=0;i<6;i++)rod(hut,'Firewood',bark3,[1.65,.13+i*.17,.8],[1.65,.13+i*.17,-1.3],.14,.125,6);
+ putStructure(hut,-189,849);
+ const ruin=joint(null,'Chapel of the Pass');
+ for(let k of [-1,1]){
+  for(let z of [-2.9,2.9]){
+   block3(ruin,'Ashlar',lime,k*3,1.65,z,1.15,6.5,1.17,.89);
+   block3(ruin,'Capital',lime,k*3,4.82,z,1.39,.32,1.45);
+   boundary(-185+k*3,911-z,1.15,1.17,5);
+   for(let j=0;j<6;j++){
+    const a=(j+.5)*pi/12;
+    block3(ruin,'Vault',lime,k*3*cos(a),4.93+3*sin(a),z,.88,.789,1.14).rotation.z=a*k;
+    block3(ruin,'Crust',snowCap,k*3.45*cos(a),4.93+3.45*sin(a),z,.17,.914,1.18).rotation.z=a*k
+   }
+  }
+  block3(ruin,'Crumbling nave',lime,k*3,.46,0,1,3.1,4.9);
+  boundary(-185+k*3,911,1,4.9,2)
+ }
+ // Cross with splayed ends and a dark chiseled Georgian inscription, „ცა“.
+ for(let j=0;j<7;j++){
+  block3(ruin,'Paving',lime,0,-.19,j-3,5.17,.51,.992);
+ }
+ block3(ruin,'Stele',lime,0,1.44,-3.6,2.77,3.3,.65,.94);
+ boundary(-185,914.6,2.77,.65,3.1);
+ for(let k of [-1,1]){
+  block3(ruin,'Cross',slate,.35*k,2.09,-3.24,.72,.17,.09);
+  block3(ruin,'Cross',slate,0,2.09+.39*k,-3.24,.16,.79,.09);
+  block3(ruin,'Terminal',slate,.71*k,2.09,-3.24,.13,.35,.09)
+ }
+ for(const path of [[[-.66,1.21],[-.66,.53],[-.56,.4],[-.3,.4],[-.18,.53],[-.18,.76],[-.28,.86],[-.56,.86]],[[.29,1.04],[.51,.82],[.56,.62],[.47,.44],[.24,.4],[.11,.52],[.12,.7]]]){
+  for(let j=1;j<path.length;j++)rod(ruin,'Incision',slate,[...path[j-1],-3.256],[...path[j],-3.256],.041,.041,5)
+ }
+ putStructure(ruin,-185,911,0,63.5);
+ const watch=joint(null,'West beacon');
+ block3(watch,'Tower',lime,0,4,0,4.84,15.4,4.84,.78);
+ boundary(-191,914,4.84,4.84,12);
+ for(let i=0;i<4;i++){
+  const wall=joint(watch,'Battlement');wall.rotation.y=i*pi*.5;
+  block3(wall,'Ledge',lime,0,11.45,1.95,4.42,.63,.77);
+  for(let j=-1;j<=1;j++){
+   const h=.97+.35*sin(i*7+j*3);
+   block3(wall,'Merlon',lime,j*1.67,11.64+h/2,1.94,.88,h,.62);
+   block3(wall,'Frost',snowCap,j*1.67,11.65+h,1.94,.96,.13,.69)
+  }
+  for(let j=0;j<3;j++)block3(wall,'Arrow slit',dark,0,4.21+j*2.47,2.18-j*.092,.24,.97,.09)
+ }
+ putStructure(watch,-191,914,0,63.5);
+ // Outcrops stay off the trails, including the landing at the lake village.
+ for(const [x,s,sign] of [[-207,854,1],[-210,887,1],[-211,901,1],[-181,874,-1],[-183,888,-1],[-174,923,1],[-226,921,-1]]){
+  const group=joint(null,'Fractured schist'),base=altitude(x,s);
+  for(let i=0;i<7;i++){
+   const a=sin(i*8.31)*2.4,z=i*1.61-4.8,h=4.4+2.98*cos(s*.36+i*.73);
+   const y=altitude(x+a,s-z)-base;
+   rod(group,'Blade',i%3?rockFace:slate,[a,y-3.7,z],[a+sign*.91,y+h,z-.41],1.92,1.07,6);
+   oval3(group,'Snow lip',snowCap,a+sign*.91,y+h,z-.41,1.09,.26,1.06,7,3);
+   boundary(x+a,s-z,2.94,2.06,h);
+   for(let j=0;j<3;j++){
+    const X=a+sign*(2+.7*j),Z=z+sin(8*i+j),r=.52-.124*j;
+    oval3(group,'Scree',slate,X,altitude(x+X,s-Z)-base,Z,r*1.37,r*.89,r,6,3)
+   }
+  }
+  putStructure(group,x,s)
+ }
+}
+
+function drawPassMap(c,zoom){
+ c.save();
+ if(zoom>=2.6){
+  // Ridgelines and lee hatching from the playable relief, anchored to the
+  // terrain grid. Leave the road and the lake's ice sheet unobscured.
+  for(let x=-244;x<=36;x+=8){
+   for(let s=840;s<=1016;s+=8){
+    const y=rootHeights?rootLevel(x,s):altitude(x,s);
+    if(y<81||x> -115&&s<994)continue;
+    const h=Math.min(10,2+(y-81)*.18);
+    c.beginPath();c.moveTo(x-4,s);c.lineTo(x,s+h);c.lineTo(x+4,s);
+    c.fillStyle='#2c364781';c.fill();c.strokeStyle='#39281b9c';c.lineWidth=.67;c.stroke();
+    c.beginPath();c.moveTo(x-3.6,s+.26);c.lineTo(x,s+h);c.lineTo(x-.4,s+1);
+    c.fillStyle='#f1e9c4b0';c.fill()
+   }
+  }
+ }
+ c.beginPath();c.moveTo(...pilgrimWay[0]);
+ for(const a of pilgrimWay)c.lineTo(...a);
+ c.moveTo(-185,905);c.lineTo(-185,910);
+ c.strokeStyle='#33221e';c.lineWidth=zoom?2.4:1.8;c.stroke();
+ c.strokeStyle='#ffc881';c.lineWidth=zoom?1.3:.94;c.stroke();
+ c.fillStyle='#4a2a1e';c.fillRect(-199,860,6,16);
+ c.fillStyle='#ffcf86';for(let j=0;j<7;j++)c.fillRect(-198.4,861+j*2.1,4.8,1.36);
+ if(zoom>=3){
+  c.translate(-185,910);c.scale(1/zoom,-1/zoom);
+  c.fillStyle='#301c1a';c.fillRect(-5,-30,10,30);c.fillRect(-13,-23,26,8);
+  c.fillStyle='#ffe197';c.fillRect(-2,-28,4,24);c.fillRect(-10,-21,20,4);
+  const caption=L(pilgrimPin.en,pilgrimPin.ka);
+  c.font='bold 24px Kartuli,Georgia,serif';c.textAlign='center';
+  c.strokeStyle='#312027';c.lineWidth=5;c.strokeText(caption,0,-38);c.fillText(caption,0,-38)
+ }
+ c.restore()
+}
+
+const screeSource={x:-204,s:889};
+let passEagle,shoreGull,passWolf,screeTick=-1,fallStone;
+function passBird(gull){
+ const plume=paint(gull?0xd3d5c8:0x3a291f),tip=paint(gull?0x444952:0x211c1b);
+ const body=joint(null,gull?'Black Sea gull':'Ridge eagle'),wings=[];
+ oval3(body,'Body',plume,0,0,0,.112,.106,.38,8,4);
+ oval3(body,'Head',plume,0,.036,.35,.081,.09,.12,7,4);
+ rod(body,'Bill',paint(0xc99642),[0,.023,.418],[0,-.009,.53],.053,.008,5);
+ for(const side of [-1,1]){
+  const wing=joint(body,'Wing',.06*side,0,.053);wings.push(wing);
+  grid(wing,'Coverts',plume,6,2,(u,v)=>[side*u*(gull?.87:1.23),.13*sin(u*pi)+.052*sin(v*pi),.13-.46*v+u*(.2*v-.15)]);
+  for(let j=0;j<6;j++){
+   const y=.094-.023*j;
+   grid(wing,'Flight feather',tip,1,1,(u,v)=>[side*((gull?.72:1.018)+u*(.36-.016*j)),y-u*.115,-j*.062+v*.081-u*(.081+j*.019)])
+  }
+ }
+ return {body,wings}
+}
+function drawPassWildlife(){
+ const north=viewX> -304&&viewX<57&&viewS>736&&viewS<1060;
+ const coast=viewX< -228&&viewS<655&&Math.abs(viewX-shoreX(viewS))<75;
+ if(!north&&!coast)return;
+ const shoreBand=Math.floor(viewS/110);
+ for(let i=0;i<(north?2:6);i++){
+  const q=now*(north?.134:.31)+i*2.73;
+  const s=north?875+i*55+27*sin(q):110*(shoreBand+Math.floor(i/2)-1)+48+16*sin(q);
+  const x=north?-165+i*112+42*cos(q):shoreX(s)-12+12*cos(q);
+  const dx=x-viewX,ds=s-viewS,z=dx*V+ds*U;
+  if(z<1||z>(north?165:79)||Math.abs(dx*U-ds*V)>z*W/(2*F)+2)continue;
+  const rig=north?(passEagle??=passBird(false)):(shoreGull??=passBird(true));
+  const t=now*(north?4.17:7.6)+i*5,beat=.13+.59*Math.max(0,cos(t*.16))*sin(t);
+  rig.wings[0].rotation.z=-beat;rig.wings[1].rotation.z=beat;
+  rig.body.position.set(x,(north?Math.max(116,altitude(x,s)+9):5)+2*cos(q*2)+.18*sin(t),-s);
+  rig.body.rotation.set(.04*cos(t),Math.atan2(-sin(q),-cos(q)),.29*sin(q),'YXZ');
+  rig.body.updateMatrixWorld();drawTree(rig.body)
+ }
+ if(!north||viewX> -119||viewS<822||viewS>954)return;
+ // A shy, non-combat animal. Avoid the campsite and bound along the
+ // clear bank rather than running a second navigation simulation.
+ const t=now*.24,wx=-175+4.6*sin(t),ws=902+2*cos(t),d=Math.hypot(viewX-wx,viewS-ws);
+ if(d<40&&typeof riverAnimals!=='undefined'&&(wx-viewX)*V+(ws-viewS)*U>0){
+  passWolf??=riverAnimals.make('wolf');
+  riverAnimals.pose(passWolf,now*4.8,.31);
+  passWolf.root.position.set(wx,floorLevel(wx,ws),-ws);
+  passWolf.root.rotation.y=Math.atan2(4.6*cos(t),2*sin(t));
+  passWolf.root.updateMatrixWorld(true);drawTree(passWolf.root,true)
+ }
+ const ledge=screeSource,r=Math.hypot(viewX-ledge.x,viewS-ledge.s);
+ if(r<41){
+  const beat=Math.floor(now/18),f=now-18*beat;
+  if(f<1.63){
+   fallStone??=oval3(joint(null,'Fall'),'Fragment',rockFace,0,0,0,.18,.13,.225,6,4);
+   const x=ledge.x+f*2.61,y=floorLevel(x,ledge.s);
+   fallStone.position.set(x,y+Math.max(0,5.2-5*f*f)+Math.abs(sin((f-1)*10))*Math.max(0,1.63-f),-ledge.s);
+   fallStone.rotation.z=-8*f;fallStone.updateMatrixWorld();drawTree(fallStone);
+   if(f>1&&screeTick!==beat){
+    screeTick=beat;localSound(ledge,'hp-gravel3',.31,39,.59);
+    localSound(ledge,'hp-stone2',.23,31,.77)
+   }
+  }
+ }
 }

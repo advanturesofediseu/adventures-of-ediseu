@@ -1,0 +1,86 @@
+/* The field atlas and the cave chart share the same controller strip. */
+#mapScreen.underground{
+ --mapW:min(94vw,calc((100dvh - clamp(138px,21vh,253px))*1.83629));
+ background:radial-gradient(ellipse at 49% 30%,#203639,#101e22 54%,#060c10);
+}
+#mapScreen #mapLayer{
+ order:1;border:1px solid #a28c5e;color:#ffe1a0;background:#162529;
+ padding:.51em .95em;font:600 clamp(12px,min(1.45vw,2vh),21px)/1.1 Georgia,Kartuli,serif;
+ letter-spacing:.015em;white-space:nowrap
+}
+#mapScreen #mapLayer:hover,#mapScreen #mapLayer:focus-visible{background:#364344;color:white}
+#mapScreen.underground #mapSheet{
+ width:var(--mapW);display:grid;grid-template-columns:67.67% 32.33%;
+ box-shadow:0 0 0 2px #060c0f,0 0 0 3px #9e865b,0 7px 22px #020606be;
+ background:#091518;container-type:inline-size
+}
+#mapScreen.underground #atlas{
+ width:100%;height:auto;align-self:center;box-shadow:none;
+ image-rendering:auto;cursor:crosshair
+}
+#mapScreen.underground #atlas:active{cursor:grabbing}
+#caveLedger{
+ position:relative;display:grid;grid-template-rows:40% 1fr 10%;min-height:0;
+ background:linear-gradient(120deg,#132426,#081417);box-shadow:inset 1px 0 #866b45;
+ text-align:left;color:#f7e5c2;overflow:hidden
+}
+#caveLedger .grottoView{
+ padding:0 1.85cqw .8cqw;display:flex;align-items:end;
+ background:linear-gradient(180deg,#030a0e05,#0a16192e 43%,#081517db 74%,#0f1d1f 100%),
+  url("kaji-cave.webp") center 35%/cover no-repeat
+}
+#caveLedger .grottoView span,#caveLedger h4{
+ color:#e5c78f;font:600 1.10cqw/1.15 Cinzel,Kartuli,Georgia,serif;letter-spacing:.14em;text-transform:uppercase;
+ text-shadow:0 1px 3px #000
+}
+#caveLedger h3{
+ font:600 1.91cqw/1.12 Georgia,Kartuli,serif;color:#fff0d0;text-transform:none;
+ letter-spacing:0;margin:.25em 0 0;text-shadow:0 2px 4px #080b0b
+}
+#caveLedger h4{display:flex;align-items:center;gap:1em;margin:0 0 .55em}
+#caveLedger h4:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#bd9a5d,#6a6248)}
+#caveLedger .caveRoutes{padding:.95cqw 1.65cqw 0;display:flex;min-height:0;flex-direction:column}
+#passageList{flex:1;display:grid;grid-template-rows:repeat(5,1fr);min-height:0}
+#mapScreen #passageList button{
+ color:#f0e3c9;border:0;border-bottom:1px solid #43615b50;
+ padding:0 .28em;display:flex;align-items:center;gap:.83em;
+ font:600 1.36cqw/1.12 Georgia,Kartuli,serif;text-align:left;
+ letter-spacing:.005em;background:none;width:100%;min-height:0;min-width:0;text-shadow:0 1px 2px #000;
+ text-transform:none
+}
+#mapScreen #passageList button:hover,#mapScreen #passageList button:focus-visible,
+#mapScreen #passageList button[aria-pressed="true"]{
+ background:linear-gradient(90deg,#cfb47324,transparent);color:var(--hue)
+}
+#mapScreen #passageList button[aria-pressed="true"]::after{
+ content:"";width:.52em;height:.52em;transform:rotate(45deg);margin-left:auto;background:#ffda77
+}
+#mapScreen #passageList i{
+ display:grid;place-items:center;flex:none;width:1.86em;height:1.86em;
+ font:600 .84em/1 Georgia,serif;border-radius:100%;border:1.5px solid var(--hue);
+ color:var(--hue);background:#081316
+}
+#mapScreen #passageList button:nth-child(-n+2) span{color:var(--hue)}
+#caveLedger .chartKey{display:flex;align-items:center;justify-content:space-evenly;
+ font:normal 1.1cqw/1.2 Georgia,Kartuli,serif;color:#f1dfba}
+.chartKey span{display:flex;align-items:center;gap:.49em}
+.chartKey span:before{content:"";width:.84em;height:.84em;display:block;background:#967d54;border:1px solid #d2bb86}
+.chartKey .unseen:before{background:#365051;border-color:#73988e}
+.chartKey .you:before{width:1.05em;height:1.25em;background:#ffdea1;border:0;clip-path:polygon(50% 0,100% 100%,50% 79%,0 100%)}
+#mapScreen.underground #landmarkSelect{background:linear-gradient(90deg,#102022,#193332,#0d1d20)}
+@media(max-height:650px),(max-width:940px){
+ #mapScreen.underground{--mapW:min(94vw,calc((100dvh - 126px)*1.83629))}
+ #mapScreen #mapLayer{font-size:11px;padding:.4em .6em}
+}
+@media(max-width:615px) and (orientation:portrait){
+ #mapScreen.underground{--mapW:min(93vw,calc((100dvh - 187px)*.766))}
+ #mapScreen.underground #mapSheet{grid-template-columns:100%}
+ #mapScreen.underground #mapPosition{display:none}
+ #caveLedger{display:block}
+ #caveLedger .grottoView,#caveLedger .chartKey,#caveLedger h4{display:none}
+ #caveLedger .caveRoutes{padding:1.4cqw 2cqw 2.2cqw}
+ #passageList{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr)}
+ #mapScreen #passageList button{font-size:3.55cqw;min-height:10.7cqw;gap:.46em}
+ #mapScreen.underground p{font-size:12px;text-align:center}
+ #mapScreen.underground p:before,#mapScreen.underground p:after{display:none}
+}

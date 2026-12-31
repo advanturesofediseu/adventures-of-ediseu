@@ -31,8 +31,8 @@ function padMap(dt,x,y,hit,first){
  if(first){padState.mapX=.5;padState.mapY=.5}
  if(!(first||x||y||hit(0)||hit(2)||hit(3)||hit(11)))return;
  if(hit(11))$('storyPin').click();
- if(hit(3))toggleAtlas(!wideAtlas);
- if(hit(2))setWaypoint(null);
+ if(hit(3))$('atlasZoom').click();
+ if(hit(2))$('clearPin').click();
  const a=$('atlas'),p=padState;
  p.mapX=clamp(p.mapX+x*dt*.56,0,1);p.mapY=clamp(p.mapY+y*dt*.56*a.width/a.height,0,1);
  if(hit(0)){
@@ -74,6 +74,10 @@ function padMenu(dt,x,y,hit,first){
   if(sceneID===29){
    if(hit(0))nextScene('river');else if(hit(3))nextScene('watch')
   }else if(hit(0)||hit(9))nextScene();
+  return
+ }
+ if(mode==='title'&&typeof storyVisit!=='undefined'&&storyVisit==='tkashmafa'&&$('courtLoading')){
+  if(hit(0)||hit(9))$('courtLoading').querySelector('button')?.click();
   return
  }
  if(mode==='title'&&typeof oathMenu!=='undefined'){

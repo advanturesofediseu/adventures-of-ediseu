@@ -5,6 +5,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = {
+    "Tkashmafa-Lite.glb": "ca8773dba8f6713abe827e306e2cbc137788d2123e2dcb1705c32c5a40878273",
+    "Tkashmafa.glb": "a44b8ef7dc28a2e6b40c0a11cda07daf1950c73bce885d6d89aaf37ccd0f0ae4",
     "Horseless-Knights.glb": "7795459e4ae0f0c746b43ce675d8975888180a94a84e52753e4d58d44f0a4579",
     "Amirani.glb": "4131c9145c2e8d89e26b73b40f3ca78955c4a4a1431725c887ceab1bf1f4393a",
     "Usupi.glb": "43eb686b1655e719b9f005d9dd6f135f1de6ac75ae7530f95ffd2011923451ed",

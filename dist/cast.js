@@ -30,18 +30,30 @@ async function readCast(key,bytes,decode=async blob=>{
  // V2's mesh and skeleton are siblings. Walk the bone tree for the skin palette.
  const root=nodes[key==='King'?skin.skeleton:g.scenes[g.scene||0].nodes[0]];
  const bones=skin.joints.map((j,k)=>({node:nodes[j],bind:new T.Matrix4().fromArray(inv,16*k),base:nodes[j].quaternion.clone()}));
- const anim=g.animations[0];
- const tracks=anim.channels.map(({target,sampler})=>{
-  let s=anim.samplers[sampler];return {b:nodes[target.node],path:target.path,time:get(s.input),value:get(s.output)}
- });
+ function clip(anim){
+  const tracks=anim.channels.map(({target,sampler})=>{
+   const s=anim.samplers[sampler];return {b:nodes[target.node],path:target.path,time:get(s.input),value:get(s.output)}
+  });
+  return {tracks,duration:Math.max(...tracks.map(t=>t.time.at(-1)))}
+ }
+ const named=name=>clip(g.animations.find(a=>a.name===name));
+ const motion=key==='Gates'?named('Idle'):key==='Tkashmafa'?named('Tkashmafa_Hover'):clip(g.animations[0]);
  const chunks=[];
  for(let n of g.nodes)if(n.mesh!=null)for(let p of g.meshes[n.mesh].primitives){
   let a=p.attributes,m=g.materials[p.material],base=m.pbrMetallicRoughness,t=base.baseColorTexture;
   let color=base.baseColorFactor||[1,1,1,1],vc=a.COLOR_0==null?null:get(a.COLOR_0);
+  // Tkashmafa uses a painted gradient, including a dark waterline at the hem.
+  const dye=key==='Tkashmafa'?vc:null;
+  if(dye)vc=null;
   let tint=0;for(let c=0;c<3;c++)tint=tint*256+Math.round(255*Math.pow(color[c]*(vc?vc[c]/65535:1),1/2.2));
   const info={source:t?source(g.textures[t.index].source):'solid',tint,shine:(1-base.roughnessFactor)*.52};
   const name=key==='King'?(m.name==='Portrait'?'01 | Portrait':m.name):n.name;
-  chunks.push({name,info,pos:get(a.POSITION),nor:get(a.NORMAL),uv:get(a.TEXCOORD_0),idx:get(p.indices),j:get(a.JOINTS_0),w:get(a.WEIGHTS_0)})
+  chunks.push({name,info,dye,pos:get(a.POSITION),nor:get(a.NORMAL),uv:get(a.TEXCOORD_0),idx:get(p.indices),j:get(a.JOINTS_0),w:get(a.WEIGHTS_0)})
+ }
+ if(key==='Tkashmafa')motion.spell=named('Tkashmafa_Spell');
+ if(key==='Gates'){
+  motion.serve=named('Serve');
+  bindJaw(root,bones,chunks,'Gates | Head',1.598,1.50,.016)
  }
  if(key==='stranger')bindJaw(root,bones,chunks,'01 Face',1.742,1.65);
  if(key==='saba')bindJaw(root,bones,chunks,'01 | Portrait',1.617,1.55);
@@ -50,7 +62,7 @@ async function readCast(key,bytes,decode=async blob=>{
   fitCourtGarments(chunks,bones)
  }
  const palette=new Float32Array(16*bones.length);
- return {key,root,bones,tracks,palette,chunks,tiers:[],duration:Math.max(...tracks.map(t=>t.time.at(-1)))}
+ return {key,root,bones,...motion,palette,chunks,tiers:[]}
 }
 // The exported king stands upright. His tunic, scabbard and mantle have
 // independent surfaces, so drape them once in bind space for the throne.
@@ -129,7 +141,8 @@ function captainPendant(m){
  return g
 }
 function loadCast(key){
- return fetch(castFiles[key]).then(r=>{if(!r.ok)throw Error(key+' '+r.status);return r.arrayBuffer()}).then(bytes=>readCast(key,bytes)).then(model=>castModels[key]=model)
+ const file=key==='Gates'?'Gates.glb':castFiles[key];
+ return fetch(file).then(r=>{if(!r.ok)throw Error(key+' '+r.status);return r.arrayBuffer()}).then(bytes=>readCast(key,bytes)).then(model=>castModels[key]=model)
 }
 function castTier(model,tier){
  if(model.tiers[tier])return model.tiers[tier];
@@ -140,7 +153,8 @@ function castTier(model,tier){
   const courtDetail=model.key==='King'&&tier===1&&['Bronze','Chased gold','Linen'].includes(part.name);
   if(tier&&!courtDetail&&idx.length>72&&part.name!=='Tusheti'){
    // Keep the original surface samples and joint weights. Preserve separate UV islands.
-   let cells=new Map(),take=[],faces=[],remap=new Uint32Array(pos.length/3),step=(part.name==="Onyx"?.048:tier===1?.017:.036)*(part.name.startsWith('01')?.54:1);
+   const portrait=part.name.startsWith('01')||part.name==='Gates | Head';
+   let cells=new Map(),take=[],faces=[],remap=new Uint32Array(pos.length/3),step=(part.name==="Onyx"?.048:tier===1?.017:.036)*(portrait?.54:1);
    for(let k=0;k<pos.length/3;k++){
     let x=Math.round(pos[3*k]/step),y=Math.round(pos[3*k+1]/step),z=Math.round(pos[3*k+2]/step);
     // Do not weld a sleeve to the torso or a moving jaw to the skull
@@ -209,18 +223,37 @@ function archerLegs(m){
    thighRest:upright(hip.base),shinRest:upright(shin),bootRest:shin.multiply(ankle.base)}
  })
 }
-function castPose(m,a,t,seat=a.mounted?saddleMotion(a,m.ride??={}):null){
+// Both boots use the walking solver, so the legs return to exactly the
+// next shot's stance. Only the hip descends during landing compression.
+function pineJumpLegs(cycle,j){
+ const {f,crouch,gather,trail,absorb}=j;
+ const ground=f*f*(3-2*f);
+ cycle.drop+=crouch;
+ cycle.sway+=.031*gather-.022*absorb;
+ for(const [i,boot] of cycle.feet.entries()){
+  const lift=i?trail:gather;
+  boot.y=walkerBuild.saba.sole+(boot.y-walkerBuild.saba.sole)*ground+(i?.21:.32)*lift;
+  boot.z=boot.z*ground+(i?-.235:.235)*lift;
+  boot.pitch=boot.pitch*ground+(i?.62:.13)*lift;
+  boot.bank*=ground
+ }
+}
+function sampleCastClip(m,clip,t){
  for(let b of m.bones)b.node.quaternion.copy(b.base);
- for(let {b,path,time,value} of m.tracks){
-  let f=t%m.duration,i=0;while(i+2<time.length&&time[i+1]<f)i++;
+ for(let {b,path,time,value} of clip.tracks){
+  let f=t%clip.duration,i=0;while(i+2<time.length&&time[i+1]<f)i++;
   let j=Math.min(time.length-1,i+1),k=clamp((f-time[i])/(time[j]-time[i]||1),0,1);
   if(path==='rotation')b.quaternion.fromArray(value,i*4).slerp(castQ.fromArray(value,j*4),k);
   else (path==='translation'?b.position:b.scale).fromArray(value,i*3).lerp(castV.fromArray(value,j*3),k)
  }
+}
+function castPose(m,a,t,seat=a.mounted?saddleMotion(a,m.ride??={}):null){
+ sampleCastClip(m,m,t);
  let s=a.gait||0,phase=a.phase||0,walking=a.mounted?0:clamp(s/1.65,0,1),riding=ridingOffset(a);
  const cycle=a.name==='saba'&&onFoot(a)?walkCycle(a,walkerBuild.saba,poseCycle):null;
  if(cycle){
   const legs=m.legs??=archerLegs(m),pelvis=legs[0].hip.parent;
+  if(a.pineJump)pineJumpLegs(cycle,a.pineJump);
   pelvis.position.x=cycle.sway;pelvis.position.y-=cycle.drop;
   for(let i=0;i<2;i++)solveStep(legs[i],cycle,i,walkerBuild.saba)
  }
@@ -247,6 +280,16 @@ function castPose(m,a,t,seat=a.mounted?saddleMotion(a,m.ride??={}):null){
    if(b.name==='Arm.R'){b.rotateX(-.78*v.lift-1.12*v.reach);b.rotateZ(-.28*v.lift)}
    if(b.name==='Forearm.R')b.rotateX(-.76*v.lift-.18*v.reach);
    if(b.name==='Arm.L')b.rotateX(-.27*v.lean)
+  }
+  if(a.pineJump){
+   const {gather,absorb,balance,crouch}=a.pineJump;
+   if(b.name==='Spine')b.rotateX(.52*crouch);
+   if(b.name==='Chest')b.rotateZ(-.095*gather+.057*absorb);
+   if(b.name==='Arm.R'){b.rotateZ(-.85*balance);b.rotateX(.66*gather)}
+   if(b.name==='Forearm.R')b.rotateX(.43*balance);
+   if(b.name==='Arm.L'){b.rotateZ(.45*balance);b.rotateX(-.28*absorb)}
+   if(b.name==='Train')b.rotateX(-.72*gather-.95*crouch);
+   if(b.name==='Mantle')b.rotateX(-.25*gather-.18*absorb)
   }
   if(a.royal){
    // Keep hips aligned to the cushion and rotate only the upper body to listen.
@@ -373,6 +416,10 @@ function castPose(m,a,t,seat=a.mounted?saddleMotion(a,m.ride??={}):null){
   if(b.name==='Chest')b.rotateY((cycle?0:.083*walking*sin(phase))+((a.aimYaw||0)*.78-.24)*bow)
   if(b.name==='Chest'){b.rotateX(.011*sin(t*2.28)+.39*(arc+jump)+(seat?seat.lean+.085*(1-seat.drive):riding*(.085+.115*clamp(s/12,0,1))));b.rotateZ(-flank*.32*arc)}
   if(b.name==='Head'&&(a.talking>0||mode==='story')){b.rotateX(.046*sin(t*3));b.rotateY(.079*sin(t*1.55))}
+  if(typeof caverns!=='undefined'&&caveMix>.2&&a===saba&&caverns.armed(a)&&!combat&&!a.drawing){
+   if(b.name==='Arm.L'){b.rotateX(-.36);b.rotateZ(.32)}
+   if(b.name==='Forearm.L')b.rotateX(-.75)
+  }
   if(b.name==='Train'&&a.name==='saba'){
    const lift=a.coatLift??(.14*walking-.57*riding);
    b.rotateX(lift-.044*sin(t*3+.52*sin(phase))-.09*jump);
@@ -401,6 +448,7 @@ function drawFieldBow(m,a,pose){
  if(!hand)return;
  const world=m.handWorld??=new T.Matrix4();
  world.multiplyMatrices(pose.matrixWorld,hand.matrixWorld);
+ if(typeof caverns!=='undefined'&&!combat&&!a.drawing)caverns.torch(a,null,world);
  if(a.mounted)reinGrip(m.mount,world,a.speed,now);
  if((!combat&&a.stageRole!=="archer")||!a.drawing&&!(a.shot>(a.mounted?3.27:3.92)))return;
  if(!m.bow){
@@ -410,7 +458,7 @@ function drawFieldBow(m,a,pose){
   m.strings=[-1,1].map(side=>rod(bow,'Bowstring',leather,edge(10*side),[0,0,edge(10)[2]],.0025,.0025,4))
  }
  const pull=a.drawing?clamp(1-a.shot/.68,0,1):0;
- m.bow.position.setFromMatrixPosition(world);m.bow.rotation.set(0,pi+a.angle+(a.aimYaw||0),-.21,'YXZ');
+ m.bow.position.setFromMatrixPosition(world);m.bow.rotation.set(0,pi+a.angle+(a.aimYaw||0),-.21-1.02*(a.pineJump?.balance||0)+.32*(a.pineJump?.perched||0),'YXZ');
  m.strings.forEach((line,i)=>{
   const d=.32*pull;
   line.rotation.set((i?pi:0)+(i?1:-1)*Math.atan2(d,.68),0,0);
@@ -438,7 +486,7 @@ function drawCast(a,dt,distance){
  if(a.mounted){
   let horse=m.mount??=ridingHorse(true);
   horsePose(horse,a.phase,a.saddleSpeed??a.speed,now,a);
-  let plane=horse.plane||mountGrade(a);pitch=plane.pitch;y=plane.y;
+  let plane=a.innGuest&&a.stageRole?{y:0,pitch:0,roll:0}:horse.plane||mountGrade(a);pitch=plane.pitch;y=plane.y;
   horse.g.position.set(a.x,y,-a.s);horse.g.rotation.set(pitch,pi+a.angle,plane.roll,'YXZ');horse.g.updateMatrixWorld();
   m.roll=plane.roll;
   // Track the forward pocket of the saddle in world space. Remove the
@@ -481,7 +529,7 @@ function drawCast(a,dt,distance){
  // jump with the moving root on the software renderer.
  const rapid=distance<9&&(a.mounted||walking&&a.gait>2.23);
  let frame=Math.floor(now*(a.gait>.1||mode==='story'?45:detail===0?24:10));
- if(rapid||a.catMeal||a.fireTask||a.eagle||gpu||m.last!==frame||m.who!==a||tier!==m.lastTier){
+ if(rapid||a.pineJump||a.catMeal||a.fireTask||a.eagle||gpu||m.last!==frame||m.who!==a||tier!==m.lastTier){
   castPose(m,a,a.fireTask?.clock??now,seat);
   if(!gpu)for(let p of parts)softwareSkin(p,m.palette);
   m.last=frame;m.who=a;m.lastTier=tier

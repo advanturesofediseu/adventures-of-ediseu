@@ -1,300 +1,365 @@
-// Level 2. Persist decisions and tools, never a live boss, actor or clip.
-function createRiverChapter({get,bridge,step,sequence,page,skip,near,park,grounded,landed,bark,track,hour,advance}){
- const at=(x,s)=>({x:1220+x,s:512+s}),fork={x:948,s:512+riverfolk.trail(-272)};
- const P={bridge,disc:bridge,fork,ferry:at(-15,-18),bank:at(-4,-14),mint:at(5.8,7.1),net:at(-2.65,5.68),smith:at(1.55,41.3),dachi:at(3.1,25.4),gate:at(-9,-16.9),wheel:at(-10,-19),rope:at(-10,-23),west:at(-14,-22),east:at(-6,-22),bell:at(-10,-25),copper:at(-10,-26.8),horses:at(-2,39)};
+// Riverfolk Hollow • The Price of a Crossing. Persist stable objectives, never a live rig or encounter.
+function createRiverChapter({get,bridge,step,sequence,page,skip,near,park,grounded,bark,track,hour}){
+ const at=(x,s)=>({x:1220+x,s:512+s}), P={bridge,ferry:at(-15,-18),bank:at(-4,-14),mint:at(0,12),smith:at(1.55,41.3),
+  choice:at(-9,-16.9),deck:at(0,-36),yard:at(-10,-24),tow:at(-10,-18),oven:at(0,12),pool:at(-3.25,-7),horses:at(-15,-18)};
+ const atTower=()=>({x:stages[1].x,s:stages[1].s-18});
  const titles={
- bridge:['The Wounded Stranger · Return to the old bridge','დაჭრილი უცნობი · დაბრუნდი ძველ ხიდთან'],
- disc:['Examine the bronze disc','დაათვალიერე ბრინჯაოს ფირფიტა'],fit:['Fit the pieces','შეაერთე ნაწილები'],
- fork:['Follow Saba to the river road','გაჰყევი საბას მდინარის გზამდე'],ferry:['Find the ferry landing','იპოვე ბორნის ნავმისადგომი'],
- bank:['Board the ferry or follow the bank','ადი ბორანზე ან ნაპირს გაუყევი'],mint:['Find Mzia · Look for the hanging mint','იპოვე მზია · მოძებნე დაკიდებული პიტნა'],
- smith:['Red shutters · Knock twice quickly, once slowly','წითელი დარაბები · ორჯერ სწრაფად დააკაკუნე, ერთხელ ნელა'],
- wax:['Inspect the wax map · Take the iron pin','დაათვალიერე ცვილის რუკა და აიღე რკინის სოლი'],
- gate:['Open the service gate with the pin','სოლით გახსენი ჭიშკარი'],wheel:['Find a way to lift the bell · Inspect the wheel','ზარი ამოსწიე · შეამოწმე ბორბალი'],
- grate:['Pull the short handle','მოქაჩე მოკლე სახელური'],rope:['Face the rope · Signal Saba','თოკს მიუბრუნდი და საბას ანიშნე'],
- cut:['Cut the trembling rope with your sword','ხმლით გადაჭერი მოცახცახე თოკი'],
- lock:['Lock the grating with the short handle','მოკლე სახელურით დაამაგრე ცხაური'],
- floats:['Release the red floats','გაათავისუფლე წითელი ტივტივები'],raise:['Raise the bell','ამოსწიე ზარი'],
- copper:['The bell is silent. Recover the copper strip','ზარი დადუმდა. აიღე სპილენძის ფირფიტა'],
- return:['Take the copper to Goga','მიუტანე სპილენძი გოგას'],horses:['Meet Saba at the horses','შეხვდი საბას ცხენებთან'],
- align:['Turn the rubbing to match the river','მოარგე ნახატი მდინარის მოსახვევებს']};
- const dst={fit:'disc',wax:'smith',grate:'wheel',cut:'rope',lock:'wheel',raise:'wheel',return:'smith',align:'horses'};
- const state=()=>get()?.river, range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i), say=n=>bark(200+n);
-
- // Both dubs use the river voices. Captions always follow the UI language.
- const useKa=()=>opts.ka;
- const subtitle=n=>riverLines[n]?.[useKa(n)?2:1]||'';
- const role=n=>{
-  const en=riverLines[n]?.[0]||'';
-  if(en.includes('BELOW')||en.includes('INSIDE')||n===78)return L('Voice below','ხმა ქვემოდან');
-  return useKa(n)?({EDISEU:'ედისეუ',SABA:'საბა',BADRI:'ბადრი',CAPTAIN:'კაპიტანი',MESSENGER:'მაცნე',FERRYWOMAN:'მებორნე',MZIA:'მზია',BUTA:'ბუტა',GOGA:'გოგა',DACHI:'დაჩი',IRIA:'ირია',CHILD:'ბავშვი',TSIRA:'ცირა',KOTE:'კოტე',NATIA:'ნათია',BEKA:'ბექა',FATHER:'მამა',LILE:'ლილე',GIRL:'გოგონა',GUARD:'მცველი'})[en]||'':en
- };
- let g,cache={},prompt;
- const closure=()=>L('By order of the court, close the northern road to carts and boats until the flood bell is heard again above water. Retain the grain allocation at the pass. Review at first thaw.','სამეფო ბრძანება. ჩაიკეტოს ჩრდილოეთის გზა ურმებისა და ნავებისთვის, სანამ ზარის ხმა კვლავ არ გაისმება წყლის ზემოთ. მარცვლეული უღელტეხილზე დარჩეს. გადაიხედოს პირველი დათბობისას.');
- function reset(){g=null;cache={};if(prompt)prompt.hidden=true}
+  bridge:['Ride to the old bridge','მიდი ძველ ხიდთან'],ferry:['Find the Ferrywoman in Riverfolk Hollow','მდინარელთა სოფელში მებორნე იპოვე'],
+  bank:['Take the ferry or ride the shallows','ბორნით ან ფონით გადადი'],
+  mint:['Find Mzia by the common oven','იპოვე მზია საერთო თონესთან'],smith:['Reach Goga’s forge','მიდი გოგას სამჭედლოსთან'],
+  choice:['Board the prison barge','ადი ტყვეების გემზე'],roof:['Follow Mzia over the roofs','მიჰყევი მზიას სახურავებზე'],
+  fish:['Ride the millrace with the White Sturgeon','თეთრ ზუთხთან ერთად გაცურე წისქვილის არხში'],
+  roofGuard:['Defeat the archers','დაამარცხე მშვილდოსნები'],deck:['Free the Riverfolk','გაათავისუფლე მდინარელები'],crossing:['Defend the crossing','დაიცავი გადასასვლელი'],
+  yard:['Face the King’s Hound','შეებრძოლე მეფის მწევარს'],tow:['Bring the barge home','დააბრუნე გემი სოფელში'],
+  pool:['Speak to the White Sturgeon','დაელაპარაკე თეთრ ზუთხს'],horses:['Meet Mzia at the ferry','შეხვდი მზიას ბორანთან'],
+  spring:['Ride with Saba to the watchtower spring','საბასთან ერთად მიდი კოშკის წყაროსთან']};
+ const state=()=>get()?.river, range=(a,b)=>Array.from({length:b-a+1},(_,i)=>i+a);
+ let enemy=null,cache={},travel=null,engaged=false;
+ const names={EDISEU:'ედისეუ',SABA:'საბა','BADRI’S LIKENESS':'ბადრი',CAPTAIN:'კაპიტანი',MESSENGER:'მაცნე',FERRYWOMAN:'მებორნე',MZIA:'მზია',BUTA:'ბუტა',GOGA:'გოგა',DACHI:'დაჩი',IRIA:'ირია',CHILD:'ბავშვი',TSIRA:'ცირა',KOTE:'კოტე',NATIA:'ნათია',BEKA:'ბექა',FATHER:'მამა',LILE:'ლილე',GIRL:'გოგონა',GUARD:'მცველი',HUNTSMAN:'მონადირე',KING:'მეფე','KING, DISTANT':'მეფე','WHITE STURGEON':'თეთრი ზუთხი'};
+ const subtitle=n=>riverLines[n]?.[opts.ka?2:1]||'';
+ function role(n){const en=riverLines[n]?.[0]||'';return opts.ka?names[en]||en:en==='BADRI’S LIKENESS'?'BADRI':en==='KING, DISTANT'?'KING':en}
+ function reset(){enemy=null;cache={};travel=null;engaged=false}
+ function migrate(r){
+  if(r.crossingVersion)return;
+  const old=r.step;
+  const map={disc:'ferry',fit:'ferry',fork:'ferry',mint:'mint',smith:'mint',wax:'smith',gate:'choice',wheel:'choice',grate:'choice',rope:'choice',cut:'choice',lock:'choice',floats:'choice',raise:'choice',battle:'choice',copper:'tow',return:'tow',horses:'pool',align:'pool'};
+  if(old==='mint'&&r.told)r.told=false;
+  r.step=r.complete?'done':map[old]||old||'bridge';r.away=false;r.crossingVersion=1;
+  if(['choice','tow','pool','done'].includes(r.step)){r.metGoga=true;r.told=true}
+  if(['tow','pool','done'].includes(r.step)){r.rescued=r.silent=true;r.evacuated=false}
+  if(r.complete)r.home=true;
+  for(const key of ['pin','wax','fitted','gate','open','lock','cut','floats','turn','mist','copper','sword','map','north'])delete r[key]
+ }
  function load(){
-  const q=get();q.step='river';q.met=true;q.river??={step:'bridge',floats:0,boot:0};
-  if(q.river.step==='battle')q.river.step='raise'
+  const q=get();q.step='river';q.met=true;q.river??={step:'bridge'};migrate(q.river)
  }
- function loaded(){if(state().step==='raise'&&saba)saba.wait=false}
+ function loaded(){
+  const r=state();if(saba)saba.wait=false;
+  if(['roofGuard','deck','crossing','yard'].includes(r.step))battle(r.step);
+  else if(['roof','fish'].includes(r.step))startTravel(r.step)
+ }
  function next(s){state().step=s;step('river');aim()}
- function scene(ids,to,fn){player.speed=0;sequence(ids,()=>{if(fn)fn();if(to)next(to);else checkpoint()})}
- function goal(){
-  const r=state(),s=r.step;
-  if(g)return g;
-  if(s==='floats')return r.floats&1?P.east:r.floats&2?P.west:distance(player,P.east)<distance(player,P.west)?P.east:P.west;
-  return P[dst[s]||s]
+ function scene(ids,to,fn){
+  player.speed=0;sequence(ids,()=>{if(fn)fn();if(to)next(to);else if(!combat&&!travel)checkpoint()})
  }
- const task=()=>g?L('The Drowned Bell','ჩაძირული ზარი'):L(...titles[state().step])+(state().step==='floats'?' '+(state().floats?1:0)+'/2':'');
+ function goal(){const s=state().step;return enemy||travel?.goal||(s==='spring'?atTower():P[s==='crossing'||s==='roofGuard'?'deck':s])}
+ const task=()=>L(...(titles[state().step]||titles.spring));
  function journal(){
-  const r=state();let log=[];
-  if(r.promise)log.push(L('Tell Mzia he crossed with dry boots.','უთხარი მზიას, რომ მის ძმას ჩექმები არ დასველებია.'));
-  if(r.fitted)log.push(L('Fitted medallion · Red shutters','მთლიანი მედალიონი · წითელი დარაბები'));
-  if(r.north)log.push(r.away?L('Saba rode north to warn the valley.','საბა ჩრდილოეთით წავიდა ხეობის გასაფრთხილებლად.'):L('Saba returned from the north.','საბა ჩრდილოეთიდან დაბრუნდა.'));
-  if(r.told)log.push(L('A pair of boots · ','წყვილი ჩექმა · ')+[L('Look in Buta’s creel','მოძებნე ბუტას გოდორში'),L('Return the boot to Mzia','დაუბრუნე ჩექმა მზიას'),r.reward?L('Collect two remedies','აიღე ორი წამალი'):L('Returned','დაბრუნებულია')][r.boot]);
-  if(r.pin)log.push(L('Wax map · Goga’s iron pin','ცვილის რუკა · გოგას რკინის სოლი'));
-  if(r.silent)log.push(L('The bell is silent.','ზარი დადუმდა.'));
-  if(r.sword)log.push(L('Wooden sword · Copper map','ხის ხმალი · სპილენძის რუკა'));
-  if(r.pin){log.push(L('The northern road has been closed for twelve winters. The pass is waiting for the flood bell.','ჩრდილოეთის გზა თორმეტი ზამთარია ჩაკეტილია. უღელტეხილზე ზარის ხმას ელიან.'));log.push(...riverTales.journal(r))}
+  const r=state(),log=[L('The Price of a Crossing','გადასასვლელის ფასი')];
+  if(r.step!=='bridge')log.push(L('Mzia’s brother made it across with dry boots.','მზიას ძმა გაღმა მშრალი ჩექმებით გავიდა.'));
+  if(r.told)log.push(L('The Crown offered prisoners in exchange for me. A man with my father’s face called from the barge.','მეფე ჩემს სანაცვლოდ ტყვეებს გაუშვებდა. გემიდან მამაჩემის სახის მქონე კაცმა დამიძახა.'));
+  if(r.path)log.push(r.path==='roof'?L('Mzia led us over the roofs.','მზიამ სახურავებზე გადაგვიყვანა.'):L('The White Sturgeon took me under the quay.','თეთრმა ზუთხმა ნავმისადგომის ქვეშ გამატარა.'));
+  if(r.rescued)log.push(L('We broke the collar and freed the Hound.','საყელური გავტეხეთ და მწევარი გავათავისუფლეთ.'));
+  if(r.spring)log.push(L('The upper road is bait. Look for Amirani beneath the watchtower.','ზედა გზა მახეა. ამირანი კოშკის ქვეშ უნდა ვეძებო.'));
+  if(r.metGoga)log.push(...riverTales.journal(r));
   const jobs=riverfolk.journal();if(jobs)log.push(jobs);
   return '\n\n'+log.join('\n')
  }
- function reward(){
-  const r=state();r.reward=(satchel?.freeSlots??2)<2;
-  if(!r.reward)potions+=2;
-  announce(r.reward?L('Make room for two remedies and return to Mzia.','გაათავისუფლე ორი ადგილი და დაბრუნდი მზიასთან.'):L('Two remedies','ორი წამალი'));checkpoint()
+ function relocate(p,angle=0){
+  Object.assign(player,p,{angle,speed:0,attack:0,dodge:0,freshWater:false,swimming:false});
+  if(saba)Object.assign(saba,p,{x:p.x+1.36,angle,speed:0,wait:false,shot:0,drawing:false})
+ }
+ function walk(){park();stopPartnerRide();if(saba)saba.wait=false}
+ function ride(){
+  for(const [a,h] of [[player,horseState],[saba,saba&&partnerHorse()]])if(a&&h){
+   a.mounted=true;setTransition(h,null);Object.assign(h,{state:'ridden',x:a.x,s:a.s,angle:a.angle,speed:0,request:null})
+  }
  }
  function complete(){
-  const q=get(),r=q.river;r.complete=true;r.step='done';r.away=false;q.seals=1;q.chains=0;camp=1;
-  if(saba){saba.wait=false;Object.assign(saba,at(-.26,39.8),{mounted:true,angle:pi,speed:0})}
-  Object.assign(player,P.horses,{mounted:true,angle:pi,speed:0});
-  for(const [a,h] of [[player,horseState],[saba,companionMount]])if(a&&h)Object.assign(h,{state:'ridden',x:a.x,s:a.s,angle:a.angle,speed:0});
-  step('done');aim();announce(L('Follow the copper map to the watchtower','სპილენძის რუკით საგუშაგოსკენ წადი'),6)
+  const q=get(),r=q.river;
+  r.complete=true;r.step='done';r.away=false;camp=1;
+  if(saba)saba.wait=false;step('done');aim();announce(L('Find the spring below the watchtower','იპოვე წყარო საგუშაგო კოშკის ძირში'),5)
  }
- function align(){
-  let r=state();r.turn=((r.turn||0)+1)%4;
-  if(r.turn===3)return depart();
-  checkpoint();
-  page(task(),L('The river turns east below the saddle.','უნაგირის ქვემოთ მდინარე აღმოსავლეთით უხვევს.')+'\n\n'+['↓','←','↑','→'][r.turn]+'    ∿     ∿    →',[[L('Align automatically','ავტომატურად მორგება'),()=>{skip();depart()}],[L('Rotate','შემოაბრუნე'),()=>{skip();align()}]])
- }
- function depart(){scene([132,103,104,105,209,210,211,133,134,106,135,136],null,complete)}
  function arrival(boat){
-  scene([...(boat?[113]:[]),114,155,156,157,158,115,116],'mint',()=>{
-   state().route=boat?'ferry':'bank';park();if(boat)Object.assign(player,P.bank);
-   if(horseState)Object.assign(horseState,at(-15.6,-17.5),{state:'waiting',speed:0});hour(15.5)
-  })
+  scene([boat?113:451,452],'mint',()=>{state().route=boat?'ferry':'bank';walk();relocate(P.bank);hour(10.5)})
+ }
+ function routes(){
+  const take=path=>{skip();const r=state();r.path=path;walk();
+   scene(path==='roof'?[455,368,369]:[456,370,371,372,373],null,()=>{next(path);startTravel(path)})
+  };
+  page(task(),L('Mzia has a way across the roofs. Buta is waiting by the millrace.','მზიამ სახურავებზე გადასასვლელი იცის. ბუტა წისქვილის არხთან გელოდება.'),[
+   [L('Cross the roofs with Mzia','მზიას გაჰყევი სახურავებზე'),()=>take('roof')],
+   [L('Swim with the White Sturgeon','გაცურე თეთრ ზუთხთან ერთად'),()=>take('fish')],
+   [L('Stay in the Hollow','დარჩი სოფელში'),skip]])
  }
  function interaction(){
   const r=state(),s=r.step;
-  if(g)return [instruction(),signal];
-  if(r.told&&near(P.net,3.25)&&!r.boot)return [L('Search Buta’s creel','შეამოწმე ბუტას გოდორი'),()=>scene([43,166],null,()=>r.boot=1)];
-  if(r.told&&near(P.mint,3.25)){
-   if(r.boot===1)return [L('Return the boot','დააბრუნე ჩექმა'),()=>scene([44,167],null,()=>{r.boot=2;reward()})];
-   if(r.reward)return [L('Collect remedies','აიღე წამლები'),reward];
-   if(r.sword&&!r.goodbye)return [L('Visit Mzia','მოინახულე მზია'),()=>scene([100,101,102,207,208,131],null,()=>r.goodbye=true)]
+  if(combat||travel)return;
+  if(s==='bank'&&near(P.ferry,3.1))return [L('Board the ferry','ადი ბორანზე'),()=>arrival(true)];
+  if(!r.complete&&near(goal(),s==='bridge'?9:s==='ferry'?5:s==='spring'?9:3.05)){
+   const actions={
+    bridge:()=>{r.rodeIn=!!player.mounted;walk();scene([450,...range(300,313),...range(314,318)],'ferry',()=>{r.promise=true;ride()})},
+    ferry:()=>scene(range(319,324),'bank'),bank:()=>arrival(false),
+    mint:()=>scene([...range(325,340),453,...range(341,347),454,...range(348,355)],'smith',()=>{r.told=true;r.promise=false;hour(12)}),
+    smith:()=>scene([...range(356,367),456],'choice',()=>{r.metGoga=true;hour(15)}),
+    choice:routes,
+    tow:()=>{r.towStarted=true;checkpoint();startTravel('tow')},
+    pool:()=>scene(range(409,423),'horses',()=>{r.spring=true;hour(6.7)}),
+    horses:()=>scene([424,425,426,427,428],'spring',()=>{ride();hour(7)}),
+    spring:()=>scene([466,...range(429,432),467],null,complete)
+   };
+   if(actions[s])return [s==='bank'?L('Ride the shallows','გადი ფონით'):task(),actions[s]]
   }
-  if(s==='wheel'&&!r.dachi&&near(P.dachi,3.6))return [L('Talk to Dachi','დაელაპარაკე დაჩის'),()=>scene([59,60,61,180,181,182],null,()=>r.dachi=true)];
-  if(r.pin&&s!=='return'&&near(P.smith,1.95)&&!near(P.horses,2.4))return [L('Read the closure order','წაიკითხე ბრძანება'),()=>page(L('Order of the court','სამეფო ბრძანება'),closure(),[[L('Back','უკან'),skip]])];
-  if(r.route||r.pin){
+  if(r.reward&&near(P.mint,3)&&satchel?.freeSlots>=2)return [L('Collect remedies','აიღე წამლები'),()=>{potions+=2;r.reward=false;checkpoint()}];
+  if(r.route||r.metGoga){
    const option=riverTales.nearby(r);
-   // Keep the main interaction and the old notices reachable.
-   if(option&&(r.complete||!near(goal(),3.15)))return [option.title,()=>riverTales.start(r,option,{scene,skip,page,hour})]
+   if(option)return [option.title,()=>riverTales.start(r,option,{scene,skip,page,hour})]
   }
-  if(r.complete)return;
-  if(s==='floats'){
-   for(const [o,bit] of [[P.west,1],[P.east,2]])if(!(r.floats&bit)&&near(o,2.65))return [task(),()=>{
-    r.floats|=bit;effect('fish-splash',.6);
-    if(r.floats===3)scene([122,188,73,74,75,76],'raise',()=>r.evacuated=true);else checkpoint()
-   }]
-  }
-  if(s==='bank'&&near(P.ferry,3.2))return [L('Board with horse','ცხენთან ერთად ადი'),()=>arrival(true)];
-  if(!near(goal(),s==='fork'?7:s==='bridge'?9:s==='ferry'?5:3.15))return;
-  const actions={
-   bridge:()=>scene([107,0,1,2,3,4,5,108,6,7,8,147,109,271],'disc',()=>r.promise=true),
-   disc:()=>scene([110],'fit'),fit:()=>scene([111,...range(9,14),112,15,16,17],'fork',()=>r.fitted=true),
-   fork:()=>scene([...range(18,24),148,149,137],'ferry',()=>{r.north=r.away=true;hour(12)}),
-   ferry:()=>scene([138,25,26,27,150,151,152,...range(28,32),153,154],'bank'),bank:()=>arrival(false),
-   mint:()=>scene([...range(33,37),139,...range(38,42),162,163,164,165],'smith',()=>{r.told=true;r.promise=false;hour(16.7)}),
-   smith:()=>scene([117,45,46,47,48,118,...range(49,55),168,169,140,56,57,58,170,272,...range(171,177)],'wax',()=>r.metGoga=true),
-   wax:()=>scene([141,178,179],'gate',()=>r.pin=true),
-   gate:()=>{r.gate=true;track('gate','guardian/chain',.6);next('wheel')},
-   wheel:()=>page(task(),L('Short handle · Lift grating\nLong handle · Raise bell','მოკლე სახელური · აწიე ცხაური\nგრძელი სახელური · ამოსწიე ზარი'),[[L('Inspect the short handle','შეამოწმე მოკლე სახელური'),()=>{skip();next('grate')}]]),
-   grate:()=>scene([119,62,120,...range(63,67),183,68,184,185,186],'rope',()=>{r.away=false;r.open=true;hour(18.5)}),
-   rope:()=>{if(!facing(P.rope))return faceHint();scene([142,69,187],'cut',()=>r.mist=true)},
-   lock:()=>{track('gate','guardian/chain',.64);r.lock=true;next('floats')},
-   raise:()=>{park();checkpoint();page(task(),L('The landing is clear. Saba is ready.','ნავმისადგომი ცარიელია. საბა მზადაა.'),[[task(),()=>{skip();sequence([123,124],battle)}],[L('Leave','გასვლა'),skip]])},
-   copper:()=>{track('metal','guardian/paper',.5);scene([191,192,193],'return',()=>r.copper=true)},
-   return:()=>scene([194,195,87,88,89,196,197,143,...range(90,96),130,198,97,98,99,199,200,...range(201,205),273,206],'horses',()=>{r.sword=r.map=true;hour(20);r.lastHour=globalThis.timeManager?.timeOfDay??20;if(saba)Object.assign(saba,P.horses,{wait:true})}),
-   horses:()=>scene([144],'align'),align
-  };
-  if(actions[s])return [s==='bank'?L('Walk onto the landing','ადი ნავმისადგომზე'):task(),actions[s]]
  }
  function action(){
-  if(!state()||player.eagle||player.flight||player.traverse||player.spirit||voyage||offshore||combat&&!g)return false;
-  let v=interaction();if(!v)return false;
-  if(!g&&state().step!=='bank'&&state().step!=='fork'&&state().step!=='bridge'&&near(P.mint,66))park();
+  if(!state()||player.eagle||player.flight||player.traverse||player.spirit||voyage||offshore||combat||travel)return false;
+  const v=interaction();if(!v)return false;
+  if(!['bridge','bank','ferry','tow','spring'].includes(state().step))walk();
   v[1]();return true
  }
- function tick(dt){
-  const r=state();
-  if(grounded()&&(r.step==='bridge'&&near(bridge,8)||r.step==='bank'&&near(P.bank,3.4)))return action();
-  if(r.step==='cut'&&near(P.rope,3.45)&&bladeBeat(player)&&facing(P.rope)){
-   if(player.unarmed){player.struck=true;announce(L('Switch to your sword to cut the rope','თოკის გადასაჭრელად ხმალი გამოიყენე'),1.6);return false}
-   player.struck=true;scene([121,70,71,145,72,146],'lock',()=>r.cut=true);return true
+ function tick(){
+  if(combat||!grounded())return false;
+  const s=state().step;
+  if(s==='bridge'&&near(bridge,8)||s==='bank'&&near(P.bank,3.4)||s==='spring'&&near(goal(),8))return action();
+  return false
+ }
+ // Traversals run on a short, local 3D course. World saves stay at the entry.
+ function startTravel(kind){
+  const tow=kind==='tow';
+  travel={kind,x:0,d:0,speed:0,t:0,jump:0,goal:tow?P.oven:P.deck,horse:tow&&player.mounted,len:tow?36:kind==='roof'?34:45};
+  player.attack=player.dodge=player.speed=0;heading=0;keys={};
+  announce(task(),3)
+ }
+ function travelInput(k){
+  if(!travel)return false;
+  if(k==='KeyE'&&travel.kind!=='tow'){
+   travel=null;guardianFilm.clear();keys={};state().path=null;next('choice');return true
   }
+  if(k==='Space'&&travel.kind==='roof'&&!travel.jump)travel.jump=.68;
+  return true
  }
- const facing=o=>touch||distance(player,o)<1.1||((o.s-player.s)*cos(player.angle)-(o.x-player.x)*sin(player.angle))>.13*distance(player,o);
- function faceHint(){announce(L('Face the marked rope','მიუბრუნდი მონიშნულ თოკს'),1.5)}
- function stand(){
-  if(!saba)return;
-  Object.assign(saba,at(g.side*4.4-10,-17.3),{wait:false,drawing:g.ready,angle:pi,shot:g.ready?4.15:g.mist?.15:0,speed:0,stageY:2.31,mounted:false})
- }
- function cycle(){
-  Object.assign(g,{clock:0,ready:false,mist:false,hitWave:false,called:false,hook:false,pinned:false,side:-g.side,miss:false})
- }
- function battle(){
-  park();stopPartnerRide();
-  for(const [i,h] of [horseState,companionMount].entries())if(h&&distance(h,P.rope)<13)Object.assign(h,at(-18-2.5*i,-18),{state:'waiting',request:null,speed:0});
-  if(near(P.wheel,1.32))Object.assign(player,at(-8.75,-20.12));
-  g=Object.assign(actor('raider'),P.bell,{keeper:true,boss:true,bellBoss:true,hp:4,max:4,angle:0,wind:0,stunned:0,side:1,round:0});
-  enemies=[g];combat=true;player.dodge=player.attack=0;cycle();stand();aim();soundMix();say(77)
- }
- function instruction(){
-  if(g.pinned)return L('Strike the trapped tongue','დაარტყი გაჭედილ ენას');
-  if(g.mist)return g.hp===1?(g.hook?L('Drive the pin','ჩაარტყი სოლი'):L('Hook the cord to the winch','გამოაბი თოკი ჯალამბარს')):L('Cut the white strand','გადაჭერი თეთრი ძაფი');
-  if(g.ready)return L('Signal Saba','ანიშნე საბას');
-  return g.hp===1?L('Watch Saba’s raised hand','დააკვირდი საბას ხელს'):g.hp===2?L('Dodge or stand on bolted boards','აირიდე ან დადექი მოჭედილ ფიცრებზე'):L('Dodge or shelter behind a capstan','აირიდე ან ჯალამბარს ამოეფარე')
- }
- function signal(){
-  if(g.pinned)return;
-  if(g.hp===1&&g.mist){
-   if(!g.hook){if(!near(P.wheel,3.35))return announce(L('Return to the winch','დაბრუნდი ჯალამბართან'));g.hook=true}
-   else {g.pinned=true;track('pin','guardian/hammer',.78)}
+ function travelTick(dt,draw,frameDt=dt){
+  const b=travel,roof=b.kind==='roof',fish=b.kind==='fish';
+  now+=dt;b.t+=dt;heading=0;
+  const [dx,dz]=input(),speed=(sprintHeld()?1.32:1)*(fish?5.4:roof?4.1:b.horse?4.3:3.15);
+  b.speed=dz*speed;
+  b.x=clamp(b.x+dx*dt*(fish?4:3.8),-2.9,2.9);
+  b.jump=Math.max(0,b.jump-dt);
+  const prev=b.d;b.d=clamp(b.d+dt*b.speed,0,b.len);
+  if(fish){
+   for(const [z,x] of riverArt.piles){
+    if(b.d>=z-.86&&b.d<z+.76&&Math.abs(b.x-x)<.99){
+     b.d=Math.max(0,Math.min(prev,z-.87));b.x+=Math.sign(b.x-x||1)*dt*2.25;
+     if(!b.bump){effect('fish-splash',.45);b.bump=.37}
+    }
+   }
+   b.bump=Math.max(0,(b.bump||0)-dt)
+  }
+  if(roof){
+   if(b.side){
+    b.d=Math.max(b.loft-2,b.d);
+    const climb=clamp((b.d-b.loft+2)/5,0,1);
+    b.x=b.side*(4.68-3.72*climb);b.jump=0;
+    if(climb===1){b.side=0;b.loft=0}
+   }else if(!b.loft&&Math.abs(b.x)>(b.d>7.5&&b.d<11.5||b.d>20.5&&b.d<24.5?.93:2.16)&&!b.jump){b.side=Math.sign(b.x);b.loft=clamp(b.d,2,b.len-3.5);b.d=b.loft-2;b.x=b.side*4.68;effect('hp-wood0',.53)}
+  }
+  if(b.d>=b.len){
+   travel=null;guardianFilm.clear();
+   if(b.kind==='tow'){
+    walk();relocate(P.oven);hour(20);
+    scene([399,400,464,...range(401,408),...(state().path==='fish'?[433]:[])],'pool',()=>{state().home=true;state().lastHour=20})
+   }else if(roof)beginBattle('roofGuard');
+   else scene([457],null,()=>beginBattle('deck'));
    return
   }
-  if(g.mist)return;
-  if(!g.ready){
-   if(!g.warned){say(g.hp<3?190:189);g.warned=true}
-   if(g.hp<=2&&g.clock>1.15&&!g.miss){effect('fish-splash',.73);g.miss=true;g.side=-g.side;g.clock=1}
-   return
+  if(draw){
+   guardianFilm.travel(b,frameDt);
+   $('task').textContent=task();$('hint').textContent=(touch?L('Move forward','წადი წინ'):L('W / ↑  Move','W / ↑  წინ'))+
+    (fish?L('  ·  Steer clear of posts','  ·  გვერდი აუარე ბოძებს'):roof?L('  ·  Space  Jump','  ·  Space  ახტომა'):'')+
+    (b.kind==='tow'?'':L('  ·  E  Go back','  ·  E  დაბრუნება'));
+   if(touch)$('boatAction').textContent=b.kind==='tow'?L('Tow','გაბმა'):L('Go back','დაბრუნება')
   }
-  if(!facing(g))return faceHint();
-  g.ready=false;g.mist=true;g.clock=0;g.shot=.34;effect('sword-cut',.55)
+ }
+ function bounds(a){
+  if(!engaged||!(a===player||a.levy||a===saba))return false;
+  const yard=state().step==='yard',p=yard?P.yard:P.deck;
+  const w=yard?6.35:2.64,h=yard?6.8:5.48;
+  a.x=clamp(a.x,p.x-w,p.x+w);a.s=clamp(a.s,p.s-h,p.s+h);return true
+ }
+ function beginBattle(kind){
+  walk();const yard=kind==='yard',p=yard?P.yard:P.deck;
+  relocate({x:p.x,s:p.s-(yard?4.4:3.8)});
+  if(yard)hour(18.4);
+  next(kind);battle(kind)
+ }
+ function battle(kind){
+  walk();engaged=true;
+  const yard=kind==='yard',p=yard?P.yard:P.deck;
+  if(!near(p,7))relocate({x:p.x,s:p.s-4});
+  bounds(player);
+  if(saba)Object.assign(saba,p,{x:p.x-2.2,s:p.s-4.8,wait:true,drawing:true,shot:.6,mounted:false});
+  const foe=(x,s,hp)=>Object.assign(actor('raider'),{levy:true,x:p.x+x,s:p.s+s,angle:pi,wind:0,stunned:0,cooldown:1+.23*x,hp,max:hp});
+  if(yard){
+   enemy=Object.assign(foe(0,3,380),{hound:true,boss:true,keeper:true,round:1,cycle:0,clock:0,mode:'seek',stunned:0,cover:state().path});
+   enemies=[enemy];effect('bear-growl',.66,1.26)
+  }else{
+   const archers=kind==='roofGuard'||kind==='deck'&&state().path==='fish';
+   enemies=[foe(-1.6,1.9,archers?50:83),foe(1.65,3.85,archers?50:83)];
+   for(const a of enemies){a.archer=archers;a.shield=kind==='deck'&&!archers}
+   if(archers&&kind==='deck'){enemies[0].hp=0;effect('sword-point',.57)}
+  }
+  combat=true;player.dodge=player.attack=0;player.stamina=100;aim();soundMix()
+ }
+ function support(dt){
+  if(!engaged||!saba)return;
+  const target=nearest();if(!target)return;
+  const p=state().step==='yard'?P.yard:P.deck;
+  Object.assign(saba,{x:p.x-(enemy?5:2.65),s:p.s-(enemy?5:4.8),speed:0,wait:true});
+  face(saba,target.x-saba.x,target.s-saba.s,dt);saba.shot-=dt;saba.drawing=saba.shot<.7;
+  if(saba.shot<=0){
+   shot=arrowShot;shot.life=.26;shot.target=target;effect('sword-cut',.28,1.65);
+   if(enemy?.shade&&enemy.saved===true)shot.target=enemy.shade;
+   if(!enemy)target.hp=Math.max(1,target.hp-13);
+   saba.shot=3.8
+  }
+ }
+ function arrow(a,dt){
+  if(!a.archer)return false;
+  a.cooldown-=dt;a.stunned=Math.max(0,a.stunned-dt);face(a,player.x-a.x,player.s-a.s,dt);
+  a.speed=0;a.drawing=a.cooldown<.75;a.shot=Math.max(0,a.cooldown);
+  if(a.cooldown<=0){
+   a.cooldown=3.2;a.aim={x:player.x,s:player.s};a.fly=.44;effect('sword-cut',.35,1.56)
+  }
+  if(a.fly>0&&(a.fly-=dt)<=0&&distance(player,a.aim)<1.13&&!player.dodge)enemyHit(a,1);
+  return true
  }
  function cleanup(){
-  if(saba){delete saba.stageY;saba.drawing=false;saba.shot=0;saba.wait=false}
-  g=null;combat=false;enemies=[];player.attack=0;player.stamina=100;soundMix()
- }
- function fight(a,dt,contact){
-  if(!g||g!==a)return;
-  if(!near(P.rope,8.2)||player.freshWater){
-   cleanup();next('raise');return
-  }
-  g.clock+=dt;g.shot=Math.max(0,(g.shot||0)-dt);
-  const t=g.clock,final=g.hp===1,wave=g.hp===2;
-  if(g.mist){
-   if(contact&&(g.pinned||!final)&&near(g,player.unarmed?2.6:3.6)&&facing(g)){
-    g.hp--;g.hurt=.35;shake=.1;if(player.unarmed)fistSound(true);else effect('sword-mail',.7);cycle();g.round=0;
-    if(g.hp===2){g.rail=false;sequence([125,78,79,78],()=>{aim();cycle()})}
-    if(g.hp===1){g.rail=true;sequence([126,127,80,81,82,128],()=>{aim();cycle()})}
-    return
-   }
-   if(!g.pinned&&t>(final?8:5.7))cycle()
-  }else{
-   const start=final?2.1:wave?3.35:2.55;
-   if((final||wave)&&!g.called&&t>.2){g.called=true;say(78)}
-   if(!final&&!g.hitWave&&(wave?distance(player,g)<(t-1.1)*4.7:t>=1.8)){
-    g.hitWave=true;const x=Math.abs(player.x-g.x);
-    if(!player.dodge&&!player.immune&&!(wave?x>3.25:x>2.48&&player.s>g.s+2.6)){
-     enemyHit(g,Math.min(4,distance(player,g)));if(mode!=='play')return
-    }
-    if(wave&&g.round>0)g.rail=true;shake=.07;effect('fish-splash',.57)
-   }
-   if(t>=start&&!g.ready){g.ready=true;if(final)say(83);stand()}
-   if(t>start+(final?3.8:4.35)){g.round++;cycle()}
-  }
-  stand()
+  if(saba)Object.assign(saba,{wait:false,drawing:false,shot:0,speed:0});
+  enemy=null;engaged=false;combat=false;enemies=[];shot=null;player.attack=0;player.stamina=100;
+  player.hp=Math.min(100,player.hp+18);soundMix()
  }
  function won(){
-  if(!g||g.hp>0)return;
-  cleanup();state().silent=true;next('copper');scene([84,129,85,86],null)
+  if(!engaged||enemies.some(e=>e.hp>0))return;
+  const s=state().step;cleanup();
+  if(s==='roofGuard')return scene([458],null,()=>beginBattle('deck'));
+  if(s==='deck')return scene([374,375,459,...range(376,383)],null,()=>{state().evacuated=true;beginBattle('crossing')});
+  if(s==='crossing')return scene([384,460,385,386,461],null,()=>beginBattle('yard'));
+  if(s==='yard'){
+   const r=state();r.silent=r.rescued=true;r.evacuated=false;
+   scene([462,391,392,463,...range(393,398)],'tow',()=>{hour(19);relocate(at(-10,-22))})
+  }
+ }
+ function fight(g,dt,contact){
+  if(g!==enemy)return;
+  g.clock+=dt;g.stunned=Math.max(0,g.stunned-dt);
+  const d=distance(player,g),t=g.clock;
+  const mode=m=>{g.clock=0;g.mode=m;g.hit=false;g.speed=0};
+  function rush(a,v){
+   const dist=Math.max(distance(a,player),.1);
+   a.dx=(player.x-a.x)/dist*v;a.ds=(player.s-a.s)/dist*v;
+   a.angle=Math.atan2(-a.dx,a.ds)
+  }
+  function harm(radius){
+   if(g.hit||d>radius||player.dodge)return;
+   g.hit=true;enemyHit(g,d);shake=.105
+  }
+  if(contact&&!g.hurt&&d<(player.unarmed?2.74:3.49)){
+   player.struck=true;g.hp=Math.max(0,g.hp-(player.unarmed?22:36)-(g.mode==='rest'?12:0));g.hurt=.24;
+   if(player.unarmed)fistSound(true);else{effect('sword-mail',.64);sparksAt(g)}
+   if(!g.hp)return;
+   if(g.round<3&&g.hp<=g.max*(3-g.round)/3){
+    g.round++;g.shade=null;mode('rest');
+    if(g.round===2)sequence([387,388],()=>{mode('seek');aim()});
+    else sequence([468,389,390],()=>{mode('seek');aim()});
+    return
+   }
+  }
+  if(g.shade){
+   const b=g.shade;b.t+=dt;
+   if(b.t>.64){
+    b.x+=b.dx*dt;b.s+=b.ds*dt;
+    if(contact&&distance(b,player)<3.15){effect('sword-cut',.5);g.shade=null}
+    else if(distance(b,player)<1.21&&!player.dodge){enemyHit(g,1.35);g.shade=null}
+   }
+   if(b.t>2.24||distance(b,P.yard)>10)g.shade=null
+  }
+  if(player.hp<=0||g.stunned>0)return;
+  if(g.mode==='seek'){
+   face(g,player.x-g.x,player.s-g.s,dt);
+   if(t>.44){
+    if(g.round===2){
+     const side=player.x>P.yard.x?-1:1;
+     const b=g.shade={x:P.yard.x+side*5.8,s:clamp(player.s+1,P.yard.s-5,P.yard.s+5),t:0};rush(b,8.4);
+     effect('sword-cut',.58,.56);
+     if(!g.saved){g.saved=true;if(saba)saba.shot=.35}
+    }
+    mode('crouch');effect('bear-growl',.44,1.5)
+   }
+  }else if(g.mode==='crouch'){
+   face(g,player.x-g.x,player.s-g.s,dt);
+   if(g.saved===true&&t>.41){
+    g.saved=2;g.shade=null;
+    announce(L('Saba stopped the shadow','საბამ ჩრდილი შეაჩერა'),1.9)
+   }else if(g.saved===2&&g.shade&&t>.38){
+    g.saved=3;
+    if(g.cover==='fish'){
+     effect('fish-splash',.8);g.wash=2.1;
+     announce(L('The Sturgeon exposes the shadow','ზუთხმა ჩრდილი გამოაჩინა'),2.3)
+    }else{
+     g.sun=2.1;g.shade=null;effect('hp-wood1',.62);
+     announce(L('Natia lets the sunlight in','ნათიამ მზის შუქი შემოუშვა'),2.3)
+    }
+   }
+   if(t>(g.round===3?.5:.94)){rush(g,g.round===2?11:9.4);mode('charge')}
+  }else if(g.mode==='charge'){
+   g.x+=g.dx*dt;g.s+=g.ds*dt;g.speed=9;bounds(g);
+   harm(2.04);
+   const fence=Math.abs(g.x-P.yard.x)>6.27||Math.abs(g.s-P.yard.s)>6.73;
+   if(fence){effect('hp-wood1',.74);sparksAt(g);shake=.064;mode('rest')}
+   else if(t>.99||d<1.5||g.hit){g.cycle++;g.bites=0;mode(g.round===3?'bite':'rest')}
+  }else if(g.mode==='bite'||g.mode==='sweep'){
+   face(g,player.x-g.x,player.s-g.s,dt);
+   if(t>.38)harm(g.mode==='bite'?2.32:3.46);
+   if(t>.68)mode(g.mode==='bite'?(++g.bites<2?'bite':'sweep'):'rest')
+  }else if(t>1.12)mode('seek');
+  if(g.sun)g.sun=Math.max(0,g.sun-dt);
+  if(g.wash)g.wash=Math.max(0,g.wash-dt)
  }
  function hud(){
-  if(!state()||player.tavern||combat&&!g||player.eagle||offshore||voyage)return;
-  const r=state(),it=interaction();
-  if(r.step==='wheel'&&!r.dachi&&near(P.dachi,15))drawGoalMarker(P.dachi);
-  if(r.told&&!r.boot&&near(P.net,14))drawGoalMarker(P.net);
-  if((r.boot===1||r.reward||r.sword&&!r.goodbye)&&near(P.mint,17))drawGoalMarker(P.mint);
-  if(r.step==='floats'&&!r.floats)drawGoalMarker(goal()===P.west?P.east:P.west);
-  if(g){
-   $('enemyName').textContent=task();
-   if(!g.hitWave&&!g.mist&&!g.ready&&g.hp>1){
-    const wave=g.hp===2,impact=wave?1.1+distance(player,g)/4.7:1.8;
-    const left=Math.max(0,impact-g.clock);
-    $('enemyName').textContent+=' · '+(wave?L('Wave','ტალღა'):L('Slam','დარტყმა'))+' '+left.toFixed(1);
-   }
-   if(g.ready&&saba){
-    const b=project(saba,4.33),x=clamp(b.d>0?b.x:g.side>0?W*.11:W*.89,W*.11,W*.89),y=clamp(b.d>0?b.y:H*.35,H*.24,H*.65);
-    ctx.save();ctx.translate(x,y);ctx.scale(H/540,H/540);
-    ctx.lineWidth=3;ctx.strokeStyle='#fff6ba';ctx.fillStyle='#0b111be0';ctx.beginPath();ctx.arc(0,0,19,0,2*pi);ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.moveTo(-11,10);ctx.quadraticCurveTo(-11,-11,11,-10);ctx.lineTo(-11,10);ctx.moveTo(-6,-6);ctx.lineTo(8,8);ctx.stroke();ctx.restore()
-   }
-   if(g.hp===1&&g.mist&&!g.hook)drawGoalMarker(P.wheel)
-  }
-  if(!g&&(r.pin||r.route)&&near(P.bank,92))riverTales.hud(r);
-  if(it){
-   $('hint').textContent=(touch?'':g&&(g.pinned||g.mist&&g.hp>1)?'J · ':g&&!g.ready&&!g.mist?'':'E · ')+it[0];
-   if(touch)$('boatAction').textContent=g?L('Signal','ნიშანი'):L('Use','ქმედება')
-  }
- }
- function tap(e){
+  if(!state()||player.tavern||player.eagle||offshore||voyage||travel||combat&&!engaged)return;
   const r=state();
-  if(!r||!touch||!g&&r.step!=='rope'||g&&(!g.ready||g.mist))return false;
-  const b=project(P.rope,.72);
-  if(b.d<=0||Math.abs(e.clientX/innerWidth-b.x/W)>.32||Math.abs(e.clientY/innerHeight-b.y/H)>.24)return false;
-  return action()
+  if(engaged){
+   $('enemyName').textContent=enemy?L('The King’s Hound','მეფის მწევარი'):task();
+   if(enemy)$('hint').textContent=enemy.mode==='rest'?L('Strike the collar','დაარტყი საყელურს'):enemy.mode==='crouch'?L('Dodge the charge','აიცილე შეტევა'):enemy.round===3?L('Guard the bites · Dodge the sweep','მოიგერიე კბენა · აიცილე დარტყმა'):L('Guard or dodge','დაიცავი თავი ან აიცილე');
+   return
+  }
+  if((r.metGoga||r.route)&&near(P.bank,92))riverTales.hud(r);
+  const it=interaction();
+  if(it){$('hint').textContent=(touch?'':'E · ')+it[0];if(touch)$('boatAction').textContent=it[0]}
  }
  function draw(dt){
-  const r=state();if(!r)return;
-  if(near(P.rope,92)){riverArt.field(cache,P,r,g,dt);if(!g&&(r.route||r.pin))riverTales.render(cache,r)}
+  const r=state();if(!r||travel)return;
+  if(near(P.yard,114)){riverArt.field(cache,P,r,enemy,dt);if(!engaged&&(r.route||r.metGoga))riverTales.render(cache,r)}
+  if((r.step==='spring'||r.complete&&camp===1)&&near(atTower(),65))riverArt.spring(cache,stages[1])
  }
  function cue(a,ui){
   const n=a.i-200;
-  a.transition=a.i===a.first;a.endFade=(a.i===a.end&&n!==42)||n===106;
-  if(n===272)a.duration=8.1;
-  if(n===273)a.duration=6;
-  if(n===271)a.duration=3.3;
-  if(n===274)a.duration=4;
-  if(n>=107&&n<147)a.duration=({107:3.3,113:9,114:5,115:3,116:4,123:4.8,124:3.3,126:4,129:5.8,130:4,131:4,133:5,134:4,135:2,136:4.6,137:4})[n]||2.5;
-  const slate={116:L('The Riverfolk<small>Ancient Colchis</small>','მდინარელები<small>ძველი კოლხეთი</small>'),124:L('The Drowned Bell','ჩაძირული ზარი'),136:L('The Road to the Watchtower<small>Level 2 complete</small>','გზა საგუშაგოსკენ<small>დონე 2 დასრულებულია</small>')}[n];
+  a.transition=a.i===a.first;a.endFade=a.i===a.end;
+  if(n>=450)a.duration=({450:4.4,453:4,457:3.8,461:3.5,464:4,466:5,467:7})[n]||2.85;
+  else if(!riverLines[n])a.duration=n===113?7:3.4;
+  else a.duration=Math.max(a.duration,subtitle(n).split(/\s+/).length/2.85+.72);
+  const slate={450:L('Level 2<small>The Price of a Crossing</small>','დონე 2<small>გადასასვლელის ფასი</small>'),461:L('The King’s Hound','მეფის მწევარი'),467:L('The Lower Road<small>Level 2 complete</small>','ქვედა გზა<small>დონე 2 დასრულებულია</small>')}[n];
   if(slate){ui.slate.hidden=false;ui.slate.innerHTML=slate}
-  if(n===135)ui.el.style.setProperty('--veil','1');
-  if([108,139].includes(n))track('cough','river/cough',.72);
-  if(n===107)track('hoof','fx/hp-wood1',.44);
-  if(n===129)track('escape','river/escape',.65);
-  if(n===106)track('scrape','guardian/cloth',.33);
-  if(n===135){a.duration=2;track('scrape',null)}
-  if([119,123,126,146].includes(n))track('iron','guardian/chain',.62);
-  if([112,120,142].includes(n))effect('sword-cut',.62);
-  if([115,127,129,130].includes(n))track('strike','guardian/hammer',.47);
-  if([113,138].includes(n))effect('oar0',.7);
-  if(n===117||n===131)track('door','guardian/door',.6)
+  if(n===450&&state().rodeIn)effect('saddle',.41);
+  if([450,455,468,399].includes(n))effect('hp-wood1',.48);
+  if([113,451,453,456,457,460,407,409].includes(n))effect('oar0',.58);
+  if([325,464].includes(n))track('ambient','fx/hearth',.21,true);
+  if([113,451,453,456,407,409,424].includes(n))track('ambient','fx/surf',.13,true);
+  if([450,462,463].includes(n))track('breath','fx/breath',.29);
+  if(n===383||n===390){track('metal','guardian/ravine-chain',.27);noise(.44,.16,140)}
+  if([454,461].includes(n))effect('bear-growl',.44,1.27);
+  if([459,462,463].includes(n))track('iron','guardian/ravine-chain',.64);
+  if([331,340,346,424].includes(n))track('paper','guardian/paper',.42);
+  if(n===464)track('door','guardian/door',.62)
  }
- function frame(a,ui){
-  const n=a.i-200;
-  if(n===135)ui.el.style.setProperty('--veil','1');
-  if(n===117||n===114||n===127){
-   const times=n===114?[.18,.29]:n===127?[.08,.21,.8]:[.04,.19,.59];
-   if(a.u>=times[a.mark]){track('knock','guardian/hammer',.5,false,n===117?1.3:.89);a.mark++}
-  }
-  if(n===129&&a.u>.66&&!a.mark){a.mark=1;effect('giggle',.78)}
-  if(n===271&&a.u>.55&&!a.mark){effect('fish-splash',.51);a.mark++}
-  if(n===272)ui.speech.textContent=closure();
-  if(n===273){
-   const beats=[.11,.24,.69,.92];if(a.u>=beats[a.mark]){track('tongue','guardian/hammer',a.mark===3?.23:.78,false,a.mark===3?1.7:.79);a.mark++}
-  }
-  if(riverLines[n])ui.speech.textContent=role(n)+'  ·  '+subtitle(n);
- }
- return {tap,load,loaded,reset,task,goal,action,tick,draw,hud,inFight:()=>!!g,won,fight,role,subtitle,cue,frame,journal,points:P}
+ function frame(a,ui){const n=a.i-200;if(riverLines[n])ui.speech.textContent=role(n)+'  ·  '+subtitle(n)}
+ return {load,loaded,migrate,reset,task,goal,action,tick,draw,hud,inFight:()=>engaged,won,fight,role,subtitle,cue,frame,journal,points:P,
+  bounds,arrow,support,travelInput,travelTick,get traveling(){return !!travel},get journey(){return travel}}
 }
 
 // River stories use the chapter's persisted state, never the red-notice bitmasks.
@@ -316,7 +381,7 @@ const riverTales=(()=>{
    action(0,12,'Bake at the common oven','გამოაცხვე საერთო ღუმელში'),
    action(-2.5,31,'Take hot bread upstairs','ცხელი პური ზემოთ აიტანე',[227])],
   [action(-32,-14,'Letters Never Delivered','მიუტანელი წერილები',[228,229,230]),
-   action(-32,-9,'Match three petitions','შეუსაბამე სამი თხოვნა'),
+   action(-32,-9,'Collect the petitions','აიღე თხოვნები'),
    action(-32,-14,'Open the dispatch chest','გახსენი საფოსტო სკივრი',[231]),
    action(-32,-14,'Send the petitions','გააგზავნე თხოვნები',[232])],
   [action(-24.8,23,'A Child’s Treasure','ბავშვის განძი',[233,234,235]),
@@ -335,16 +400,16 @@ const riverTales=(()=>{
  ];
  const phase=(r,i)=>r.tales?.[i]||0;
  const done=(r,i)=>phase(r,i)>=paths[i].length;
- const available=(r,i)=>i===6?r.route&&(!r.told||phase(r,6)===1):i===7?r.copper&&!r.sword:r.pin;
+ const available=(r,i)=>i===6?r.route&&(!r.told||phase(r,6)===1):i===7?r.rescued&&!r.home:r.metGoga;
  function entries(r){
   let list=[];
   for(let i=0;i<paths.length;i++){
    const n=phase(r,i),step=paths[i][n];
    if(available(r,i)&&step)list.push({i,n,p:step.p,title:L(step.en,step.ka),step})
   }
-  if(r.sword)for(const [day,x,s,en,ka,lines] of [
+  if(r.home)for(const [day,x,s,en,ka,lines] of [
    [1,-4,-14,'When the water falls','როცა წყალი დაიკლებს',[263,264,265,266]],
-   [3,-34,-15.15,'The road hearing','გზის გახსნის განხილვა',[267,268,269]],
+   [3,-34,-15.15,'The road hearing','გზის გახსნის განხილვა',[434,435,436]],
    [7,5.8,7.1,'The high window','მაღალი სარკმელი',[270]]]){
    if((r.days||0)>=day&&!r.visits?.[day]){list.push({day,p:pt(x,s),title:L(en,ka),lines});break}
   }
@@ -356,14 +421,14 @@ const riverTales=(()=>{
  function journal(r){
   let log=[];
   paths.forEach((path,i)=>{
-   if(i>5||!r.pin)return;
+   if(i>5||!r.metGoga)return;
    const n=phase(r,i),step=path[n],start=L(path[0].en,path[0].ka);
    log.push((n?step?'◇ ':'✓ ':'○ ')+start+(n&&step?' · '+L(step.en,step.ka):''))
   });
   if(r.ration)log.push(L('Travel bread · Restores stamina on foot when you tire.','საგზალი · დაღლისას ფეხით მოსიარულეს გამძლეობას უბრუნებს.'));
   if(r.boatName)log.push(L('Lile’s boat · ','ლილეს ნავი · ')+r.boatName);
   if(r.reader)log.push(r.reader==='elders'?L('Petitions · The elders','თხოვნები · უხუცესები'):L('Petitions · The captain','თხოვნები · კაპიტანი'));
-  if(r.sword)log.push(L('Mornings since the bell · ','ზარის შემდეგ გასული დილები · ')+(r.days||0)+'/7');
+  if(r.home)log.push(L('Mornings since the rescue · ','გადარჩენის შემდეგ გასული დღეები · ')+(r.days||0)+'/7');
   return log
  }
  function nearby(r){
@@ -385,7 +450,7 @@ const riverTales=(()=>{
   if(a.rest)return page(title,L('Natia’s room is dry.','ნათიას ოთახში აღარ წვიმს.'),[accept(title,()=>{
    player.hp=100;player.stamina=100;
    if(!globalThis.timeManager?.locked){
-    hour(7);if(r.sword){r.lastHour=7;r.days=Math.min(7,(r.days||0)+1)}
+    hour(7);if(r.home){r.lastHour=7;r.days=Math.min(7,(r.days||0)+1)}
    }
    checkpoint()
   }),[L('Leave','გასვლა'),skip]]);
@@ -415,13 +480,6 @@ const riverTales=(()=>{
   };
   const later=[L('Later','მოგვიანებით'),skip];
   if(i===3&&n===3)return page(title,exchange([232]),[accept(L('Give to the elders','გადაეცი უხუცესებს'),()=>commit('elders')),accept(L('Give to the captain','გადაეცი კაპიტანს'),()=>commit('captain')),later]);
-  if(i===3&&n===1){
-   function match(k){
-    const marks=['Ⅰ','Ⅱ','Ⅲ'],answer=[1,2,0][k];
-    page(title,L('Seal on the petition','თხოვნის ბეჭედი')+'  ·  '+marks[answer],marks.map((key,m)=>accept(key,()=>{if(m!==answer)return match(k);if(k===2)commit();else match(k+1)})).concat([later]))
-   }
-   return match(0)
-  }
   if(i===0&&n===3)return page(title,L('Minnows twist in the mesh.','ბადეში ლიფსიტები ფრთხიალებენ.'),[accept(L('Open the net','გაშალე ბადე'),()=>scene([216,217],null,commit)),accept(L('Let Buta lift it','ბუტას ააწევინე'),()=>scene([216,217],null,commit)),later]);
   if(i===2&&n===2&&(r.bake||0)>90)return scene([226],null,commit);
   if(i===7)return scene([274],null,commit);
@@ -447,7 +505,7 @@ const riverTales=(()=>{
    r.ration=false;p.stamina=Math.min(100,p.stamina+45);announce(L('Travel bread · +45 stamina','საგზალი · +45 გამძლეობა'))
   }
   if(phase(r,2)===2)r.bake=(r.bake||0)+dt;
-  if(!r.sword||!globalThis.timeManager)return;
+  if(!r.home||!globalThis.timeManager)return;
   const h=timeManager.timeOfDay;
   if(((r.lastHour??h)+18)%24>=(h+18)%24+12)r.days=Math.min(7,(r.days||0)+1);
   r.lastHour=h

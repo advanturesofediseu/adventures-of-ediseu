@@ -11,7 +11,7 @@ world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions()
 const step=n=>{for(let t=0;t<n;t++)update(1/60,false)}
 const base={region:2,camp:3,x:shoreX(325)+1,s:325,hp:100,mounted:false,heading:-pi/2,potions:4,found:[]}
 function load(q={}){keys={};start({...base,...q})}
-load({x:-103.8,s:49,camp:5,heading:0})
+load({x:-294,s:108,camp:5,heading:0})
 let initial=fieldHeight
 orbitPointer({pointerType:'mouse',pointerId:7,movementX:50,movementY:15})
 assert(heading>.25&&fieldHeight>initial)
@@ -31,7 +31,7 @@ pinAt(0,0);assert(waypoint&&distance(waypoint,{x:0,s:0})<2)
 pinAt(pubDoor.x,pubDoor.s,-115,-3)
 assert(distance(waypoint,pubDoor)<.1)
 assert.equal(waypointName(waypoint),'McLaren’s Pub')
-assert.equal(storage.get('waypoint').s,71)
+assert.equal(storage.get('waypoint').s,pubDoor.s)
 assert(navRoute.length>=3)
 mode='play';heading=0;lastHud=now
 let builds=0,blits=0
@@ -39,7 +39,8 @@ document.createElement=()=>({getContext(){builds++;return pen}})
 $('radar').getContext=()=>new Proxy({},{get:(o,k)=>k==='drawImage'?()=>blits++:()=>{}})
 for(let i=0;i<60;i++){heading=i*.01;drawMap(false)}
 assert.equal(builds,1);assert.equal(blits,60)
-heading=0;drawMap(false)
+recalcRoute();const firstTurn=routePoint()
+heading=Math.atan2(firstTurn.x-player.x,firstTurn.s-player.s);drawMap(false)
 assert($('task').textContent.includes('Straight ahead'))
 keys={KeyW:true}
 for(let i=0;i<260&&distance(player,pubDoor)>1.4;i++){

@@ -36,6 +36,9 @@ function createForaging(){
       plot.fruit.push(node);
     }
   }
+  // Fixed node IDs preserve cooldowns and the orchard's random stream.
+  for(const [i,x,s] of [[0,-191,846],[1,-197.7,853],[2,-194.6,877],[3,-186.7,909],[4,-165,884]])
+    place('alpine'+i,'redTulip',x,s,true);
   place('verge','redTulip',-1.27,1.2,true);
   place('west','pear',-2.15,4,true);
   place('east','pomegranate',7.45,5,true);
@@ -49,6 +52,17 @@ function createForaging(){
     const s=-25+random()*692,x=-285+random()*545;
     if(shadeForest(s)>.55)continue;
     place('field'+i,'redTulip',x,s);
+  }
+  // Some original groves now fail the clearance checks. Replace
+  // only the shortfall on clear verges, after assigning all old tree IDs.
+  for(const [item,limit] of [['pear',68],['pomegranate',62]]){
+    let total=plots.reduce((n,a)=>n+(a.item===item?a.fruit.length:0),0);
+    for(let j=0;j<40&&total+3<=limit;j++){
+      const s=608+j*1.85,x=western(s)+(j%2?-1:1)*(6.9+2*cos(j));
+      const n=nodes.size;
+      place('upland-'+item+j,item,x,s);
+      total+=nodes.size-n
+    }
   }
   function target(p,yaw,bag){
     let best=null,score=Infinity;

@@ -73,6 +73,11 @@ const riverfolk=(()=>{
   const rise=4*ease((s-16)/10)+3.43*ease((s-34)/7);
   let y=8.98+rise+.17*sin(x*.34+s*.17)+.14*cos(s*.27)+ease((abs(x)-17)/18)*3.7;
   y=mix(y,base+3+hill*43*(.35+.65*ease((s+110)/208)),slope);
+  // The lower Hollow opens into flood meadows south of the wooded trail.
+  if(typeof husbandry!=='undefined'&&ws<480&&ws>194){
+   const soft=ease(min((wx-955)/36,(1518-wx)/45,(ws-194)/55,(480-ws)/31,(abs(x)-42)/26));
+   y=mix(y,15.2+2.01*sin(.022*wx+.013*ws)+1.32*cos(.032*ws-.019*wx)+.024*abs(x),soft)
+  }
   if(x< -12&&x> -281){
    const road=ease((18-abs(s-trail(x)))/16)*ease((-x-12)/16);
    y=mix(y,9.36+sin(x*.028)*.38+ease((-x-25)/155)*6,road)
@@ -105,7 +110,11 @@ const riverfolk=(()=>{
  // changes of direction. A foot on the edge never samples the riverbed.
  function deck(wx,ws){
   const x=wx-X,s=ws-S;
-  if(x>=-15.5&&x<=-4.5&&s>=-29&&s<=-16&&player?.guardian?.river)return DECK;
+  const r=player?.guardian?.river;
+  if(r){
+   if(abs(x+10)<=7.4&&abs(s+24)<=8.04)return DECK;
+   if(!r.rescued&&abs(x)<=3.96&&abs(s+36)<=8)return r.step==='roofGuard'?13.7:9.07
+  }
   const added=platform(x,s);
   if(added!=null)return added;
   if(x< -26||x>23||s< -19||s>46)return null;
@@ -355,7 +364,7 @@ const riverfolk=(()=>{
   // is always clear for a mounted approach, even on the inside of bends.
   for(let i=0;i<2270;i++){
    const x=i<720?rand()*280-140:rand()*586-254,s=i<720?rand()*219-92:rand()*1014-529;
-   if(x>302||s>485||abs(s-trail(x))<4.75&&x< -12||bank(x,s)<2.9||abs(x)<25&&s>-22&&s<52)continue;
+   if(x>302||s>485||abs(s-trail(x))<4.75&&x< -12||bank(x,s)<2.9||x>-20&&x<6&&s>-47&&s<-16||abs(x)<25&&s>-22&&s<52)continue;
    const h=6+rand()*11;
    if(groves.some(p=>(p.x-X-x)**2+(p.s-S-s)**2<13))continue;
    groves.push({x:X+x,s:S+s,y:terrainLevel(X+x,S+s)-.12,h,v:i%3,rot:rand()*TAU,j:i%8?1:0});
@@ -959,7 +968,7 @@ const riverfolk=(()=>{
  };
  function speak(a){
   if(rain>.42)return L('Under the awning, quick!','ჩქარა, გადახურულში!');
-  if(player?.guardian?.river?.silent&&a.hollowId%3===0)return L('No bell this morning. Just the river.','დღეს დილით ზარი აღარ ისმოდა. მხოლოდ მდინარის ხმა იყო.');
+  if(player?.guardian?.river?.silent&&a.hollowId%3===0)return L('Everyone came home. We saved them a place.','ყველა შინ დაბრუნდა. ყველასთვის შევინახეთ ადგილი.');
   if(evening&&a.job==='traveler')return L('The last table is by the fire.','ბოლო მაგიდა კერასთანაა.');
   return L(a.en,a.lineKa)
  }
@@ -1385,7 +1394,7 @@ const riverfolk=(()=>{
   const removed=new Set();
   for(let i=groves.length-1;i>=0;i--){
    const a=groves[i];
-   if(a.x>=X-52&&a.x<X-14&&a.s>S-20&&a.s<S+52){removed.add(a.x);groves.splice(i,1)}
+   if(a.x>=X-52&&a.x<X-14&&a.s>S-20&&a.s<S+52||typeof husbandry!=='undefined'&&husbandry.contains(a.x,a.s,2.9)){removed.add(a.x);groves.splice(i,1)}
   }
   for(let i=barriers.length-1;i>=0;i--)if(removed.has(barriers[i].x)&&!barriers[i].obb)barriers.splice(i,1);
   indexForest();reach();people();buildWharves();district=makeDistrict();populate();jobProps()

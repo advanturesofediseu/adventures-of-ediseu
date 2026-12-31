@@ -26,8 +26,13 @@ const states={
  9:{storm:[.69,.85,.0067,0,0,0,.09,0,0,1]},
  8:{clear:[.22,.16,.001,0,0,.24,.84,0,.55],windy:[.49,.32,.003,0,0,.5,.54],mist:[.19,.53,.006,.18],rain:[.35,.62,.007,.49]}
 };
-const names={},odds={1:[52,23,21,4],5:[45,35,13,7],6:[62,30,6,2],7:[48,35,17],8:[50,26,15,9],9:[100]};
-for(const k in states)names[k]=Object.keys(states[k]);
+const names={},odds={1:[70,30],5:[45,35,13,7],6:[64,30,6],7:[48,35,17],8:[66,34],9:[100]};
+// Only explicitly directed scenes may opt into liquid precipitation.
+const scheduled={};
+for(const k in states){
+ names[k]=Object.keys(states[k]);
+ scheduled[k]=names[k].filter(name=>!states[k][name][3])
+}
 const synonyms={snow:'snowfall',dustHaze:'windy',dustDevils:'dryWind',breeze:'clear',sleet:'snowfall'};
 const profile=n=>states[n]?n:1;
 class TimeOfDayManager{
@@ -77,7 +82,7 @@ class WeatherManager{
    if(!Array.isArray(row))continue;
    const [id,name,remaining,angle]=row;
    if(names[id]?.includes(name)&&Number.isFinite(remaining)&&Number.isFinite(angle))
-    Object.assign(this.regions[id],{state:name,remaining,angle})
+    Object.assign(this.regions[id],{state:scheduled[id].includes(name)?name:scheduled[id][0],remaining,angle})
   }
   this.flash=0;this.last=null;
   const sector=opening?1:Number.isInteger(data.sector)&&data.sector>=0&&data.sector<=9?data.sector:this.currentSector;
@@ -105,9 +110,8 @@ class WeatherManager{
   if((q.remaining-=dt)>0)return;
   let v=this.random()*100,i=0;
   while(i<odds[k].length-1&&(v-=odds[k][i])>0)i++;
-  q.state=q.state==='desertRain'?'clear':names[k][i];
-  q.remaining=q.state==='desertRain'?16+this.random()*8:
-   /storm|blizzard/i.test(q.state)?35+this.random()*36:60+this.random()*100;
+  q.state=scheduled[k][i];
+  q.remaining=/storm|blizzard/i.test(q.state)?35+this.random()*36:60+this.random()*100;
   q.angle=this.random()*6.283
  }
  update(dt,sectorId,forestFraction=.5){
@@ -139,7 +143,8 @@ class WeatherManager{
   this.windDirection.x=Math.cos(this.windAngle);this.windDirection.s=Math.sin(this.windAngle);
   this.gust=.5+.31*Math.sin(this.total*.81)+.19*Math.cos(this.total*1.61);
   this.windStrength=saturate(c[0]*(.83+.32*this.gust));this.cloud=c[1];
-  this.fogDensity=c[2];this.dust=c[5];this.heat=c[8]*clock.daylight;
+  // Thin ordinary haze while retaining a visibility penalty in severe weather.
+  this.fogDensity=c[2]*(.55+.24*smooth((c[2]-.012)/.032));this.dust=c[5];this.heat=c[8]*clock.daylight;
   this.flash*=Math.exp(-dt*7);this.lightning=false;
   this.bolt=k===9?this.bolt*Math.exp(-dt*4.3):0;
   if(k===9&&(this.strike-=dt)<=0){

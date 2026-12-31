@@ -931,6 +931,7 @@ const blackthorn=(()=>{
   batch(body);return {body,spine,head,arms,staff,scale:id===0?1.27:id===1?1.19:1.12}
  }
  function biped(kind){
+  if(kind==='kaji'&&typeof kajiPass!=='undefined')return kajiPass.witch(2);
   const brute=kind==='ochokochi',imp=kind==='chinka',body=joint(null,kind),spine=joint(body,'Chest',0,.91,0),head=joint(spine,'Skull',0,.754,.117),arms=[],legs=[];
   const hide=brute?tile('valleyOak',0x8a7564):imp?paint(0x645050):iron;
   const fur=ink('monster',633,291,732,379,0,0x99827d);
@@ -1026,7 +1027,7 @@ const blackthorn=(()=>{
   spirit(0,'witch','The Well Witch','ჭის ჯადოქარი',0,3.7,1.2,2)
  ];
  const foes=[
-  null,spirit(1,'kaji','Kaji','ქაჯი',132),spirit(2,'ochokochi','Ochokochi','ოჩოკოჩი',196),
+  null,spirit(1,'kaji','Kaji Witch','ქაჯი ჯადოქარი',132),spirit(2,'ochokochi','Ochokochi','ოჩოკოჩი',196),
   spirit(3,'gveleshapi','Gveleshapi','გველეშაპი',252),spirit(4,'chinka','Chinka','ჭინკა',84),
   spirit(5,'witch','The Bell Witch','ზარის ჯადოქარი',310,0,0,3),spirit(6,'devi','Barrow Devi','სამარხის დევი',235)
  ];
@@ -1070,7 +1071,7 @@ const blackthorn=(()=>{
   if(q.cleared&foes[i].bit)i=[1,2,3].find(n=>!(q.cleared&foes[n].bit));
   q.task=i;checkpoint();aim();
   return tell(...[
-   null,['A Kaji stole our bridge. Find him at the western crossing.','ქაჯმა ჩვენი ხიდი მოიპარა. დასავლეთის გადასასვლელთან მოძებნე.'],
+   null,['A Kaji stole our bridge. Find her at the western crossing.','ქაჯმა ჩვენი ხიდი მოიპარა. დასავლეთის გადასასვლელთან მოძებნე.'],
    ['Ochokochi guards the east wood. Dodge the blade on his chest.','აღმოსავლეთის ტყეს ოჩოკოჩი იცავს. მკერდზე ნაჯახი აქვს.'],
    ['Gveleshapi coils in the northern well. Break its hold.','ჩრდილოეთის ჭაში გველეშაპია. დაამარცხე იგი.'],
    null,['Go beyond the well. Silence the witch who tolls the bell.','ჭას გასცდი. დაადუმე ზარის ჯადოქარი.']

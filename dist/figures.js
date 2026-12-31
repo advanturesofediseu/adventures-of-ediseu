@@ -391,14 +391,15 @@ function rainMantle(r,a,dt){
  const outdoor=a===player?!a.tavern&&!a.swimming&&!a.eagle&&!roomMix&&caveMix<.45:
   a.stageRole==='hero'&&!a.innGuest;
  const rain=a.rainScene?1:outdoor?globalThis.weatherManager?.rain||0:0;
- if(!r.hood&&rain<.12)return;
+ const cover=a.storyHood??(a===player&&!a.guardian?.met&&['road','cross'].includes(a.guardian?.step)?1:null);
+ if(!r.hood&&rain<.12&&!cover)return;
  const hood=r.hood??=stormCowl(r);
  const busy=a.bout||a.attack||a.guard||a.dodge||a.flight||a.mountBlend!=null&&!a.mounted||
   a.song!=null||a.fishing||a.whistle>0||a.traverse||a.revel||a.greet||(!a.mounted&&(a.stow??.65)<.64);
- const goal=rain>.21?1:rain<.065?0:hood.goal||0;
+ const goal=cover??(rain>.21?1:rain<.065?0:hood.goal||0);
  hood.goal=goal;
  if(hood.lift==null)hood.lift=a.stageRole?goal:0;
- if(a.stageRole)hood.lift=goal;
+ if(a.stageRole||cover!=null)hood.lift=goal;
  else if(!busy||!outdoor||hood.lift>0&&hood.lift<1)
   hood.lift+=clamp(goal-hood.lift,-.79*dt,.81*dt);
  const v=hood.lift,k=seaSmooth((v-.18)/.61),arc=sin(pi*k);
@@ -410,7 +411,7 @@ function rainMantle(r,a,dt){
  g.position.set(.004*sin(4*now)*rain,-.091*(1-k)+.144*arc,-.177*(1-k)-.098*arc);
  g.rotation.x=.43*(1-k)+.012*sin(3.41*now)*rain;
  drops.visible=rain>.32&&!a.passWind;drops.position.y=-.012*((now*1.5)%1);
- if(grip&&!busy&&!a.stageRole){
+ if(grip&&!busy&&(!a.stageRole||a.storyHood!=null)){
   r.head.rotation.x+=.26*grip;
   for(let j=0;j<2;j++){
    const d=j?1:-1;
@@ -1040,6 +1041,7 @@ function pose(r,a,t){
    r.arms[1].shoulder.rotation.x-=intensity*.62;
   }
  }
+ if(a.fieldJob)husbandry.pose(a,r,t);
  if(a.whistle>0){
  let q=Math.sin(pi*clamp(a.whistle/.85,0,1)),arm=r.arms[1];arm.shoulder.rotation.x=-1.34*q;arm.shoulder.rotation.z=.26*q;arm.elbow.rotation.x=-1.62*q;r.head.rotation.x=-.1*q
  }
@@ -1699,6 +1701,8 @@ function animateFigure(a,dt){
  root.scale.setScalar(scale);if(a.stageRole||a.keeper)guardianArt.costume(r,a,root);
  if(a.name==='ediseu'&&r.weapon&&(a===player||a.stageRole==='hero'))rainMantle(r,a,Math.min(.09,dt));
  if(a.wake)guardianFilm.wakePose(r,a);
+ if(typeof caverns!=='undefined')caverns.grip(a,r);
+ if(a.innGuest&&a.sip!=null)drinkPose(r,a,root);
  root.updateMatrixWorld();
  if(a.petBear)strokeBear(r,a.petBear);
  if(a.petCat)villageCats.stroke(r,a.petCat);
@@ -1706,6 +1710,7 @@ function animateFigure(a,dt){
  if(a.petPenguin)strokePenguin(r,a.petPenguin);
  if(a.fishing||a.reeling)drawFishingRod(r,a.fishing||a.reeling);
  if(a.mounted&&!a.launch)reinGrip(r.mount,r.arms[1].hand.matrixWorld,a.speed,now);
+ if(typeof caverns!=='undefined')caverns.torch(a,r);
  actorTier=characterTier(a,actorRange2(a));
  drawTree(root,true,a.hurt);if(a.mounted)drawSteed(r.mount,actorTier?2:0);actorTier=0;
 }

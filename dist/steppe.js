@@ -281,7 +281,7 @@ const easternPass=(()=>{
    const front=(x-viewX)*V+(s-viewS)*U,side=(x-viewX)*U-(s-viewS)*V;
    if(d>radius||front< -2||Math.abs(side)>Math.max(0,front)*W/(2*F)+3)continue;
    if(x<550&&typeof wildlands!=='undefined'&&wildlands.shore(x,s,false)<2)continue;
-   if(byTent(x,s))continue;
+   if(byTent(x,s)||typeof husbandry!=='undefined'&&husbandry.contains(x,s,.8))continue;
    if(n>.54||x<439||Math.hypot(x-724,s-1580)<29)continue;
    const mesh=detail;
    mesh.position.set(x,floorLevel(x,s),-s);mesh.rotation.y=n*7;

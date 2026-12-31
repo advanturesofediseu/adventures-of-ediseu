@@ -1,7 +1,7 @@
 // Story props use the same textured geometry and skinned actors as the valley.
 const guardianArt=(()=>{
  const cache=new Map(),stone3=ink('colchis',635,641,1244,1240,.05,0xa5a398);
- let ursine,man,distant;
+ let man,distant;
  const box=(g,m,x,y,z,w,h,d)=>block3(g,'Joinery',m,x,y,z,w,h,d);
  function lamp(g,x,y,z,lit=true){
   rod(g,'Post',wood3,[x,y-.9,z],[x,y,z],.066);
@@ -15,6 +15,50 @@ const guardianArt=(()=>{
    box(g,stone3,x+cos(a)*r,y+2.52+sin(a)*r,z,.57,r*.256,.73).rotation.z=a
   }
  }
+ // The near hind hoof rests in the heel. On foot the two
+ // travellers approach opposite ends of the same print to read the letter.
+ function deviTrack(cross,alone){
+  return alone?{x:cross.x+.055,s:cross.s+.046,angle:.075}:
+   {x:cross.x-2.636,s:cross.s-1.027,angle:pi+.18}
+ }
+ function stampTrack(g,o){
+  // Match Devi's model at 2.04 scale, about a metre from heel to toe.
+  // Use the visible ground triangles even where the path curves underfoot.
+  const c=cos(o.angle),s=sin(o.angle),surface=rootHeights?rootLevel:floorLevel;
+  const soil=tint=>ink('soils',148,191,326,370,.05,tint);
+  const pressed=soil(0x53463c),lip=soil(0x947657),edge=soil(0xe1c6a1);
+  function point(x,z,h){
+   const dx=c*x-s*z,dz=-s*x-c*z;
+   return [dx,surface(o.x+dx,o.s-dz)-g.position.y+h,dz,.5+x*.91,.5+z*1.41]
+  }
+  // The lip rises only a few centimetres around the heel, arch and pad.
+  function pad(name,x,z,length,width,sole=false){
+   function sample(u){
+    const a=2*pi*u,dx=cos(a),dz=sin(a);
+    const arch=sole?Math.exp(-((dx+.24)**2)*7):0;
+    const w=1+.035*sin(7*a+x*13)+.019*cos(13*a);
+    return [length*dx*w,width*dz*w*(sole?1+.29*dx-.31*arch:1)+.058*arch]
+   }
+   const n=sole?40:16;
+   grid(g,name,pressed,n,sole?8:3,(u,v)=>{
+    const [dx,dz]=sample(u);
+    return point(x+dx*v,z+dz*v,.007+.003*v*v)
+   },false,true);
+   const rim=sole?.018:.005;
+   for(const outer of [false,true])grid(g,'Disturbed soil',outer?edge:lip,n,1,(u,v)=>{
+    const [dx,dz]=sample(u),b=v+(outer?1:0);
+    const h=b===1?(sole?.024:.014)*(.91+.12*sin(u*12*pi+x*11)):(b===0?.01:.001);
+    return point(x+dx*(1+b*rim/length),z+dz*(1+b*rim/width),h)
+   },false,true)
+  }
+  pad('Impression',-.109,0,.358,.285,true);
+  for(let n=0;n<5;n++){
+   const r=.062-.005*n;
+   pad('Toe print',.396-.007*n*n,.218-.113*n,r*1.18,r*.79)
+  }
+ }
+ // Landing mark, offset back to the fork, and height of the bearing surface.
+ const pinePerch={x:.96,s:.14,dx:.78,ds:.99,height:2.43,yaw:2.12};
  let bridgeShade;
  function field(a,dt){
   const {q}=a;
@@ -58,18 +102,6 @@ const guardianArt=(()=>{
     rod(g,'Log',bark3,[-1.54,.2,0],[1.5,.17,-.2],.245,.182,12);
     rod(g,'Branch',bark3,[.66,.16,-.12],[.96,.55,-.44],.093,.045)
    });
-   const b=a.bear;
-   if(b&&distance(b,player)<30){
-    const r=ursine??=bearRig();
-    if(!r.brown){
-     r.brown=true;r.root.getObjectByName('Blue wool scarf').visible=false;
-     r.root.traverse(o=>{if(o.userData.ink?.source==='winterCoat')o.userData.ink.tint=0x865c41})
-    }
-    r.root.position.set(b.x,floorLevel(b.x,b.s),-b.s);r.root.rotation.y=pi-b.angle;r.root.scale.y=b.awake?1:.46;
-    r.neck.rotation.x=b.awake?.2:.76;
-    r.legs.forEach((leg,i)=>{if(leg.hip)leg.hip.rotation.x=.35*sin(b.step+i*pi)});
-    r.root.updateMatrixWorld(true);drawTree(r.root,true)
-   }
   }
 
   prop('Shepherd’s flock',a.shepherd,g=>{
@@ -96,12 +128,15 @@ const guardianArt=(()=>{
     rod(g,'Trunk',bark3,[0,-1,0],[-.42,2,0],.39,.24,10);
     rod(g,'Trunk',bark3,[-.42,2,0],[-2.11,6,-1.22],.27,.12,10);
     for(let j=0;j<4;j++)rod(g,'Root',bark3,[0,.2,0],[1.22*cos(j*2),-.39,1.1*sin(j*2)],.28,.04);
-    const y=floorLevel(x+.96,s+.14)+2.43-g.position.y;
-    rod(g,'Limb',bark3,[-.33,1.61,0],[-2.86,y,.34],.245,.091,10);
-    rod(g,'Limb',bark3,[-2.86,y,.34],[-3.93,y+.19,.43],.098,.027);
+    const p=pinePerch,y=floorLevel(x+p.x,s+p.s)+p.height-g.position.y-.105;
+    const bx=p.x+p.dx-3.82,bz=.74-p.s-p.ds;
+    const fork=d=>[bx-d*cos(p.yaw),y,bz+d*sin(p.yaw)];
+    rod(g,'Limb',bark3,[-.33,1.61,0],fork(.34),.245,.105,10);
+    rod(g,'Perch',bark3,fork(.34),fork(-.41),.105,.105,10);
+    rod(g,'Limb',bark3,fork(-.41),[-3.93,y+.19,-1.02],.098,.027);
     for(let j=0;j<13;j++){
      const v=j/12;
-     rod(g,'Needles',paint(j%2?0x304731:0x526449),[-3.92+v*2.01,y+.16-.34*v,.42-v*.2],[-4.18+v*2.02,y-.026-.34*v-.33*sin(j*4)**2,.49+.29*cos(j)],.106,.007,5)
+     rod(g,'Needles',paint(j%2?0x304731:0x526449),[-3.92+v*1.63,y+.18-.19*v,-1.02+.28*v],[-4.18+v*1.62,y-.026-.33*sin(j*4)**2,-1.04+.29*cos(j)],.106,.007,5)
     }
     for(let j=0;j<18;j++){
      const a=j*2.4;
@@ -119,24 +154,9 @@ const guardianArt=(()=>{
     rod(g,'Root',bark3,[-.38,.026,-.15],[.42,.048,.18],.059,.076);
     rod(g,'Root',bark3,[.41,.05,.18],[.61,-.02,.47],.074,.013)
    });
-   // Each ring of churned earth follows the actual slope under the horse.
-   const hoof=a.onFoot?.alone?{x,s}:{x:x-2.22,s:s-.4};
-   prop(a.onFoot?.alone?'Giant track alone':'Giant track',hoof,g=>{
-    const centre=g.position.y,soil=paint(0x35271d),bank=paint(0x58402b);
-    const level=(dx,dz)=>floorLevel(hoof.x+dx,hoof.s-dz)-centre;
-    grid(g,'Impression',soil,32,8,(u,v)=>{
-     const dx=1.4*v*cos(u*2*pi),dz=.934*v*sin(u*2*pi);
-     return [dx,level(dx,dz)+.027,dz]
-    });
-    for(let n=0;n<5;n++){
-     const dx=1.11-.23*n,dz=(n-2)*.38;
-     oval3(g,'Toe print',soil,dx,level(dx,dz)+.023,dz,.262,.028,.193,8,4);
-    }
-    for(let n=0;n<33;n++){
-     const dx=1.43*cos(2.4*n),dz=.94*sin(2.4*n);
-     oval3(g,'Loam',n%2?bank:soil,dx,level(dx,dz)+.04,dz,.21,.07,.128,7,4);
-    }
-   })
+   const alone=a.onFoot?.alone??q.forkOnFoot;
+   const track=deviTrack(a.cross,alone);
+   prop(alone?'Giant track alone':'Giant track',track,g=>stampTrack(g,track))
   }
   if(q.step==='hollow'||q.step==='fight'||a.reunion){
    for(const [i,o] of a.posts.entries())if(i===2||!a.giant?.broken.includes(i))prop('Pine cover '+i,o,g=>{
@@ -528,6 +548,24 @@ const guardianArt=(()=>{
       rod(h,'Pin',bronze,[d*.089,.107,.019],[d*.091,.084,.019],.005,.007)
      }
     }
+    if(r.foe&&role!=='smith'){
+     const officer=role==='general',trim=officer?gold:bronze;
+     form(h,'Brow guard',trim,[[.09,.12,.15],[.054,.126,.153]],16);
+     box(h,blackIron,0,.019,.134,.186,.041,.018);
+     box(h,trim,0,.021,.147,.014,.124,.019);
+     for(let d of [-1,1])rod(h,'Cheek guard',steel,[d*.099,.04,.089],[d*.078,-.112,.119],.032,.023);
+     if(officer){
+      const red=paint(0x761720);
+      for(let j=0;j<=10;j++){
+       const a=j*.208;
+       rod(h,'Plume',red,[0,.092+.133*cos(a),.099-.2*sin(a)],[.012*sin(j),.103+.288*cos(a),.107-.4*sin(a)],.018,.05,6)
+      }
+      form(c,'Gorget',bronze,[[.569,.17,.17],[.484,.306,.223],[.417,.336,.229]],18);
+      form(c,'Officer’s mantle',red,[[.492,.298,.117,-.137],[-.03,.39,.106,-.277],[-.72,.443,.115,-.415]],16);
+      oval3(c,'Clasp',gold,0,.434,.234,.049,.06,.017)
+     }
+     if(role==='escort'||officer)r.arms[1].hand.getObjectByName('Round shield').visible=false
+    }
     if(role==='smith'){
      const mask=a.mask||0;
      oval3(h,'Mask',[bronze,steel,blackIron][mask],0,.143,.102,.126-mask*.01,.188,.093);
@@ -667,8 +705,17 @@ const guardianArt=(()=>{
    r.arms[1].shoulder.rotation.x=-.43-.28*lift;
    r.arms[1].elbow.rotation.x=-.77
   }
+  if(a.seize){
+   const side=a.seize,arm=r.arms[side>0?0:1];
+   arm.shoulder.rotation.set(-1.42,-side*.28,-side*.18);arm.elbow.rotation.set(-.47,side*.15,0)
+  }
+  if(role==='general'){
+   const arm=r.arms[1],v=a.command;
+   arm.shoulder.rotation.set(-.24-1.19*v,.26*v,.2);
+   arm.elbow.rotation.set(-.26-.36*v,0,0)
+  }
   if(r.arms[0].sword)r.arms[0].sword.visible=false;
   if(r.weapon&&role!=='hero')r.weapon.mount.visible=false
  }
- return {familyHands,reunion,ram,field,costume,flame,box,seal,link,lamp,render,sword,arch}
+ return {familyHands,pinePerch,reunion,ram,deviTrack,field,costume,flame,box,seal,link,lamp,render,sword,arch}
 })();

@@ -6,7 +6,7 @@ for(const lock of [true,false]){
  const handlers={},events=[],on=(k,f)=>handlers[k]=f
  const document={addEventListener:on,pointerLockElement:null,activeElement:{blur(){}},body:{}}
  if(lock)document.body.requestPointerLock=()=>{events.push('lock');document.pointerLockElement=document.body;handlers.pointerlockchange()}
- const c={document,addEventListener:on,player:{},mode:'map',keys:{},concert:null,atlasDrag:{},listen(){},
+ const c={document,storyVisit:'',addEventListener:on,player:{},mode:'map',keys:{},concert:null,atlasDrag:{},listen(){},
   matchMedia:()=>({matches:false}),menu:m=>{c.mode=m;events.push(m)}}
  vm.runInNewContext(slice('let mapEscapeHeld','let touchControls')+
   code.match(/^function back\(\).*$/m)[0]+

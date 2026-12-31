@@ -25,7 +25,7 @@ function createVisitors(){
 }
 function present(a){return a.model!=='Dali'||camp>=5}
 function interlocutor(){
- if(typeof riverfolk!=='undefined'&&player?.x>943&&player.x<1582&&player.s<1040)return riverfolk.nearby(player);
+ if(typeof riverfolk!=='undefined'&&player?.x>943&&player.x<1582&&player.s<1040){const npc=riverfolk.nearby(player);if(npc)return npc}
  let best=null,d=4.4;
  for(let a of folk.concat(visitors,crownPeople)){
   if(!present(a)||!citizenReady(a))continue;

@@ -61,6 +61,7 @@ function queenGround(a){
  return mireDepth(a.x,a.s)>16?Math.max(marshLevel,y):y
 }
 function queenPose(a){
+ if(!a.revel&&typeof mireQueen!=='undefined'&&mireQueen.ready)return mireQueen.pose(a);
  const {root,torso,head,hair,skirt,arms}=a.rig,t=a.elapsed;
  const run=a.running,phase=a.stride*2*pi;
  const rise=seaSmooth((a.appearance-.24)/.79),pulse=sin(2.6*t),active=a.casts%2;
@@ -331,6 +332,7 @@ function dressQueen(r){
 let queenMesh;
 function drawQueen(a){
  if(a.appearance<.27)return;
+ if(!a.revel&&typeof mireQueen!=='undefined'&&mireQueen.ready)return mireQueen.draw(a);
  // Exactly one queen can be visible. Reuse the assembled meshes across retreats.
  if(!queenMesh){queenMesh=queenJoints();dressQueen(queenMesh)}
  a.rig=queenMesh;queenPose(a);drawTree(queenMesh.root,true,a.hurt)

@@ -262,6 +262,7 @@ const wildlands=(()=>{
   return y+(slope-y)*seaSmooth((s-980)/28)*seaSmooth((1104-s)/24)*(1-seaSmooth((d-11)/64))
  }
  function wet(x,s){
+  if(x>1630&&x<2045&&s>785&&s<1000&&typeof husbandry!=='undefined'&&husbandry.wet(x,s))return true;
   if(x>2221&&x<2860&&s<1040&&typeof emerald!=='undefined')return emerald.wet(x,s);
   if(x>943&&x<1582&&s<1040&&typeof riverfolk!=='undefined')return riverfolk.wet(x,s);
   if(deck(x,s)!=null)return false;
@@ -927,6 +928,9 @@ const wildlands=(()=>{
   guides();fort();village();crossing(bridgeX,bridgeS);crossing(upperX,upperS);stacks();landmarkScenes();seedTrees();
   if(typeof highroad!=='undefined')for(let i=plants.length-1;i>=0;i--){
    const p=plants[i];if(p.x>1900&&highroad.near(p.x,p.s,5.5))plants.splice(i,1)
+  }
+  if(typeof husbandry!=='undefined')for(let i=plants.length-1;i>=0;i--){
+   const p=plants[i];if(husbandry.contains(p.x,p.s,2.8))plants.splice(i,1)
   }
   for(const p of plants)boundary(p.x,p.s,p.r,p.r,p.h*.82);
   for(let i=first;i<barriers.length;i++)barriers[i].wildland=true;

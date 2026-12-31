@@ -41,6 +41,7 @@ const headwaters=(()=>{
   return y
  }
  function at(p){
+  if(p&&p.s>390&&p.s<486&&typeof caverns!=='undefined')return caverns.water(p);
   if(!p||p.s<984||p.s>1020||p.x<79||p.x>137)return;
   return springs.find(q=>radius(q,p.x,p.s)<.96)||(radius(pool,p.x,p.s)<1.01?pool:null)
  }

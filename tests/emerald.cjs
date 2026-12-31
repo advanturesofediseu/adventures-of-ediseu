@@ -23,7 +23,11 @@ world=new T.Scene();ready=true;seed=2141995312;createScenery();addRegions();
 atlasSize.current=[128,128];kingPalace.build();riverfolk.build();highroad.build();highroad.residents();
 emerald.build();emerald.residents();
 const E=emerald;
-assert.equal(E.homes.length,16);
+assert.equal(E.homes.length,27);
+assert(E.homes.filter(h=>Math.hypot(h.x-2492,h.s-524)<49).length>=6);
+assert.equal(E.pieces.filter(p=>p.g.name.startsWith('Kitchen garden')).length,E.homes.length)
+assert(E.pieces.some(p=>p.g.name==='Market green'))
+for(let x=2489;x<=2522;x+=.5)assert(pointOpen(x,524,.88),'Bridge to market '+x);
 assert(E.trees.length>500);
 assert(E.shade.some(v=>v>100));
 for(const name of ['valleyOak','valleyRock','valleyStone','meadow4','lacquer']){
@@ -36,7 +40,7 @@ assert(materials.some(m=>m.source==='lacquer'&&m.coat===1));
 assert(materials.some(m=>m.coat===2));
 assert(materials.some(m=>m.source==='valleyStone'&&!m.coat));
 assert(materials.some(m=>m.source==='valleyBlades'&&m.cut));
-assert.equal(folk.filter(a=>a.emerald).length,8);
+assert.equal(folk.filter(a=>a.emerald).length,18);
 const faults=[],seen=new Set();
 let triangles=0;
 for(const p of E.pieces)p.g.traverse(o=>{
@@ -83,11 +87,55 @@ for(const b of E.bridges){
  assert(!E.wet(b.x,b.s));assert(E.wet(b.x,b.s+9));assert.equal(floorLevel(b.x,b.s),b.y+b.rise)
 }
 for(const a of folk.filter(a=>a.emerald))assert(pointOpen(a.x,a.s,.4),a.name);
-for(const [x,s] of [[2556.9,531.8],[2421,511],[2506,847]]){
+for(const [x,s] of [[2556.9,531.8],[2509,524],[2506,847]]){
  assert(pointOpen(x,s,.7));assert(pointOpen(x-3.7,s-1.2,.68))
 }
 console.log({homes:E.homes.length,trees:E.trees.length,pieces:E.pieces.length,triangles,samples,steep,atMax});
 if(faults.length)console.log(JSON.stringify(faults));
 assert.equal(faults.length,0);
+// Ride across cell boundaries in each direction. The same spot must have the
+// same plants on the return trip, even if the cell was evicted in between.
+{
+ const counts=new Map(),batches=new Set();
+ let plants,triCount,grass,trees,partial,paired;
+ gpu={queue(){},plant(g,m,fade,outer){
+  assert(outer&&m[5]>0&&Number.isFinite(fade));
+  if(!counts.has(g))counts.set(g,g.children.reduce((a,o)=>a+o.geometry.index.count/3,0));
+  const d=Math.hypot(m[12]-viewX,-m[14]-viewS);
+  triCount+=counts.get(g);
+  batches.add(g);
+  if(g.name.startsWith('Meadow')){
+   const growth=m[5]/Math.hypot(m[0],m[2]);
+   if(d>32)grass++;
+   if(growth<.98&&growth>.05)partial++;
+   assert(d<79.01&&growth<=1.001);
+   plants.push([m[12],m[14],m[5]])
+  }else{
+   if(d>330&&g.name==='Distant silver fir'){
+    assert(counts.get(g)<=140);
+    trees++;
+   }
+   if(fade<0)paired++;
+   if(d>473)assert(fade>0&&d<590.01);
+  }
+ }};
+ W=1280;H=720;F=755;U=cos(1.35);V=sin(1.35);viewS=520;
+ darkness=.04;
+ function ride(x){
+  plants=[];triCount=grass=trees=partial=paired=0;
+  viewX=x;setHaze();E.draw();
+  assert(landFog[450]<85);
+  return JSON.stringify(plants)
+ }
+ const first=ride(2432);
+ console.log('Valley approach',{grass,partial,trees,paired,triCount});
+ assert(grass>10&&partial>10&&trees>0&&paired>0);
+ assert(triCount<125000);
+ for(let x=2433;x<=2528;x+=5)ride(x);
+ assert.equal(ride(2432),first);
+ assert(batches.size<=24);
+ gpu=null;
+}
+
 }
 `,ctx)

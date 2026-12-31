@@ -3,7 +3,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict')
 const base=fs.readFileSync(__dirname+'/guardian.cjs','utf8')
 const boot=base.slice(base.indexOf('process.chdir'),base.indexOf("const kinShots="))+
  "drawTree=a=>{assert(a.matrixWorld.elements.every(Number.isFinite),a.name)};\n"+
- base.slice(base.indexOf('frameWorld=(x,s,yaw)'),base.indexOf('opts.sound=opts.music=true;opts.dub=0;story(0)'))
+ base.slice(base.indexOf('let lens;'),base.indexOf('opts.sound=opts.music=true;opts.dub=0;story(0)'))
 const main=String.raw`
 opts.sound=false;opts.music=false;story(0);finish();
 const P=c.river.points;
@@ -40,13 +40,13 @@ for(const ka of [0,1]){
  for(const [i,path] of riverTales.paths.slice(0,6).entries())for(const [n,st] of path.entries()){
   const {x,s}=st.p;
   if(!pointOpen(x,s,.39)||riverfolk.deck(x,s)==null)console.log("check point",i,n,x,s,pointOpen(x,s,.39),riverfolk.deck(x,s));
-  go(st.p);E(); if(i===3&&n===1){for(const k of [1,2,0]){for(let k2=0;k2<k;k2++)c.choose(1);c.advance()}}
+  go(st.p);E();
   if(i===3&&n===3&&ka)c.choose(1);
   finishScene();assert.equal(r().tales?.[i],n+1,'Tale '+i+' '+n);
   start(JSON.parse(JSON.stringify(save)));assert.equal(r().tales?.[i],n+1,'restored '+i+' '+n)
  }
  assert.equal(r().reader,ka?'captain':'elders');
- Object.assign(r(),{complete:true,step:'done',silent:true,copper:true,sword:true});player.guardian.step='done';camp=1;
+ Object.assign(r(),{complete:true,step:'done',silent:true,rescued:true,home:true});player.guardian.step='done';camp=1;
  globalThis.timeManager={timeOfDay:7};
  for(let day=1;day<=7;day++){
   timeManager.timeOfDay=5.98;riverTales.elapsed(player,.1);timeManager.timeOfDay=6.02;riverTales.elapsed(player,.1);assert.equal(r().days,day)

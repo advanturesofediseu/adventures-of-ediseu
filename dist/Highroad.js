@@ -108,7 +108,11 @@ const highroad=(()=>{
    y+=(h-y)*influence
   }
   if(x>1540&&x<2240&&s<1000){
-   for(const t of towns)y+=(t.y-y)*ease((48-lot(t,x,s))/43);
+   for(const t of towns){
+    // Let the meadow stream keep its bed below the hamlet's west lip.
+    const edge=t.id==='farming'&&typeof husbandry!=='undefined'?ease((x-2024)/16):1;
+    y+=(t.y-y)*ease((48-lot(t,x,s))/43)*edge
+   }
    if(abs(x-1992)<24&&abs(s-340)<74)y-=7.4*ease((12-abs(x-1992-4*sin((s-340)*.045)))/8)*ease((74-abs(s-340))/46)
   }
   if(abs(x-ring.x)<26&&abs(s-ring.s)<26)y+=(14-y)*ease((24-hypot(x-ring.x,s-ring.s))/13);
@@ -425,6 +429,7 @@ const highroad=(()=>{
    solid(p,2.39,0,6.1,1.4,4.9);solid(p,0,2.84,1.48,4.31,3.7)
   }
   // Tree lines break up the field edges, leaving views up the palace ramp.
+  const first=trees.length;
   for(let i=0;i<2430;i++){
    const t=towns[i%4],a=roll()*PI*2,r=31+roll()*104;
    const x=i<800?t.x+cos(a)*r:1560+roll()*710,s=i<800?t.s+sin(a)*r:203+roll()*819;
@@ -435,6 +440,12 @@ const highroad=(()=>{
    if(abs(y-floorLevel(x+1,s))>1.06||abs(y-floorLevel(x,s+1))>1.06)continue;
    const h=5.8+roll()*12,j=roll()<(x>2030&&s<755?.88:.23)?10:1;
    trees.push({x,s,y:y-.19,h,j,v:i%3,rot:roll()*6.28});
+  }
+  // Retain the distribution outside cultivated land when fields are added.
+  if(typeof husbandry!=='undefined')husbandry.windbreaks(trees);
+  for(let i=trees.length-1;i>=first;i--){
+   const {x,s,h}=trees[i];
+   if(typeof husbandry!=='undefined'&&husbandry.reserveTrees(x,s)){trees.splice(i,1);continue}
    barriers.push({x,s,w:h*.061,d:h*.061,h:h*.71,wildland:true})
   }
  }
@@ -451,7 +462,7 @@ const highroad=(()=>{
    return d> -r&&abs(dx*U-ds*V)<d*fov+r*(1+fov)&&d2<far*far&&d2>=close*close
   }
   for(const p of pieces)if(seen(p,p.r,fast?p.far:min(151,p.far),p.close))drawTree(p.g);
-  for(const p of trees)if(seen(p,p.h,fast?262:120)){
+  for(const p of trees)if(seen(p,p.h,p.windbreak?263:fast?262:120)){
    const d=hypot(viewX-p.x,viewS-p.s);
    if(d<18&&typeof treeFoot==='function')treeFoot(p);
    const g=typeof emerald!=='undefined'&&d<(fast?65:30)?emerald.craft.groveModel(p,d<(fast?29:10)?0:1):canopy(p,d>(fast?60:36)?2:1);

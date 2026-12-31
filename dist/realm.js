@@ -17,7 +17,7 @@ function roadInfo(s,out={}){
  return out
 }
 function roadDistance(x,s,r){
- if(s>812)return highRoad(x,s);
+ if(s>812)return Math.min(highRoad(x,s),pilgrimDistance(x,s)*1.73);
  if(s>721&&x<60&&x> -228)return winterRoad(x,s);
  if(!r)r=roadInfo(s,roadScratch);
  let d=Math.min(Math.abs(x-r.main),Math.abs(x-r.west),Math.abs(x-r.east),Math.abs(x-r.coast));
@@ -36,7 +36,7 @@ function roadDistance(x,s,r){
 // Keep quest/placement distances stable. Round the ends of the road cut
 // for the surface and texture so their falloff never stops at a box edge.
 function terrainRoad(x,s,r){
- if(s>812)return highRoad(x,s);
+ if(s>812)return Math.min(highRoad(x,s),pilgrimDistance(x,s)*1.73);
  if(!r)r=roadInfo(s,roadScratch);
  if(s>670){
   const retreat=Math.max(0,s-799,Math.min(s-711,72-x,x+240));
@@ -107,8 +107,10 @@ function terraceHeight(x,s,y){
 }
 function altitude(x,s,ungraded=false){
  let y=localAltitude(x,s,ungraded);
+ if(x>146&&x<266&&s>383&&s<492&&typeof caverns!=='undefined')return caverns.grade(x,s,y);
  if(x< -213&&x> -356&&s>212&&s<303&&typeof tsikhisdziri!=='undefined')return tsikhisdziri.grade(x,s,y);
  if(x>2221&&x<2860&&s<1040&&s> -48&&typeof emerald!=='undefined')y=emerald.grade(x,s,y);
+ if(x>1360&&x<2050&&s>540&&s<1040&&typeof husbandry!=='undefined')y=husbandry.relief(x,s,y);
  if(x>2112&&s>798&&typeof blackthorn!=='undefined')y=blackthorn.grade(x,s,y);
  return x>1226&&x<2400&&s>217&&s<1666&&typeof highroad!=='undefined'?highroad.grade(x,s,y):y
 }
@@ -166,7 +168,7 @@ function shadeForest(s){return clamp((s-170)/163,0,1)*clamp((667-s)/108,.23,1)}
 
 const textures={},scenery=[],blocks=[],lamps=[],particles=[],art={},terrain=new Uint32Array(2048*4096);
 let ready=false,viewX,viewS,U,V,darkness,heading=0;
-const assets=Promise.all(['feline-0.webp','feline-1.webp','feline-2.webp','feline-3.webp','feline-4.webp','feline-5.webp','feline-6.webp','feline-7.webp','liza.webp','dachi.webp','court-art.webp','colchis-stone.webp','mosini.webp','ksani-cast.webp','kinship.webp','knuckles.webp','tkashmafa.webp','king-turnaround.webp','colchis.webp','soils.webp','hero.png','mantle.png','profile.png','land.webp','grove.png','guards.webp','riders.webp','monster.webp','emerald-materials.webp','tsikhisdziri.webp','night-stone.webp','storm-drift.webp','outdoors.webp'].map(name=>new Promise((ok,err)=>{
+const assets=Promise.all(['feline-0.webp','feline-1.webp','feline-2.webp','feline-3.webp','feline-4.webp','feline-5.webp','feline-6.webp','feline-7.webp','liza.webp','dachi.webp','court-art.webp','colchis-stone.webp','mosini.webp','ksani-cast.webp','kinship.webp','knuckles.webp','tkashmafa.webp','kaji.webp','karst.webp','king-turnaround.webp','colchis.webp','soils.webp','hero.png','mantle.png','profile.png','land.webp','grove.png','guards.webp','riders.webp','monster.webp','emerald-materials.webp','tsikhisdziri.webp','night-stone.webp','storm-drift.webp','outdoors.webp'].map(name=>new Promise((ok,err)=>{
  let img=new Image();art[name.split('.')[0]]=img;img.onload=()=>ok();img.onerror=err;img.src=name
 })));
 function sample(img,x,y,w,h,size=256,ht=size){let c=canvas(size,ht);c.drawImage(img,x,y,w,h,0,0,size,ht);
@@ -218,6 +220,7 @@ async function initRealm(){
    $('courtLoading').textContent=(ringVisit?L('Chidaoba','ჭიდაობა'):L('Enguri','ენგური'))+'  ·  '+Math.min(99,pct)+'%';
   if(typeof wildlifeVisit!=='undefined'&&wildlifeVisit&&$('courtLoading'))$('courtLoading').textContent=L(...wildlifeVisit.title)+'  ·  '+Math.min(99,pct)+'%';
   if(typeof nightVisit!=='undefined'&&nightVisit&&$('courtLoading'))$('courtLoading').textContent=L('Entering Colchis','კოლხეთში შესვლა')+'  ·  '+Math.min(99,pct)+'%';
+  if(typeof fieldsVisit!=='undefined'&&fieldsVisit&&$('courtLoading'))$('courtLoading').textContent=L('Farming Hamlet','მიწათმოქმედთა სოფელი')+'  ·  '+Math.min(99,pct)+'%';
   if(typeof valleyVisit!=='undefined'&&valleyVisit&&$('courtLoading'))$('courtLoading').textContent=L('Entering Emerald Valley','ზურმუხტის ხეობაში შესვლა')+'  ·  '+Math.min(99,pct)+'%';
   if(mode==='story'&&sceneID===0)$('next').textContent=L('Entering Svaneti','სვანეთში შესვლა')+'  '+pct+'%';
   await new Promise(ok=>setTimeout(ok,0))
@@ -229,6 +232,7 @@ async function initRealm(){
  if(typeof buildEnvironment==='function')buildEnvironment();
  if(typeof riverfolk!=='undefined')riverfolk.build();
  if(typeof highroad!=='undefined')highroad.build();
+ if(typeof husbandry!=='undefined')husbandry.build();
  if(typeof chidaoba!=='undefined')chidaoba.build();
  if(typeof emerald!=='undefined'){await yieldStage(40);emerald.build()}
  if(typeof blackthorn!=='undefined'){await yieldStage(41);blackthorn.build()}
@@ -247,7 +251,7 @@ async function initRealm(){
   await yieldStage(55+Math.round(j*.6));
   for(let v=0;v<3;v++){libraryMesh(j,1,v);libraryMesh(j,0,v)}
  }
- for(let [i,a] of islands.entries()){await yieldStage(62+i*4);meadowTexture(a)}await yieldStage(75);makeMountains();initSky();
+ for(let [i,a] of islands.entries()){await yieldStage(62+i*4);meadowTexture(a)}await yieldStage(75);await loadMountainRows(yieldStage);initSky();
  // Choose a renderer before allocating pixel, depth and overlay surfaces.
  screenCanvas=document.createElement('canvas');ctx=screenCanvas.getContext('2d',{alpha:true});$('stage').append(screenCanvas);
  initGPU();if(!gpu&&opts.adaptive)scale3=.63;resizeGame();watchDisplay()
@@ -310,6 +314,9 @@ function makeLand(){
  }
  if(x>304||s>1040){let k=seaSmooth(Math.max(x-304,s-1040)/36);path*=1-k;if(type!==1)leaves*=1-k;if(k>.48&&sea>9&&type!==1)type=0}
  if(x>100&&x<368&&s>65&&s<688&&typeof wildlands!=='undefined')path=Math.max(path,clamp((3.5-wildlands.track(x,s)-w)*1.13,0,1));
+ if(x>149&&x<264&&s>386&&s<488&&typeof caverns!=='undefined'&&caverns.at(x,s)){
+  type=2;leaves=0;path=.08;light=clamp(.79+w*.2,.5,1)
+ }
  terrain[n++]=(path*255)|((leaves*255)<<8)|((light*255)<<16)|(type<<24)
  }}
 }
@@ -340,6 +347,7 @@ function createScenery(){
  if((j<=2||j>=6)&&x>80&&x<201&&s>260&&s<507&&martviliLots.some(a=>Math.abs(s-a.s)<a.w/2+1.35&&Math.abs(x-a.x)<a.d/2+3.15))return;
  if((j<=2||j>=6)&&x>99&&typeof wildlands!=='undefined'&&wildlands.track(x,s)<6.7)return;
  if(!winter&&s>689&&(winterRoad(x,s)<5.3||s>717&&j!==3&&j!==4))return;
+ if(typeof caverns!=='undefined'&&caverns.reserve(x,s))return;
  if(j<=2&&(Math.abs(x-157)<12&&Math.abs(s-430)<23||Math.abs(s-338)<40&&x<shoreX(s)+39)||j>=6&&j<=8&&(x<shoreX(s)+8||Math.abs(x-157)<8&&Math.abs(s-430)<20))return;
  // Open water, a narrow walking route and a clearing under the sun wheels.
  if(x< -113&&s>172&&s<694&&mireDepth(x,s)>1){
@@ -654,6 +662,7 @@ function drawMovingScenery(indoor){
  if(indoor)return;
  if(typeof riverTour!=='undefined')riverTour.water();
  if(typeof wildlands!=='undefined')wildlands.water();
+ if(typeof husbandry!=='undefined')husbandry.water();
  if(typeof riverfolk!=='undefined')riverfolk.actors();
  if(typeof villageCats!=='undefined'&&!globalThis.guardianChapter?.busy)villageCats.draw()
 }
@@ -698,8 +707,13 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  }
  // Inside the north-facing hall, only the chamber and its enclosing shell can be seen.
  const hallOnly=typeof kingPalace!=='undefined'&&kingPalace.enclosed();
+ if(typeof caverns!=='undefined'&&caverns.deep()){
+  cam.fog=0x191711;
+  if(gpu)gpu.begin(yaw);else{pixels.fill(0xff1a1911);depth.fill(0);setHaze()}
+  caverns.draw();if(!gpu)setHaze(true);return
+ }
  if(hallOnly&&typeof gpu!=='undefined'&&gpu){gpu.begin(yaw);kingPalace.draw();return}
- if(typeof gpu!=='undefined'&&gpu){gpu.begin(yaw);if(!indoor||U<-.2&&viewS<=140&&Math.abs(viewX+332)<8&&x< -322&&x> -342){drawMountains();drawVillage(zoom,shoulder)}renderStructures(indoor);drawMovingScenery(indoor);drawMartviliResidents();return}
+ if(typeof gpu!=='undefined'&&gpu){gpu.begin(yaw);if(typeof caverns!=='undefined')caverns.draw();if(!indoor||U<-.2&&viewS<=140&&Math.abs(viewX+332)<8&&x< -322&&x> -342){drawMountains();drawVillage(zoom,shoulder)}renderStructures(indoor);drawMovingScenery(indoor);drawMartviliResidents();return}
  // Reuse the static valley between curtain updates on software rendering.
  const flash=globalThis.weatherManager?.bolt||0;
  const skyRate=auroraStrength()?8:flash>.012?12:.45;
@@ -711,6 +725,7 @@ function frameWorld(x,s,yaw,zoom,shoulder,height,horizonY,dusk){
  // Fill depth with nearby walls before projecting hidden terrain and foliage.
  if(hallOnly)kingPalace.draw();
  else{
+  if(typeof caverns!=='undefined')caverns.draw();
   renderStructures(indoor);
   if(!indoor||U<-.2&&viewS<=140&&Math.abs(viewX+332)<8&&x< -322&&x> -342)drawVillage(zoom,shoulder)
  }
@@ -734,7 +749,7 @@ function characterPass(cast,dt,show=null){
   }
   cam.y=cameraHeight
  }
- if(typeof gpu==='undefined'||!gpu)for(let a of cast)if(!a.bellBoss&&a.root.visible){
+ if(typeof gpu==='undefined'||!gpu)for(let a of cast)if(!a.hound&&a.root.visible){
  let q=locationOf(a,viewRealm1);cam.y=cameraHeight-floorLevel(a.x,a.s);
  if(q.s>.32&&cam.y>.02){
  if(a.roof||a.traverse||a.eagle||a.swimming||a.dive)continue;
@@ -742,7 +757,7 @@ function characterPass(cast,dt,show=null){
  }}
  cam.y=cameraHeight;
  if(saba?.eagle)saba.eagle.poseReady=false;
- for(let a of cast)if(!a.bellBoss&&a.root.visible&&(a!==player||locationOf(a,viewRealm2).s>1.18)){
+ for(let a of cast)if(!a.hound&&a.root.visible&&(a!==player||locationOf(a,viewRealm2).s>1.18)){
   if(a.eagle?.phoenix&&phoenix.visible(a.eagle))continue;
   if(show)stageFade=a.campFade||0;
   if(a.nightBoss&&a.kind!=='devi'){blackthorn.pose(a,dt);continue}
@@ -760,7 +775,8 @@ function characterPass(cast,dt,show=null){
   (typeof encounter!=='undefined'&&encounter?.tower||typeof film!=='undefined'&&film?.id===6)&&distance(horseState,player)<25&&locationOf(horseState,viewRealm2).s>.4
  ))drawParkedHorse(horseState);
  if(mode==='play'&&typeof chidaoba!=='undefined')chidaoba.animateCrowd();
- if(mode==='play'&&!player.bout){drawFleet();if(typeof satchel!=='undefined')satchel?.draw();drawLife(dt);if(typeof blackthorn!=='undefined')blackthorn.draw(dt);if(player?.spirit)drawThorns(player.spirit)}presentWorld('field');
+ if(mode==='play'&&!player.bout&&!(typeof caverns!=='undefined'&&caverns.deep())){drawFleet();if(typeof satchel!=='undefined')satchel?.draw();drawLife(dt);if(typeof blackthorn!=='undefined')blackthorn.draw(dt);if(player?.spirit)drawThorns(player.spirit)}presentWorld('field');
+ if(typeof caverns!=='undefined')caverns.overlay();
  if(mode==='play'&&typeof treasure!=='undefined'&&!concert&&!player.tavern&&!offshore&&!player.eagle)treasure.glow();
  if(mode==='play'&&typeof household!=='undefined')household.overlay();
  weather()
@@ -866,6 +882,8 @@ function paintWorld(dt){
   seaSmooth((p.x-2221)/67)*seaSmooth((p.s-1040)/67):0;
  const winterView=typeof blackthorn==='undefined'||combat||p.eagle?0:blackthorn.crownMix(p.x,p.s)*seaSmooth((916-p.s)/33);
  zoom+=nightView*1.02+winterView*1.79;
+ const ferryView=typeof kajiPass!=='undefined'&&kajiPass.hall(p)?seaSmooth((p.s-398)/7)*seaSmooth((414-p.s)/5)*seaSmooth((7-Math.abs(p.x-181))/4):0;
+ zoom+=ferryView*1.72;shoulder+=ferryView*.87;height+=ferryView*.64;
  const rideView=ridingCamera(p);
  if(p.dive){
   const side=seaSmooth(p.dive.time/.85)*(1-seaSmooth((p.dive.u-.66)/.34));
@@ -878,7 +896,7 @@ function paintWorld(dt){
   seaSmooth((kingPalace.S-p.s-8)/22)*seaSmooth((p.s-kingPalace.S+147)/54)*seaSmooth((cos(cameraYaw)-.43)/.5):0;
  let hz=.36+(.108*nightView+.182*winterView)*(1-near)+.161*gateView+.059*emeraldView+.205*courtView-surge*.067+shake*(rand()-.5)-(fieldHeight+.22*near)*F/(zoom*H);
  height+=(1.6+.58*riding-height)*near+rideView.rise*(1-near);
- hz+=rideView.pitch*(1-near);
+ hz+=(rideView.pitch+.07*ferryView)*(1-near);
  if(p.dive)hz-=.025*seaSmooth((p.dive.u-.84)/.16);
  if(igloo)hz=clamp(.41-fieldHeight*F/(Math.max(zoom,1)*H),.16,.68);
  if(cottage)hz=clamp(hz,.19,.61);
@@ -890,11 +908,18 @@ function paintWorld(dt){
  if(p.bathing){
   const u=seaSmooth(p.bathing.time/1.3);height+=1.04*u;zoom+=.59*u;hz-=.25*u;shoulder*=1-u;cameraYaw+=1.17*u
  }
+ if(p.farmView){
+  if(p.speed>.03||p.mounted||Math.abs(cameraYaw-husbandry.visit.heading)>.04||fieldHeight||z!==1)p.farmLeaving=true;
+  if(p.farmLeaving)p.farmView=Math.max(0,p.farmView-dt*1.36);
+  const k=seaSmooth(p.farmView);
+  height+=5.25*k;hz+=.06*k;zoom+=7.25*k
+ }
  if(p.wildlifeView){
   const f=fieldWildlife.view(p,dt),bird=wildlifeVisit===fieldWildlife.visits.pheasants;
   zoom+=(.2-zoom)*f;shoulder*=1-f;height+=((bird?.46:1.08)-height)*f;
   hz+=((bird?.395:wildlifeVisit===fieldWildlife.visits.tur?.744:.396)-hz)*f
  }
+ if(combat&&enemies[0]?.hound){zoom+=1.35;height+=.62;shoulder*=.62}
  frameWorld(p.x,p.s,cameraYaw,zoom,shoulder,height+ediseuHeight(p)-floorLevel(p.x,p.s),hz,.132+.868*shadeForest(p.s));
  const cast=frameCast;cast.length=0;cast.push(p);
  for(let i=0;i<enemies.length;i++)cast.push(enemies[i]);
@@ -1024,12 +1049,20 @@ function cameraBoom(p,heading,zoom,side,dt){
  }
  // At a cottage wall the old minimum boom put the lens beyond the plaster.
  const minimum=(typeof highroad!=="undefined"&&highroad.inside(p.x,p.s,.46)||inCottage(p,.45)||typeof snowVillage!=="undefined"&&snowVillage.inside(p,.4))?.145/Math.hypot(zoom,side):.16;
+ const mountain=p.s>810&&p.s<1040&&p.x<65&&p.x> -280;
  let stop=1;
  for(let i=1;i<=n;i++){
   let u=i/n,X=p.x+u*x,S=p.s+u*s;
-  if(cameraBlocked(X,S,kept)||floorLevel(X,S)>baseY+1.47){stop=Math.max(minimum,(i-1)/n);break}
+  if(cameraBlocked(X,S,kept)||floorLevel(X,S)>baseY+1.47){
+   let lo=(i-1)/n,hi=u;
+   if(mountain)for(let j=0;j<4;j++){
+    const t=(lo+hi)*.5,A=p.x+x*t,B=p.s+s*t;
+    if(cameraBlocked(A,B,kept)||floorLevel(A,B)>baseY+1.47)hi=t;else lo=t
+   }
+   stop=Math.max(minimum,lo);break
+  }
  }
- let ratio=p.cameraRatio=Math.min(stop,clamp((p.cameraRatio??1)+Math.max(.001,dt)*1.95,minimum,1));
+ let ratio=p.cameraRatio=Math.min(stop,clamp((p.cameraRatio??1)+Math.max(.001,dt)*(mountain?1.23:1.95),minimum,1));
  boomResult[0]=zoom*ratio;boomResult[1]=side*ratio;return boomResult
 }
 
@@ -1041,7 +1074,7 @@ function exposure(x,s){
  woodsMix=Math.max(.94*mireMix,indoor?0:shadeForest(s)*clamp(1-Math.abs(x-pathX(s))/193,0,1));
  coastMix=clamp(1-(x-shoreX(s))/65,0,1);
  roomMix=indoor?1:0;
- caveMix=player?.eagle?0:clamp((17-Math.abs(s-430))/5,0,1)*clamp((6-Math.abs(x-157))/2,0,1);
+ caveMix=player?.eagle?0:typeof caverns!=='undefined'?caverns.mix(x,s):clamp((17-Math.abs(s-430))/5,0,1)*clamp((6-Math.abs(x-157))/2,0,1);
  rainMix=(indoor?0:1-caveMix)*(globalThis.weatherManager?.rain||0);
  let light=[.84,1,1.17,1.32][opts.brightness]*(combat?1+.11*nightMix:1);
  let cinema=opts.cinema;

@@ -19,6 +19,7 @@ function eagleCry(){
 }
 const eagleFloor=(x,s)=>Math.max(seaY,floorLevel(x,s));
 function eagleGround(x,s){
+ if(typeof caverns!=='undefined'&&caverns.reserve(x,s))return false;
  if(x<worldEdge.minX+1||x>worldEdge.maxX-1||s<worldEdge.minS+1||s>worldEdge.maxS-1||
     polarPool(x,s)||(typeof wildlands!=='undefined'&&wildlands.wet(x,s))||palaceGround(x,s)||Math.abs(x-157)<8&&Math.abs(s-430)<23||mireDepth(x,s)>-1||
     !sector(x,s)&&Math.abs(x-riverX(s))<6.5&&crossings(s)>2.5)return false;
@@ -118,6 +119,7 @@ function wingTick(p,a,dt){
  b.height=b.y-eagleFloor(a.x,a.s)
 }
 function callEagle(p,firebird=false){
+ if(!p.eagle&&typeof caverns!=='undefined'&&caverns.at(p.x,p.s))return;
  const e=p.eagle;
  if(e){
   if(e.stage!=='soar'||e.rollT)return;

@@ -43,13 +43,23 @@ for(const file of files){
 for(const name of ['open','edi-backstory','edi-svaneti','rain','chain','cloth','door','hammer','paper','debris','keeper','rumble','shutters'])local('audio/guardian/'+name+'.mp3');
 for(const id of ['cough','escape'])local('audio/river/'+id+'.mp3');
 for(let i=0;i<107;i++)for(const lang of ['', 'ka/'])local('audio/river/'+lang+i+'.mp3');
+const crossing=vm.runInNewContext(read('river-voice.js')+';crossingVoice');
+assert.equal(crossing.length,2);
+assert.deepEqual(Object.keys(crossing[0]),Object.keys(crossing[1]));
+for(const [dub,set] of crossing.entries())for(const id of Object.keys(set)){
+ assert(set[id][0]>0&&set[id][1].length);
+ local('audio/river/'+(dub?'ka/':'')+'crossing-'+id+'.mp3')
+}
+const takes=vm.runInNewContext(read('guardian-voice.js')+';guardianTakes');
+for(const [dub,set] of takes.entries())for(const id of Object.keys(set))
+ local('audio/guardian/'+(dub?'ka/':'')+'take-'+id+'.mp3');
 const tracks=vm.runInNewContext(read('guardian-voice.js')+';guardianTracks');
 // Use the same dynamic coast chapter IDs as the live scene director.
 const speech=JSON.parse(read('guardian.js').match(/const newSpeech=new Set\((\[[0-9, ]+\])\)/)[1]);
 for(const id of Object.keys(tracks))if(+id<179||!speech.includes(+id))local('audio/guardian/'+id+'.mp3');
 for(const lang of ['', 'ka/']){
  for(const id of speech)local('audio/'+(id>=200?'river/':'guardian/')+lang+'coast-'+(id>=200?id-200:id)+'.mp3');
- for(const name of ['iron-118','iron-120','ravine-8','ravine-10','ravine-14'])local('audio/guardian/'+lang+name+'.mp3')
+ for(const name of ['iron-118','iron-120','iron-warning','ravine-8','ravine-10','ravine-14','warrant-11','warrant-12','warrant-36','warrant-168'])local('audio/guardian/'+lang+name+'.mp3')
 }
 for(const name of ['ridge-wind','ravine-hammer','ravine-chain'])local('audio/guardian/'+name+'.mp3');
 for(let n=0;n<=30;n++)for(const dir of ['audio/','audio/en/'])local(dir+n+'.mp3');
@@ -57,6 +67,8 @@ for(const n of ['royal','drums','megruli-nana-remix'])local('audio/'+n+'.mp3');
 for(const retired of ['reed','ossetian-tunes','guardian/coal','fx/mountain-air'])assert(!destinations.has('audio/'+retired+'.mp3'),'Retired track in offline build: '+retired);
 for(const surface of ['grass','stone','snow','forest','wood','water','gravel'])
  for(let i=0;i<5;i++)local('audio/fx/hp-'+surface+i+'.mp3');
+for(const [prefix,count] of [['ediseu-whistle-',6],['horse-neigh-',6],['horse-snort-',2]])
+ for(let i=1;i<=count;i++)local('audio/fx/'+prefix+i+'.mp3');
 for(const name of 'axle bear-chuff bear-growl bear-grumble bear-pleased bray breath bridle cat-meow0 cat-meow1 cat-purr caw0 caw1 chirrup fish-splash gallop giggle hearth hoof huff0 huff1 neigh oar0 oar1 oar2 paddle0 paddle1 peep pub saddle snort stream surf tack treasure urge whistle wings'.split(' '))local('audio/fx/'+name+'.mp3');
 for(const name of 'Blacksmith Boatwoman Dali Fisherman Herbalist Huntress Merchant Palace-Guard Priestess Shepherd Stablehand'.split(' '))local('citizens/'+name+'.glb');
 for(const n of ['Onyx','Tusheti'])local(n+'.glb');

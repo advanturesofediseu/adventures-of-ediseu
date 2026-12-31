@@ -109,18 +109,18 @@ const amiraniStage=(()=>{
   const {i,u}=a,t=a.total,opening=i===0,village=i>=1&&i<=3,judgment=i>=4&&i<=8,
    seat=opening||i>=9?1:i===8?ramp(.29,.94,u):0,
    bow=i===3?ramp(0,.36,u):0,walk=i===2?sin(pi*u)**.5:0,phase=6*pi*u,
-   speech=[5,7,11,13,165,166,168].includes(i)?a.mouth:0;
+   speech=[5,7,165,166].includes(i)?a.mouth:0;
   const {fixed,hip,chest,neck,lids,jaw,hair,hem,iron,root,sides}=m;
   const breathing=sin(2.46*t+.35*sin(t*.93)),wind=sin(t*3.71)+.41*cos(t*6.11);
   const effort=sin(pi*u)**2;
   const pull=opening?ramp(.16,.39,u)*(1-ramp(.42,.68,u)):i===165?sin(pi*u):
-   i===9?.48*effort:i===11||i===13||i===166?.39*effort:0;
+   i===9?.48*effort:i===166?.39*effort:0;
   let recoil=0,rattle=0;
   if(i===9)for(let n=0;n<3;n++){
    const age=(u*3.8-.57-n)*a.duration/3.8;
    if(age>=0){recoil+=Math.exp(-age*3.6)*sin(10*age);rattle+=Math.exp(-age*3.1)*sin(25*age)}
   }
-  const accent=sin(pi*u),answer=i===7||i===13?accent:0;
+  const accent=sin(pi*u),answer=i===7?accent:0;
   const look=opening?-.41+.65*ramp(.19,.86,u):village?-.17:judgment?[-.45,-.36,.57,.51,.17][i-4]*ramp(0,.56,u):i===9?.21*cos(u*3*pi):-.38;
   const lift=opening?.37-.53*ramp(.19,.81,u):village?.19+.17*bow:judgment?-.05+.29*seat:i===9?.28-.12*u:.18;
   const move=i===2?u:i===3?1:0;
@@ -250,6 +250,27 @@ const brotherStage=(()=>{
    upper.rotation.set(ride?-1.15:k*(s>0?-1.47:.064)-.415*stride,0,ride?s*.49:0,'ZXY');
    lower.rotation.x=ride?1.22:k*(s>0?1.48:1.62)+.41*Math.max(0,stride);
    foot.rotation.x=ride?.1:-upper.rotation.x-lower.rotation.x+(s<0?1.37*k:0)
+   if(a.restrained){
+    arm.rotation.set(.4,0,-s*.25);
+    elbow.rotation.set(.8,-s*.55,-s*.55)
+   }else if(a.captive){
+    arm.rotation.set(-.14,0,s*1.88);elbow.rotation.set(-.08,0,s*.29);
+    wrist.rotation.set(.32,.15*s,.16*s);
+    upper.rotation.x=s>0?-.21:.045;lower.rotation.x=s>0?.51:.24;
+    foot.rotation.x=.44;
+   }else if(a.escape){
+    const {air,stride:elapsed}=a.escape;
+    const lift=clamp(air/.34,0,1),phase=elapsed*3.7*pi;
+    const swing=s*sin(phase);
+    b.Root.position.y=.058*sin(phase)**2*(1-lift);
+    b.Cape.rotation.x=.37+.077*cos(phase)+.4*lift;
+    b.Chest.rotation.y=.165*sin(phase)*(1-lift);
+    arm.rotation.set((.24+.95*swing)*(1-lift)-.31*lift,0,s*(1.14*lift-.17));
+    elbow.rotation.x=-1.23+.81*lift;
+    upper.rotation.x=(-.32-.83*swing)*(1-lift)+(s<0?-1.22:.16)*lift;
+    lower.rotation.x=(.44+.91*Math.max(0,s*cos(phase)))*(1-lift)+1.18*lift;
+    foot.rotation.x=-(upper.rotation.x+lower.rotation.x)*.67+.37*lift
+   }
   }
   if(k){
    m.root.updateMatrixWorld(true);

@@ -1,6 +1,7 @@
 // Triangle rasterizer shared by the entire campaign, including browsers without GPU acceleration.
 // Camera basis uses the simulation's +s = -Z convention. Depth is reciprocal camera distance.
-let surfaceRelief=0,meadowWind=false;
+let innSurface=0,innFlicker=1,surfaceRelief=0,meadowWind=false;
+let valleyAir=0,valleyScenery=false,valleyCrag=false;
 let mapW,mapH,mapData,mapRepeat,desertScenery,marketShade,marketSun,marketStrength,craftSurface;
 let verts=new Float32Array(0),matRead,ambientR,ambientG,ambientB,gloss,alphaCut,litActor;
 
@@ -70,17 +71,22 @@ function drawGeometry(object,actor,hurt){
  surfaceRelief=info.source==='quarry'?.29:info.source==='rubbleWall'?.25:info.source==='oakRelief'?.18:0;
  meadowWind=info.source==='bladeBed';
  desertScenery=!actor&&m[12]>304&&m[12]<944&&m[14]< -1040;
+ valleyScenery=valleyAir>0&&!actor&&!filmSet&&m[12]>2221&&m[12]<2860&&m[14]>-1040&&m[14]<48;
+ valleyCrag=info.source==='valleyRock'&&m[12]>2221&&m[14]>-1040;
  craftSurface=mapRepeat&&info.source.startsWith('oasis');
  vistaPass=info.source==='vista';vistaFade=object.userData.blend||0;
  const aoEnabled=typeof opts==='undefined'||opts.ao!==false;
- const ao=aoEnabled&&attrs.occlusion?.array;
+ const ao=aoEnabled&&attrs.occlusion?.array,dye=attrs.dye?.array;
  litActor=actor;gloss=info.shine;mountainPass=info.source==='mountain';landPass=mountainPass||info.source==='ground'||typeof info.source==='string'&&info.source.startsWith('atoll');waterPass=info.source==='torrent'?7:info.spring?6:info.source==='current'?5:info.source==='polarWater'?4:info.source==='ocean'?1:info.source==='falling'?2:info.source==='mire'?3:0;cull=enclosed.has(object.name);
  let tint=info.tint,k=actor?.974:info.source==='ground'||mountainPass?1:.93;
  k*=cpuExposure;
  ambientR=(tint>>16)/255*k*(1-darkness*(actor?.24:.45)+hurt*.92);
  ambientG=(tint>>8&255)/255*k*(1-darkness*(actor?.136:.29));
  ambientB=(tint&255)/255*k*(1.02+darkness*(actor?.1:.013));
- const env=globalThis.weatherManager,dir=env?.light;
+ innSurface=cam?.pub?(info.source==='innGlass'?2:info.source==='innFloor'?3:
+  info.pubFlame?4:1):0;
+ if(innSurface)innFlicker=1+.092*sin(now*8)+.056*sin(now*13);
+ const env=innSurface?null:globalThis.weatherManager,dir=env?.light;
  marketShade=(actor||mountainPass||craftSurface)&&Math.abs(viewX-724)<274&&Math.abs(viewS-1580)<490?
   globalThis.desertVillage?.shadowTile:null;
  marketSun=env?.keyPower??1;
@@ -98,6 +104,7 @@ function drawGeometry(object,actor,hurt){
  // Transform lighting directions once for each draw, including nonuniform scales.
  const clothWind=info.windCloth&&env&&Math.abs(offsetX)<34&&Math.abs(offsetS)<34?env.windStrength:0;
  const ax=m[0]*sx,ay=m[1]*sx,az=m[2]*sx,bx=m[4]*sy,by=m[5]*sy,bz=m[6]*sy,cx=m[8]*sz,cy=m[9]*sz,cz=m[10]*sz;
+ const quarry=info.source==='quarry'&&m[12]===0&&m[14]===0;
  const half=gloss>.4&&actor?1/Math.sqrt(2+1.252*V+.72*U):0;
  let left=0,right=0,front=0,top=0,bottom=0;
  for(let n=0,a=0,d=0;n<count;n++,a+=3,d+=7){
@@ -106,6 +113,10 @@ function drawGeometry(object,actor,hurt){
  if(clothWind&&y>.45){
   const gust=Math.sin(now*2.47+(X+viewX)*.39+(S+viewS)*.28)+.41*Math.cos(now*4.18-(S+viewS)*.71);
   const sway=gust*clothWind*seaSmooth((y-.45)/1.55)*(.12+.054*Math.cos(x*3));
+  X+=env.windDirection.x*sway;S+=env.windDirection.s*sway
+ }
+ if(info.crop&&env?.windDirection){
+  const sway=.072*(1-uv[2*n+1])*(env.windStrength||0)*sin(now*2.47+(X+viewX)*.39+(S+viewS)*.28);
   X+=env.windDirection.x*sway;S+=env.windDirection.s*sway
  }
  if(meadowWind&&env?.windDirection&&y>.025){
@@ -119,6 +130,12 @@ function drawGeometry(object,actor,hurt){
  let side=X*U-S*V,dist=X*V+S*U;
  let inv=1/Math.max(.14,dist),px=W*.5+F*side*inv;
  b[d]=px;b[d+1]=cam.hz+F*Y*inv;b[d+2]=inv;b[d+3]=uv[2*n]*w*inv;b[d+4]=uv[2*n+1]*h*inv;b[d+6]=dist;
+ // Baked plates have world-space vertices. Do not stretch the
+ // cylindrical cap UVs over a five-metre vertical fracture.
+ if(quarry){
+  b[d+3]=(x*.161-z*.109+y*.023)*w*inv;
+  b[d+4]=(y*-.191+z*.093+x*.061)*h*inv
+ }
  if(b[d+1]<0)top++;if(b[d+1]>H)bottom++;if(px<0)left++;if(px>=W)right++;if(dist>.14)front++;
  if(info.source==='ground'||mountainPass){b[d+5]=dir?.79+.37*env.keyPower*(dir[0]*normal[a]+dir[1]*normal[a+1]+dir[2]*normal[a+2]):.83-.4*normal[a]+.23*normal[a+2]+.16*normal[a+1];if(ao)b[d+5]*=1-ao[n];continue}
  x=normal[a];y=normal[a+1];z=normal[a+2];
@@ -138,12 +155,18 @@ function drawGeometry(object,actor,hurt){
   const ndh=clamp((facing+sun)/Math.sqrt(Math.max(.001,2+2*eyeSun)),0,1);
   value+=(.04+.96*(1-facing)**5)*.53+marketSun*(info.coat===2?.68:.46)*ndh**72
  }
+ if(valleyCrag){
+  const fold=sin(.084*(X+viewX)-.103*(S+viewS))+cos(.17*(S+viewS)+.13*(X+viewX));
+  value*=.85+.12*fold+.13*Math.max(0,sun)
+ }
  if(info.cut)value=.79+.29*Math.abs(sun);
  if(meadowWind)value=(.75+.32*Math.abs(sun))*(.56+.62*seaSmooth(y/.21));
  if(info.source==='solar')value=1.25;
  if(info.source==='oasisCloth')value+=.19*Math.max(0,-sun);
  if(craftSurface)value*=1.04;
+ if(innSurface)value=.81+.19*ny+.13*Math.abs(nx);
  if(ao)value*=1-ao[n];
+ if(dye)value*=1+.3*dye[a]+.6*dye[a+1]+.1*dye[a+2];
  b[d+5]=value
  }
  if(top===count||bottom===count||left===count||right===count||!front)return;
@@ -205,6 +228,13 @@ function rasterTri(b,i,j,k){
  }
  let idx=tw===1?0:(ty|0)*tw+(tx|0),c=data[idx];
  let r=c&255,g=c>>8&255,bl=c>>16&255;
+ if(valleyCrag&&d>45){
+  // Average the fine grain out of high-frequency limestone at a distance.
+  const fade=seaSmooth((d-45)/114)*.87;
+  const layer=mapData[((tx*.13)&511)+(((ty*.09)&511)<<9)]&255;
+  const stone=143+.26*(layer-143);
+  r+=(stone-r)*fade;g+=(stone-2-g)*fade;bl+=(stone-6-bl)*fade
+ }
  if(waterPass===7&&c>>>24<83)continue;
  if(alphaCut&&(r+g+bl>594&&Math.min(r,g,bl)>154||!(c>>>31)))continue;
  // The slopes carry their own rock, snow, aerial perspective and light.
@@ -272,6 +302,12 @@ function rasterTri(b,i,j,k){
     }
     glow*=150+78*w+50*ripple;r+=glow;g+=.48*glow;bl+=.14*glow
    }
+  }else if(X>1610&&X<2050&&S>765&&S<1040){
+   const flow=X-1.25*now+1.1*sin(.48*S+.11*X)+.6*sin(.85*X+.31*S);
+   const chop=sin(3.6*flow+.5*S+cos(1.3*S))+.61*cos(6.8*flow-2.1*S-.8*now);
+   const wake=sin(.62*X+1.7*S-.85*now+.8*chop);
+   const shine=56*(.16+.55*edge+.15*wake+.1*chop)+73*seaSmooth((chop+.32*wake-1.27)/.63)+12*sin(.16*X-S*.14);
+   r=30+shine;g=79+shine;bl=84+shine
   }else if(X>1100){r=9+13*edge+k;g=49+55*edge+k;bl=98+57*edge+k}
   else{r=40+49*edge+k;g=114+42*edge+k;bl=155+22*edge+k}
  }else if(waterPass===3){
@@ -306,7 +342,7 @@ function rasterTri(b,i,j,k){
   const detail=clamp(1-d/125,0,1),broad=clamp(1-d/495,0,1);
   const cell=(X*42&511)+((S*68.25&511)<<9);
   const grass=textures.grass[cell],soil=textures.mud[cell];
-  const slate=textures.slate[((X*53+Y*18)&511)+(((Y*45-S*40)&511)<<9)];
+  const slate=textures.slate[((X*53+Y*18+S*19)&511)+(((Y*45-S*40)&511)<<9)];
   const grit=((soil&255)-100)*detail,patch=((textures.mud[(X*7&511)+((S*11.4&511)<<9)]&255)-100)*broad;
   const frost=clamp(cover+(patch*.0038+grit*.0014)*cover*(1-cover)*4,0,1);
   const exposed=clamp(stone+(patch*.002+grit*.001)*stone*(1-stone)*4,0,1)*(1-trail*.8);
@@ -315,6 +351,14 @@ function rasterTri(b,i,j,k){
   r=(tint*(79+((grass&255)*.87-79)*detail)+shade*(102+grit)+exposed*(91+((slate&255)-97)*.61*broad))*(1-frost)+(196+grain)*frost;
   g=(tint*(93+((grass>>8&255)*.87-93)*detail)+shade*(81+grit)+exposed*(101+((slate>>8&255)-100)*.61*broad))*(1-frost)+(215+grain)*frost;
   bl=(tint*(58+((grass>>16&255)*.87-58)*detail)+shade*(63+grit)+exposed*(111+((slate>>16&255)-104)*.61*broad))*(1-frost)+(231+grain)*frost;
+  if(X<415&&(S>636||S< -46)&&exposed>.04&&d<245){
+   const seam=Y+.147*X+.069*S+patch*.01;
+   const face=textures.slate[((X*34-S*26)&511)+(((-seam*48)&511)<<9)];
+   const fissure=Math.max(0,sin(seam*1.14)-.68);
+   const earth=exposed*(1-frost)*seaSmooth((245-d)/174);
+   const striation=earth*(.36*((face&255)-99)+patch*.21-40*fissure);
+   r+=striation+earth*7;g+=striation;bl+=striation-earth*6
+  }
   if(X>943&&X<1582&&S>-48&&S<1040&&typeof riverfolk!=='undefined'){
    const edge=seaSmooth(Math.min(X-943,1582-X,S+48,1040-S)/40)*(1-.7*exposed);
    const lane=1-seaSmooth((Math.abs(S-512-riverfolk.trail(X-1220))+Math.max(0,X-1205)+.006*patch-1.56)/1.84);
@@ -336,6 +380,16 @@ function rasterTri(b,i,j,k){
    r+=edge*(50+81*mix+grit*.2+path*(98-81*mix)-r);
    g+=edge*(73+67*mix+grit*.2+path*(44-67*mix)-g);
    bl+=edge*(33+31*mix+grit*.2+path*(45-31*mix)-bl)
+  }
+  if(X>1360&&X<2050&&S>540&&S<1040){
+   const w=.84*seaSmooth(Math.min(X-1360,2050-X,S-540,1040-S)/58)*(1-frost)*(1-trail);
+   const seam=Y+.092*X+.073*S+.0053*patch+sin(.074*X+.047*S);
+   const strata=8*cos(.89*seam)-22*seaSmooth((sin(1.31*seam+.52*sin(.4*seam))-.51)/.42)+.32*patch+.61*((slate&255)-99)*broad;
+   const field=seaSmooth((.7+.32*sin(.027*X+.061*S)+.21*cos(.058*X-.015*S)+.004*patch)/1.45);
+   const fleck=.13*grit+.23*((grass&255)-87)*detail;
+   r+=w*((1-exposed)*(33+90*field+fleck)+exposed*(105+strata)-r);
+   g+=w*((1-exposed)*(64+71*field+fleck)+exposed*(101+strata)-g);
+   bl+=w*((1-exposed)*(29+27*field+fleck)+exposed*(92+strata)-bl)
   }
   if(X>1582&&X<2221&&S>1040&&S<2128){
    const edge=seaSmooth(Math.min(X-1582,2221-X,S-1040,2128-S)/32);
@@ -387,7 +441,9 @@ function rasterTri(b,i,j,k){
   }
   if(X>2221&&X<2860&&S> -48&&S<1040){
    const edge=seaSmooth(Math.min(X-2221,2860-X,S+48,1040-S)/38);
-   const field=seaSmooth(.48+.28*(sin(X*.066+S*.049)+.59*cos(S*.14-X*.037)+patch*.013));
+   const swath=textures.meadow4?.data[((X*9.73-S*4.61)&511)+(((S*9.73+X*4.61)&511)<<9)];
+   const field=seaSmooth(.48+.28*(sin(X*.066+S*.049)+.59*cos(S*.14-X*.037)+patch*.013)+
+    (swath?seaSmooth((d-6)/28)*((swath&255)-96)*.002:0));
    const bare=Math.max(exposed,1-seaSmooth((Y-.0045*(S-524)-9.7)/1.64));
    const turf=textures.meadow4?.data,face=textures.valleyRock?.data;
    const tuft=turf?.[((X*199)&511)+(((S*199)&511)<<9)]||0;
@@ -509,6 +565,23 @@ else if((litActor||mapRepeat&&tw===512&&d<19)&&tw!==1){
  bl=(bl*(1-px)+(m>>16&255)*px)*(1-py)+((a>>16&255)*(1-px)+(e>>16&255)*px)*py;
  }
  let shade=seaSurface||waterPass===3?1.07:l+q*la+t*lb;
+ if(innSurface){
+  let R=r*ambientR,G=g*ambientG,B=bl*ambientB;
+  if(innSurface>1){
+   const l=innSurface===3?1.14:innSurface===2?1.37:1.46;
+   R*=l;G*=l;B*=l
+  }else{
+   const side=(col-W*.5)*d/F,x=viewX+d*V+side*U,z=-viewS-d*U+side*V,y=cam.y+(cam.hz-h)*d/F;
+   const u=Math.abs(x),fire=innFlicker/(1+.58*((x+7.05)**2+(y-.74)**2+(z-.62)**2));
+   const glow=2.5*fire+1.69/(1+.88*((u-1.46)**2+(y-1.59)**2+(z+2.73)**2))+
+    1.37/(1+.87*((u-3.94)**2+(y-1.85)**2+(Math.abs(z-.43)-2.04)**2));
+   const daylight=(x>0?2.52:1.21)/(1+.46*((u-8.08)**2+(y-2)**2+(Math.abs(z+.49)-2.72)**2));
+   R=R*shade*((litActor?.545:.415)+.89*glow+.793*daylight)+13*glow*glow;
+   G=G*shade*((litActor?.53:.38)+.554*glow+.696*daylight)+4.6*glow*glow;
+   B=B*shade*((litActor?.54:.37)+.294*glow+.56*daylight)+1.27*glow*glow
+  }
+  depth[n]=iz;pixels[n]=0xff000000|clamp(R,0,255)|clamp(G,0,255)<<8|clamp(B,0,255)<<16;continue
+ }
  if(surfaceRelief&&d<22){
   const slope=(data[idx+1]>>>24)-(data[idx+tw]>>>24);
   shade*=1+clamp(slope*.007,-.7,.7)*surfaceRelief*(1-d/22)
@@ -543,6 +616,15 @@ else if((litActor||mapRepeat&&tw===512&&d<19)&&tw!==1){
   const candle=(.93+.07*sin(now*9))/(1+(x*x+z*z+y*y)*2.84);
   r=r*(.73+1.46*candle)+42*candle;g=g*(.71+1.06*candle)+23*candle;bl=bl*(.75+.45*candle)+6*candle;
  }
+ if(filmSet===6){
+  const side=(col-W*.5)*d/F,x=viewX+d*V+side*U,z=viewS+d*U-side*V,y=cam.y+(cam.hz-h)*d/F;
+  const heat=(1+.071*sin(now*12))/(1+.44*((Math.abs(x)-4.83)**2+(y-.76)**2+(z-1.7)**2));
+  const shaft=Math.exp(-.09*(x*x+z*z))*(litActor?32:16),f=clamp((d-8)*.023,0,.82);
+  const R=(r*ambientR*shade*.48+7+heat*136+shaft*.81)*(1-f)+16*f;
+  const G=(g*ambientG*shade*.61+12+heat*49+shaft*.88)*(1-f)+28*f;
+  const B=(bl*ambientB*shade*.77+18+heat*15+shaft*.94)*(1-f)+39*f;
+  depth[n]=iz;pixels[n]=0xff000000|clamp(R,0,255)|clamp(G,0,255)<<8|clamp(B,0,255)<<16;continue
+ }
  if(filmSet===5){
   const side=(col-W*.5)*d/F,z=3-(viewS+d*U-side*V);
   const dx=viewX+d*V+side*U+.23*z,dy=cam.y+(cam.hz-h)*d/F-1.96+.39*z;
@@ -564,7 +646,10 @@ else if((litActor||mapRepeat&&tw===512&&d<19)&&tw!==1){
   }
  }
  let rgb=clamp(r*ambientR*shade,0,255)|clamp(g*ambientG*shade,0,255)<<8|clamp(bl*ambientB*shade,0,255)<<16;
- if(stageFade&&((col*37+h*53)&127)<stageFade*128)continue;
+ if(stageFade){
+  const mask=(col*37+h*53)&127;
+  if(stageFade>0?mask<stageFade*128:mask>=(1+stageFade)*128)continue
+ }
  let fade=0,fog=hazeLUT[Math.min(2047,d*12|0)];
  if(desertScenery&&d>111){
   const radius=d*Math.hypot(1,(col-W*.5)/F);
@@ -574,12 +659,12 @@ else if((litActor||mapRepeat&&tw===512&&d<19)&&tw!==1){
   const side=(col-W*.5)/F,radius=d*Math.sqrt(1+side*side);
   fog=vistaFog[Math.min(1500,radius|0)];fade=vistaFade
  }
- if(landPass||seaSurface){
+ if(landPass||seaSurface||valleyScenery){
   const side=(col-W*.5)/F,radius=d*Math.sqrt(1+side*side);
   fog=landFog[Math.min(1500,radius|0)];
   if(mountainPass&&radius>1070&&h<cam.hz)fade=seaSmooth((radius-1070)/420);
   if(seaSurface){
-   fog=Math.min(199,Math.max(25,radius*.72+darkness*72));
+   fog=Math.min(199,Math.max(14,radius*.49+darkness*46));
    if(radius>280)fog+=(255-fog)*seaSmooth((radius-280)/900)
   }
  }
@@ -591,13 +676,13 @@ else if((litActor||mapRepeat&&tw===512&&d<19)&&tw!==1){
  }
  if(snowVeil&&d>3){
   const high=(cam.hz-h)/F,low=1-seaSmooth((high*d+.15)/15);
-  const range=(low*84+171)*seaSmooth((d-3)/185)+56*seaSmooth((d-82)/320);
+  const range=(low*78+171)*seaSmooth((d-4)/242)+56*seaSmooth((d-82)/320);
   fog+=snowVeil*(Math.min(255,range)-fog);
   if(mountainPass&&d>195)fade=Math.max(fade,.86*snowVeil*seaSmooth((d-195)/415)*seaSmooth((high-.04)/.145))
  }
  if(palaceMist&&d>4){
   const layer=seaSmooth((51-cam.y-(cam.hz-h)*d/F)/31)*seaSmooth(d/20);
-  fog+=(255-fog)*Math.max(layer*.92,.93*seaSmooth((d-79)/141))*palaceMist
+  fog+=(255-fog)*Math.max(layer*.64,.93*seaSmooth((d-79)/141))*palaceMist
  }
  if(mireMix&&d>4.8)fog+=(255-fog)*mireMix*mireHaze[Math.min(511,(d-4.8)*8|0)];
  depth[n]=iz;
@@ -606,7 +691,31 @@ else if((litActor||mapRepeat&&tw===512&&d<19)&&tw!==1){
   rgb=(((rgb&255)*(1-f)+(hue&255)*f)|0)|(((rgb>>8&255)*(1-f)+(hue>>8&255)*f)<<8)|(((rgb>>16&255)*(1-f)+(hue>>16&255)*f)<<16);
   fog=0
  }
- const result=mixColor(rgb,fog|0);
+ let result=mixColor(rgb,fog|0);
+ if(typeof caverns!=='undefined'&&caveMix>.01&&player){
+  const lateral=(col-W*.5)*d/F,x=viewX+d*V+lateral*U,s=viewS+d*U-lateral*V;
+  const high=cam.y+(cam.hz-h)*d/F-15;
+  const ferry=s<414&&s>386&&x>165&&x<198;
+  const beamX=ferry?181:viewX>239?252:viewX>207?225:viewS>452?191:189;
+  const beamS=ferry?402:viewX>239?449:viewX>207?(viewS<413?396:467):viewS>452?474:432;
+  const a=x-beamX-.32*high,b=s-beamS-.09*high;
+  const light=1/(1+.009*(a*a+b*b)),mist=Math.min(.76,Math.max(0,d-4)*.012);
+  const cold=(viewX>212&&viewX<235&&Math.abs(viewS-430)<8?.12:.31)+light*.67+(litActor?.44:0);
+  const fire=player.freshWater?0:1/(1+.38*((x-player.x)**2+(s-player.s)**2)+.25*(high-1.6)**2);
+  const f=caveMix*clamp(Math.max((x-159)/5,(19-Math.abs(s-430))/6),.15,1);
+  const glow=mist*(38+80*light)+light*light*clamp(high*8,0,110),k=f*(1-mist);
+  const r=Math.min(255,(result&255)*(1-f)+(rgb&255)*k*(cold*.8+fire*1.45)+glow*f*.52);
+  const g=Math.min(255,(result>>8&255)*(1-f)+(rgb>>8&255)*k*(cold+fire*.63)+glow*f);
+  const blue=Math.min(255,(result>>16&255)*(1-f)+(rgb>>16&255)*k*(cold+fire*.28)+glow*f*.93);
+  if(ferry){
+   const lateral=Math.abs(x-181)-8,depth=Math.min(Math.abs(s-397.9),Math.abs(s-390.45));
+   const intensity=1/(1+.34*lateral*lateral+.42*depth*depth+.55*(high-2.1)**2);
+   const orange=x>181,torch=intensity*(.14+((rgb&255)+(rgb>>8&255))/240);
+   const silver=litActor?0:Math.min(1,Math.max(0,high-2))*(light**5)*54;
+   result=0xff000000|Math.min(255,r+(orange?163:13)*torch+silver*.53)|
+    Math.min(255,g+(orange?67:115)*torch+silver*.89)<<8|Math.min(255,blue+(orange?17:130)*torch+silver)<<16
+  }else result=0xff000000|r|g<<8|blue<<16
+ }
  if(fade){
   const bg=pixels[n],k=1-fade;
   pixels[n]=0xff000000|((bg&255)*fade+(result&255)*k)|(((bg>>8&255)*fade+(result>>8&255)*k)<<8)|(((bg>>16&255)*fade+(result>>16&255)*k)<<16)
@@ -622,13 +731,14 @@ function setHaze(hero=false){
  palaceMist=typeof kingPalace==='undefined'||hero||roomMix?0:kingPalace.weather(viewX,viewS);
  const hollow=typeof viewX!=='undefined'&&typeof viewS!=='undefined'&&Math.abs(viewX-1220)<176&&Math.abs(viewS-512)<176?
   1-seaSmooth((Math.hypot(viewX-1220,viewS-512)-56)/120):0;
- const valley=!hero&&viewX>2221&&viewS<1040?seaSmooth((viewX-2221)/141)*seaSmooth((1040-viewS)/100):0;
- const i=+hero,fog=(globalThis.weatherManager?.fogDensity||0)+.0084*hollow+.00131*valley,key=Math.round(darkness*500)+Math.round(fog*5000)*1000;
+ valleyAir=hero?0:seaSmooth(Math.min(viewX-2180,2896-viewX,1040-viewS,viewS+88)/85);
+ const i=+hero,fog=(globalThis.weatherManager?.fogDensity||0)+.004*hollow;
+ const key=Math.round(darkness*500)+Math.round(fog*5000)*1000+Math.round(valleyAir*128)*1000000;
  if(!hero&&fogKeys[0]!==key)for(let d=0;d<=1500;d++){
-  vistaFog[d]=255*(1-Math.exp(-d*(.00079+darkness*.005+fog))*(1-seaSmooth((d-1120)/370)));
-  landFog[d]=255*(1-Math.exp(-d*(.00105+darkness*.0048+fog))*(1-seaSmooth((d-1070)/420)));
+  vistaFog[d]=255*(1-Math.exp(-d*(.00051+darkness*.0032+fog))*(1-seaSmooth((d-1120)/370)));
+  landFog[d]=255*(1-Math.exp(-d*(.00066+darkness*.0031+fog-valleyAir*(.00018+.001*darkness)))*(1-seaSmooth((d-1070)/420)));
  }
  if(fogKeys[i]===key){hazeLUT.set(fogTables[i]);return}
- for(let j=0;j<hazeLUT.length;j++)hazeLUT[j]=256*(1-Math.exp(-Math.max(0,j/12-(hero?8:3.5))*(fog+(hero?.004+darkness*.018:.003+darkness*.028))))|0
+ for(let j=0;j<hazeLUT.length;j++)hazeLUT[j]=256*(1-Math.exp(-Math.max(0,j/12-(hero?8:3.5))*(fog+(hero?.0024+darkness*.012:.0018+darkness*.016))))|0
  fogTables[i].set(hazeLUT);fogKeys[i]=key
 }

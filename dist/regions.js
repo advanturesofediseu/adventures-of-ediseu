@@ -216,6 +216,7 @@ function markMire(c,full,p){
  c.fillStyle='#73aa78a1';c.fill()
 }
 function regionName(x,s){
+ if(typeof caverns!=='undefined'&&caverns.at(x,s))return caverns.label(x,s);
  const a=isleAt(x,s);
  if(a&&reef(a,x,s)>=0)return L(a.en,a.ka);
  const n=sector(x,s);
@@ -697,6 +698,7 @@ function makeCanyon(){
  putStructure(falls,0,0,0,0,0);structures.at(-1).x=riverX(370)+10;structures.at(-1).s=370;structures.at(-1).r=25;
 
  for(let side of [-1,1])for(let s=344;s<450;s+=27)gorgeWall(side,s,s+27);
+ if(typeof caverns!=='undefined'){caverns.build();return}
  // Walkable cave along the eastern rim. Fully modeled roof, sidewalls and formations.
  let g=joint(null,'Whispering limestone cave');
  let base=altitude(157,430);
@@ -1001,7 +1003,34 @@ function ladderTick(p,q,dt){
   bootStep(p,1);checkpoint()
  }
 }
+// Group small strand details by reach. These share the same beach mask
+// as the forest margin, with no blockers inside the rideable sand.
+function buildStrand(){
+ const shell=paint(0xe4d6ba),sedge=fieldMaterial('bladeBed',0xccbd79);
+ for(const S of [-13,12,182,207,393,421,444,481,515,563,601,624]){
+  const x=shoreX(S),g=joint(null,'Strand line');
+  for(let i=0;i<22;i++){
+   const s=S+7*sin(i*3.41+S),X=shoreX(s)+3.4+2.1*sin(i*7.67);
+   const h=altitude(X,s),r=.041+.053*sin(i*19)**2;
+   oval3(g,'Shell',i%3?shell:rockFace,X-x,h+.014,S-s,1.4*r,.47*r,r,6,3)
+  }
+  const log=11+2*cos(S);
+  const root=[log,altitude(x+log,S)+.08,0];
+  for(const [dx,dz,r] of [[.81,2,.17],[-.52,-1.42,.14],[1.11,1,.071],[-.29,.38,.05]]){
+   rod(g,'Driftwood',bark3,root,[log+dx,altitude(x+log+dx,S-dz)+.15,dz],r,r*.55,6)
+  }
+  for(let j=-3;j<=3;j++){
+   const s=S+j*2.35,X=shoreX(s)+strandWidth(s)-2.3+1.8*cos(3*j+S),y=altitude(X,s);
+   for(let i=0;i<7;i++){
+    const a=i*2.4,h=.37+.19*cos(2*i);
+    grid(g,'Sea oats',sedge,1,2,(u,v)=>[X-x+(.045*u+.34*v*v)*cos(a),y-.07+h*v,S-s+.31*v*v*sin(a)+u*.034])
+   }
+  }
+  putStructure(g,x,S,0,0,31);structures.at(-1).smallDetail=true;
+ }
+}
 function makeCoast(){
+ buildStrand();
  if(typeof woodYard!=='undefined')woodYard.build();
  buildMosini();
  let s=343,x=shoreX(s)+4,g=joint(null,'Fishing jetty');
@@ -1119,6 +1148,7 @@ function desertRange(o,soft){
 function renderStructures(indoor=false){
  if(!indoor)drawMire();
  if(!indoor&&typeof kingPalace!=='undefined')kingPalace.draw();
+ if(!indoor&&typeof husbandry!=='undefined')husbandry.draw();
  if(!indoor&&typeof highroad!=='undefined')highroad.draw();
  if(!indoor&&typeof chidaoba!=='undefined')chidaoba.draw();
  if(!indoor&&typeof emerald!=='undefined')emerald.draw();
@@ -1132,6 +1162,7 @@ function renderStructures(indoor=false){
  const distance2=(o.x-viewX)**2+(o.s-viewS)**2;
  // Conservative outer corner of the existing view wedge. Skip camera
  // transforms entirely for the other sectors, even on ultrawide screens.
+ if(o.smallDetail&&distance2>(soft?44:75)**2)continue;
  if(distance2>(o.desert?o.r+range:corner*(o.r+range)+o.r)**2)continue;
  if(indoor&&!o.palace&&o.g.name!=='Gonio Royal Palace · interior'&&(U>-.2||viewS>140||Math.abs(viewX+332)>8))continue;
  if(!indoor&&o.outline&&(viewX-o.x)**2+(viewS-o.s)**2>=buildingRange(soft)**2)continue;
@@ -1154,13 +1185,26 @@ function renderStructures(indoor=false){
 }
 // Continuous ridges with several octave ridged relief, independent of the playable ground.
 function massif(x,s){
- let edge=Math.max((Math.abs(x+55)-380)/420,(Math.abs(s-336)-395)/495,0);
- let ridges=1-Math.abs(sin(x*.0064+s*.0048+.36*sin(x*.014-s*.018)));
- let detail=.58+.28*sin(x*.012-s*.018)+.14*cos(s*.024+x*.033);
- let fine=(sin(x*.019+s*.017)+.42*sin(s*.038-x*.031)+.14*cos(x*.079+s*.057)+.12*sin(x*.18-s*.112));
- let tooth=1-Math.abs(sin(x*.048+s*.057+.85*sin(x*.075-s*.034)));
- let high=4+mountainRise*clamp(edge,0,1.32)*(77+253*ridges*ridges*detail+32*fine+tooth*tooth*(13+16*ridges));
- return high
+ // Fold two intersecting chains along different axes. Narrow ribs die
+ // away in saddles so that neighboring summits read as separate spurs.
+ const a=x*.0068+s*.0033+.42*sin(.011*s-.007*x);
+ const b=s*.0078-x*.0041+.24*cos(.013*x+.009*s);
+ const round=t=>1.23*(Math.sqrt(1.058)-Math.sqrt(.058+t*t));
+ const crest=round(sin(a)),cross=round(cos(b));
+ const shelf=Math.max(crest*(.44+.56*cross),cross*(.38+.36*crest));
+ const spine=round(sin(3.78*a+1.64*b+.54*sin(5*b)));
+ const rib=1-Math.abs(sin(8.3*a-3.68*b+1.7*spine));
+ const horn=round(cos(3.3*b-1.37*a));
+ return 13+mountainRise*(49+298*shelf+79*horn*shelf+spine*spine*(17+52*shelf)+rib*(7+23*shelf))
+}
+// The backdrop samples the same clamped border for many entire columns.
+// Cache only during the initial bake. Never retain terrain from an old save.
+let borderBake=null;
+function borderSample(x,s){
+ const key=x===2928?s+5000:s===2192?x+12000:x;
+ let h=borderBake.get(key);
+ if(h===undefined){h=altitude(x,s);borderBake.set(key,h)}
+ return h
 }
 // Only the unplayable perimeter may rise into the background range. The
 // land between the passes and the ocean has a single surface at every LOD.
@@ -1170,14 +1214,14 @@ function terrainHeight(x,s){
  // Beyond the map, carve the channel *after* applying backdrop relief.
  // Sampling a clamped river here would extrude a second dry trench.
  const source=x>320&&x<565&&s>2128&&typeof wildlands!=='undefined';
- const h=source?regionalHeight(X,S):altitude(X,S);
+ const h=edge>=365?0:source?regionalHeight(X,S):edge&&borderBake?borderSample(X,S):altitude(X,S);
  if(!edge)return source?wildlands.meltGrade(x,s,h):h;
  const shelf=seaSmooth((x-shoreX(s))/132);
  // The dry horizon is a second mesh beyond the walkable northern edge.
  const basin=seaSmooth((x-185)/310)*seaSmooth((1805-x)/365)*seaSmooth((s-2180)/185);
  const mesa=73+27*cos(x*.012+s*.007)+14*sin(.021*x-.015*s)+7*cos(.035*s+.025*x);
  const peak=seaY-3+((basin===1?mesa:massif(x,s)*(1-basin)+mesa*basin)-seaY+3)*shelf;
- const height=h+(peak-h)*seaSmooth(edge/365);
+ const height=edge>=365?peak:h+(peak-h)*seaSmooth(edge/365);
  return source&&s<2532?wildlands.meltGrade(x,s,height):height
 }
 const landReach=1500;
@@ -1221,6 +1265,14 @@ function terrainPatch(x,s,w,h,pitch,core=false){
  }
  const across=x>=-448&&x+w<=368,along=s>=-96&&s+h<=1088;
  const stride=[core||across&&s===1088,core||along&&x+w===-448,core||across&&s+h===-96,core||along&&x===368].map(f=>f?4/3:4);
+ // Once both neighbors are beyond the possible detail radius, a
+ // 16 m common edge is sufficient even for adjacent 32 m interiors.
+ if(!core&&pitch>=16){
+  if(s<=-480||s>=2576||x>=3312)stride[0]=16;
+  if(s+h<=-480||s>=2576||x+w>=3312)stride[1]=16;
+  if(s+h<=-480||s+h>=2576||x>=3312)stride[2]=16;
+  if(s+h<=-480||s>=2576||x>=3312)stride[3]=16;
+ }
  for(let j=0;j<h;j+=pitch)for(let i=0;i<w;i+=pitch){
   const border=[j===0,i+pitch===w,j+pitch===h,i===0];
   const a=point(i,j),b=point(i+pitch,j),c=point(i+pitch,j+pitch),d=point(i,j+pitch);
@@ -1247,7 +1299,20 @@ function terrainPatch(x,s,w,h,pitch,core=false){
  mesh.name='Terrain';mesh.userData.ink=core?ink('ground',0,0,2047,4095):ridgeInk;
  return mesh
 }
+// Retain synchronous generation for the offline tools. During load, yield
+// between rows so progress, input and the opening video clock keep moving.
 function makeMountains(){
+ for(const row of mountainBake()){}
+}
+async function loadMountainRows(progress){
+ let last=performance.now();
+ for(const amount of mountainBake()){
+  if(performance.now()-last<38)continue;
+  await progress(75+Math.floor(3*amount));
+  last=performance.now()
+ }
+}
+function* mountainBake(){
  atlasSize.ocean=[128,128];
  textures.ocean={w:128,h:128,data:new Uint32Array(128*128).fill(0xff876b3c)};
  textures.falling={w:128,h:128,data:new Uint32Array(128*128).fill(0xffdcd6a2)};
@@ -1261,38 +1326,54 @@ function makeMountains(){
  const data=new Uint32Array(256*256);
  for(let i=0;i<65536;i++)data[i]=0xff000000|i;
  textures.mountain={w:256,h:256,data};
+ borderBake=new Map();
  const xs=[-448,-400],ss=[-96,-64];
  while(xs.at(-1)<worldEdge.maxX+landReach)xs.push(xs.at(-1)+128);
  while(ss.at(-1)<worldEdge.maxS+landReach)ss.push(ss.at(-1)+128);
  while(ss[0]>worldEdge.minS-landReach)ss.unshift(ss[0]-128);
- for(let j=1;j<ss.length;j++)for(let i=1;i<xs.length;i++){
-  const x=xs[i-1],s=ss[j-1],w=xs[i]-x,h=ss[j]-s;
-  if(x<368&&s>=-96&&s<1088)continue;
-  const rolling=x<624&&s<1344&&s>=-96;
-  const riverTile=x<1332&&x+w>1105&&s<990&&s+h>32&&typeof riverfolk!=='undefined'||typeof wildlands!=='undefined'&&wildlands.riverTile(x,s,w,h);
-  const palaceTile=x<2020&&x+w>1720&&s<716&&s+h>363&&typeof kingPalace!=='undefined';
-  const valleyTile=typeof emerald!=='undefined'&&x<2860&&x+w>2221&&s<1040&&s+h> -48;
-  const nightTile=typeof blackthorn!=='undefined'&&x+w>2112&&s+h>796;
-  const pitch=nightTile||valleyTile||riverTile||palaceTile?4:rolling||x>230&&x<1600&&s>985&&s<2240||s>=-736&&s< -96&&x<880?8:16;
-  distant.push({x:x+w/2,s:s+h/2,r:Math.hypot(w,h)/2,w,h,
-   mesh:terrainPatch(x,s,w,h,pitch),near:null,
-   detail(){if(pitch===4)return this.mesh;return this.near??=terrainPatch(x,s,w,h,4)}})
+ mountainRows.length=0;
+ for(let j=1;j<ss.length;j++){
+  for(let i=1;i<xs.length;i++){
+   const x=xs[i-1],s=ss[j-1],w=xs[i]-x,h=ss[j]-s;
+   if(x<368&&s>=-96&&s<1088)continue;
+   const rolling=x<624&&s<1344&&s>=-96;
+   const riverTile=x<1332&&x+w>1105&&s<990&&s+h>32&&typeof riverfolk!=='undefined'||typeof wildlands!=='undefined'&&wildlands.riverTile(x,s,w,h);
+   const palaceTile=x<2020&&x+w>1720&&s<716&&s+h>363&&typeof kingPalace!=='undefined';
+   const valleyTile=typeof emerald!=='undefined'&&x<2860&&x+w>2221&&s<1040&&s+h> -48;
+   const nightTile=typeof blackthorn!=='undefined'&&x+w>2112&&s+h>796;
+   const beyond=Math.max(x-2928,s-2192,-96-s-h);
+   const pitch=beyond>=0?(beyond>=600&&w===128&&h===128?32:16):nightTile||valleyTile||riverTile||palaceTile||typeof husbandry!=='undefined'&&husbandry.detailed(x,s,w,h)?4:rolling||x>230&&x<1600&&s>985&&s<2240?8:16;
+   const row=mountainRows[j]??={s:s+h/2,start:distant.length,end:0};
+   row.end=distant.length+1;
+   distant.push({x:x+w/2,s:s+h/2,r:Math.hypot(w,h)/2,w,h,
+    mesh:terrainPatch(x,s,w,h,pitch),near:null,
+    detail(){if(pitch===4||beyond>300)return this.mesh;return this.near??=terrainPatch(x,s,w,h,4)}})
+  }
+  yield j/(ss.length-1)
  }
+ borderBake=null
 }
-const visibleLand=[];
+const visibleLand=[],mountainRows=[],mountainRanges=[106,144,180,212];
 function drawMountains(){
  const f=W/(2*F),corner=Math.hypot(1,f);
  visibleLand.length=0;
- for(const o of distant){
-  const dx=o.x-viewX,ds=o.s-viewS,d=ds*U+dx*V;
-  if(d< -o.r||Math.abs(dx*U-ds*V)>d*f+o.r*corner+1)continue;
-  const r2=dx*dx+ds*ds;
-  if(r2>(landReach+o.r)**2)continue;
-  o.range2=r2;visibleLand.push(o)
+ for(let j=1;j<mountainRows.length;j++){
+  const row=mountainRows[j];
+  if(Math.abs(row.s-viewS)>landReach+96)continue;
+  for(let index=row.start;index<row.end;index++){
+   const o=distant[index];
+   const dx=o.x-viewX,ds=o.s-viewS,d=ds*U+dx*V;
+   if(d< -o.r||Math.abs(dx*U-ds*V)>d*f+o.r*corner+1)continue;
+   const r2=dx*dx+ds*ds;
+   if(r2>(landReach+o.r)**2)continue;
+   o.range2=r2;visibleLand.push(o)
+  }
  }
  // Draw near ridges first so hidden triangles skip the material pass.
  visibleLand.sort((a,b)=>a.range2-b.range2);
- const highRange=(typeof gpu==='undefined'||!gpu)&&opts.adaptive&&typeof scale3!=='undefined'&&scale3<.56?96:180;
+ const software=typeof gpu==='undefined'||!gpu;
+ const highRange=software&&opts.adaptive&&typeof scale3!=='undefined'&&scale3<.56?96:
+  typeof sceneBudget==='function'?mountainRanges[sceneBudget('viewLevel')]??180:180;
  for(const o of visibleLand)drawGeometry(o.range2<(highRange+o.r)**2?o.detail():o.mesh,false,0);
  if(viewX< -252||V<Math.abs(U)*f)for(let o of seaTiles)drawGeometry(o.mesh,false,0);
 }
@@ -1336,6 +1417,7 @@ function clearPoint(x,s,r,obs,overWater=false){
  return true
 }
 function freeLine(a,b,r,obs=obstaclesNear(a.x,a.s,distance(a,b)+1,sightObstacles)){
+ if((a.levy||b.levy)&&globalThis.guardianChapter?.river?.inFight())return true;
  let n=Math.ceil(distance(a,b)/.27);
  for(let j=1;j<=n;j++)if(!clearPoint(a.x+(b.x-a.x)*j/n,a.s+(b.s-a.s)*j/n,r,obs))return false;
  return true
@@ -1392,6 +1474,9 @@ function steerYaw(a,angle,limit){
 // its tread height independently of the outside ground mesh.
 const palaceDoors=[];
 function floorLevel(x,s){
+ if(x>1960&&x<1966&&s>872&&s<916&&typeof husbandry!=='undefined'){
+  const h=husbandry.deck(x,s);if(h!=null)return h
+ }
  if(gonioDeck(x,s)){
   const h=typeof gonioWalkHeight==='function'?gonioWalkHeight(x,s):null;
   if(h!=null)return h;
@@ -1401,6 +1486,10 @@ function floorLevel(x,s){
  return s>1419&&s<1969&&typeof snowVillage!=='undefined'?snowVillage.level(x,s,ground):ground
 }
 function terrainLevel(x,s){
+ if(rootHeights&&x>147&&x<264&&s>384&&s<490&&typeof caverns!=='undefined'&&caverns.reserve(x,s))return rootLevel(x,s);
+ if(x> -198&&x< -194&&s>=860&&s<=900){
+  const deck=pilgrimDeck(x,s);if(deck!=null)return deck
+ }
  if(x< -213&&x> -356&&s>212&&s<303&&typeof tsikhisdziri!=='undefined'){
   const y=tsikhisdziri.deck(x,s);if(y!=null)return y;
   if(rootHeights)return rootLevel(x,s)
@@ -1414,7 +1503,7 @@ function terrainLevel(x,s){
  if(x>1847&&x<1897&&s>=510&&s<=626&&typeof kingPalace!=='undefined'){
   const y=kingPalace.deck(x,s);if(y!=null)return y
  }
- if(x>1166&&x<1244&&s>482&&s<567&&typeof riverfolk!=='undefined'){
+ if(x>1166&&x<1244&&s>466&&s<567&&typeof riverfolk!=='undefined'){
   const h=riverfolk.deck(x,s);if(h!=null)return h
  }
  if(x>490&&x<955&&s>1120&&s<2030&&globalThis.desertVillage){const h=desertVillage.deck(x,s);if(h!=null)return h}
@@ -1671,7 +1760,7 @@ function riverDetails(){
   });
   putStructure(g,0,0,0,0,20);Object.assign(structures.at(-1),{x:riverX(base+10),s:base+10})
  }
- for(let k of [-1,1]){
+ if(!(typeof caverns!=='undefined'))for(let k of [-1,1]){
   let g=joint(null,'Cave pool');
   oval3(g,'Spring',ink('ocean',0,0,127,127),0,0,0,1.51,.048,2.64,24,5);
   for(let i=0;i<16;i++){

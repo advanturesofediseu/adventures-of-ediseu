@@ -23,3 +23,18 @@ for(const old of ['rain','clear','storm','mist']){
 w.update(7,1);w.setWeather('rain');w.update(7,1);
 assert.equal(w.bolt,0);assert.equal(w.rain,1);assert.equal(w.weights[9],0)
 console.log('Passed four legacy schedules, wet borders and 36 minutes of dry lightning.');
+// Profiles used by multiple sectors share the same regional forecast.
+const dry=new WeatherManager(new TimeOfDayManager(),()=>.99);
+for(const [id,preset] of [[1,'rain'],[1,'storm'],[6,'desertRain'],[8,'mist'],[8,'rain']]){
+ dry.resumeAt({sector:id,regions:[[id,preset,90,1.8]]});
+ assert.equal(dry.rain,0);assert.equal(dry.regions[id].state,'clear')
+}
+for(let i=0;i<100;i++){
+ dry.random=()=>(i+.5)/100;
+ for(let s=0;s<=9;s++){
+  dry.update(200,s);
+  assert.equal(dry.rain,0);
+  assert.equal(dry.channels[3],0)
+ }
+}
+console.log('Automatic weather stays dry in all ten sectors and on resuming rainy saves.');

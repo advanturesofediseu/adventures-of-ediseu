@@ -104,7 +104,11 @@ function tickEnvironment(dt,p){
  if(refreshWeatherActors!==p){
   refreshWeatherActors=p;npcWeather.refresh()
  }
+ audioEngine.exposure=k===5&&id===0?seaSmooth((p.s-775)/92)*seaSmooth((floorLevel(p.x,p.s)-37)/51):0;
  audioEngine.daylight=timeManager.daylight;audioEngine.hybridMix=w.hybridMix;
+ if(typeof caveMix!=='undefined'&&audioEngine.cave!==caveMix){
+  audioEngine.cave=caveMix;audioEngine.setMasterVolume(.72*(1-.98*caveMix))
+ }
  audioEngine.setEnabled(opts.sound&&!p.tavern&&!document.hidden);
  audioEngine.update(w.currentSector,w.currentWeather,timeManager.isNight,dt);
  if(w.lightning&&!audioEngine.override)audioEngine.triggerThunder(w.currentSector===7);

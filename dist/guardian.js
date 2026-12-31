@@ -5,9 +5,9 @@ globalThis.guardianChapter=(()=>{
  const posts=[shift(hollow,-4),shift(hollow,4),shift(hollow,0,5)];
  const area={bridge,cross,hollow,posts,shepherd};
  const names=[null,['Badri’s Journal I','ბადრის დღიური I'],['Captain’s orders','კაპიტნის ბრძანება'],['Badri’s Journal II','ბადრის დღიური II'],['Devi','დევი'],['Mountain Tremors','მიწისძვრა']];
- const who=['NARRATOR','EDISEU','SABA','AMIRANI','BADRI','FIRST SMITH','SECOND SMITH','THIRD SMITH','YOUNG EDISEU','EDISEU, V.O.','SHEPHERD','UNKNOWN ARCHER','FIRST HEAD','SECOND HEAD','THIRD HEAD','DEVI, TOGETHER','DEVI','GATES','MESSENGER','GATES, BELOW','GUARD'];
- const ka=['მთხრობელი','ედისეუ','საბა','ამირანი','ბადრი','პირველი მჭედელი','მეორე მჭედელი','მესამე მჭედელი','ბავშვი ედისეუ','ედისეუ','მწყემსი','უცნობი მშვილდოსანი','პირველი თავი','მეორე თავი','მესამე თავი','დევი','დევი','გეითსი','მაცნე','გეითსი','მცველი'];
- let q,bear,take,ui,voiceLine,card,doorSave=false,delay=0;
+ const who=['NARRATOR','EDISEU','SABA','AMIRANI','BADRI','FIRST SMITH','SECOND SMITH','THIRD SMITH','YOUNG EDISEU','EDISEU, V.O.','SHEPHERD','UNKNOWN ARCHER','FIRST HEAD','SECOND HEAD','THIRD HEAD','DEVI, TOGETHER','DEVI','GATES','MESSENGER','GATES, BELOW','GUARD','GENERAL'];
+ const ka=['მთხრობელი','ედისეუ','საბა','ამირანი','ბადრი','პირველი მჭედელი','მეორე მჭედელი','მესამე მჭედელი','ბავშვი ედისეუ','ედისეუ','მწყემსი','უცნობი მშვილდოსანი','პირველი თავი','მეორე თავი','მესამე თავი','დევი','დევი','გეითსი','მაცნე','გეითსი','მცველი','სარდალი'];
+ let q,take,ui,voiceLine,card,doorSave=false,delay=0;
  // Retain only the current and next readings. Forget audio handles on scene exit.
  let prepared=null,queued=null;
  const beds=new Map();
@@ -16,7 +16,7 @@ globalThis.guardianChapter=(()=>{
  const dub=()=>opts.dub===1?1:opts.dub===2?2:0;
  const newSpeech=new Set([78, 79, 80, 84, 85, 86, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 212, 347, 348, 349, 383, 384, 385, 386, 387, 389, 390, 398, 409, 410, 411]);
  function audioId(i){
-  if(i===60)return 119;
+  if(i>=500){const reused={304:3,325:35,326:36,327:37,329:34}[i-200];if(reused)return 200+reused}
   if(take?.kind==='fork'&&!take.hasHorse)return i===79?85:i===84?86:i;
   return i
  }
@@ -26,19 +26,24 @@ globalThis.guardianChapter=(()=>{
   if(i>=200){
    if(d===2)return;
    const n=i-200;
+   if(n>=300)return typeof crossingVoice!=='undefined'?crossingVoice[d]?.[n]:null;
    if(n>=25&&n<=32)return riverTracks[0][n];
    return (typeof riverMegrelian!=='undefined'&&riverMegrelian[n])||riverTracks[d]?.[n]
   }
+  if(guardianTakes[d]?.[i])return guardianTakes[d][i];
   if(d===1)return typeof guardianKaTracks!=='undefined'&&guardianKaTracks[i];
   if(d===0)return typeof guardianTracks!=='undefined'&&guardianTracks[i];
  }
  function source(i,d){
   i=audioId(i);
+  if(guardianTakes[d]?.[i])return 'audio/guardian/'+(d===1?'ka/':'')+'take-'+i+'.mp3';
+  if(i>=500)return 'audio/river/'+(d===1?'ka/':'')+'crossing-'+(i-200)+'.mp3';
   if(i>=225&&i<=232)d=0;
   if(i>=200&&typeof riverMegrelian!=='undefined'&&riverMegrelian[i-200])return 'audio/river/xmf/'+(i-200)+'.mp3';
   if(newSpeech.has(i))return 'audio/'+(i>=200?'river/':'guardian/')+(d===1?'ka/':'')+'coast-'+(i>=200?i-200:i)+'.mp3';
-  if(i===118||i===120)return 'audio/guardian/'+(d===1?'ka/':'')+'iron-'+i+'.mp3';
-  if([8,10,14].includes(i))return 'audio/guardian/'+(d===1?'ka/':'')+'ravine-'+i+'.mp3';
+  if(i===118||i===120)return 'audio/guardian/'+(d===1?'ka/':'')+(i===118?'iron-118':'iron-warning')+'.mp3';
+  if([11,12,36,168].includes(i))return 'audio/guardian/'+(d===1?'ka/':'')+'warrant-'+i+'.mp3';
+  if(i===8)return 'audio/guardian/'+(d===1?'ka/':'')+'ravine-'+i+'.mp3';
   if(i>=200)return 'audio/river/'+(d===1?'ka/':'')+(i-200)+'.mp3';
   return 'audio/guardian/'+(d===1?'ka/':'')+(i===-1?'open':i)+'.mp3'
  }
@@ -68,15 +73,19 @@ globalThis.guardianChapter=(()=>{
   if(i===0||i===165)track('pass','guardian/ridge-wind',.42,true);
   if(i===118)track('vision','guardian/rumble',.16,true,.71);
   if(i===122){track('vision',null);track('woods','fx/wings',.18,false,.83)}
-  if(i===15||i===169)track('pass',null);
+  if(i===14||i===15||i===167||i===169)track('pass',null);
+  if(i===14||i===167)track('vault','guardian/rumble',.17,true,.68);
+  if(i===15||i===169||i===176)track('vault',null);
+  if(i===12||i===11)track('mail','fx/sword-mail',.34,false,.81);
+  if(i===14||i===167)track('fetters','guardian/ravine-chain',.45,false,.76);
   if(i===4)track('thunder','guardian/rumble',.32,false,.74);
   if(i===9)track('air','fx/wings',.43);
   if(i===13)track('stones','guardian/debris',.31,false,1.16);
   if(i===15)track('clasp','fx/tack',.28,false,.83);
   if(i===193||i===151||i===169)track('surf','fx/surf',.28,true);
   if(i===194)track('order','guardian/paper',.51);
-  const rain=i>=15&&i<=40||i>=151&&i<=158||i===169;
-  track('bed',rain||i===41?'guardian/rain':i<0?'fx/hearth':null,.29,true);
+  const rain=i>=15&&i<=41;
+  track('bed',rain?'guardian/rain':i<0?'fx/hearth':null,.29,true);
   // Own the short crackle on the scene clock so pause, skip and the
   // transition to the abandoned house always silence it.
   if(i===15)track('hearth','fx/hearth',.27);
@@ -98,6 +107,7 @@ globalThis.guardianChapter=(()=>{
   if(i===4||i===8)track('metal','fx/sword-mail',.26,false,.86);
   if(i===10)track('stones','guardian/debris',.38);
   if(i===40)track('wind','guardian/rumble',.18);
+  if(i===41)track('wind',null);
   if(i===118)track('lock','guardian/chain',.31);
   if(i===62)track('foot','fx/hp-forest1',.41);
   if(i===66||i===34)track('fold','guardian/cloth',.3);
@@ -117,7 +127,7 @@ globalThis.guardianChapter=(()=>{
  const active=()=>!!q&&player?.guardian===q&&q.step!=='done';
  const friend=()=>active()&&q.met&&!q.river?.away, near=(o,r)=>o&&distance(player,o)<=r;
  const head=i=>i>=200?river.role(i-200):opts.ka?ka[who.indexOf(guardianLines[i][0])]:guardianLines[i][0],words=i=>i>=200?river.subtitle(i-200):guardianLines[i][opts.ka?2:1];
- function reset(){river.reset();silenceScene();q=bear=take=card=null;delay=0;hide();stopVoice();guardianFilm.clear();guardianDevi.clear()}
+ function reset(){river.reset();silenceScene();q=take=card=null;delay=0;hide();stopVoice();guardianFilm.clear();guardianDevi.clear()}
  function restore(data){
   reset();if(data?.v===1){
    player.guardian=q={letter:true,fruit:[],clues:0,seals:0,chains:0,...JSON.parse(JSON.stringify(data))};
@@ -133,16 +143,14 @@ globalThis.guardianChapter=(()=>{
    if(['hollow','seal','coast','gate','pub','exit','eagle','peak','morning'].includes(q.step))q.met=true;
    if(q.step==='shrine')q.step='road';
    for(const id of ['inscription','errors','bowls'])delete q[id];
-   if(q.step==='river'||q.complete&&camp===0&&q.step==='done'&&!q.river?.complete)river.load()
+   if(q.step==='river'||q.complete&&camp===0&&q.step==='done'&&!q.river?.complete)river.load();
+   else if(q.river)river.migrate(q.river)
   }
  }
  function hour(h){if(globalThis.timeManager&&!timeManager.locked){timeManager.timeOfDay=h;timeManager.update(0);if(globalThis.weatherManager)weatherManager.update(0,weatherManager.currentSector,weatherManager.hybridMix)}}
  function evening(){
   if(!globalThis.timeManager||timeManager.locked||q.extraDay)return;
   if(timeManager.timeOfDay>=7&&timeManager.timeOfDay<19)hour(19+40/60);
-  // A normal, finite shower can expire or transition without an override.
-  const w=globalThis.weatherManager;
-  if(w?.regions?.[1]&&!w.forced&&w.override==null)Object.assign(w.regions[1],{state:'rain',remaining:100})
  }
  function step(s){
   q.step=s;lastHud=-1;syncCompanion();
@@ -176,7 +184,7 @@ globalThis.guardianChapter=(()=>{
   [17.25,20.7,'“So he can see us,” she said.','„რომ დაგვინახოსო“, — მითხრა.'],
   [21.62,26.55,'Then she took me to the window and pointed to the mountain.','მერე სარკმელთან მიმიყვანა და მთისკენ გაიშვირა ხელი.']
  ];
- const wordsSafe=i=>i===194?L(...guardianDocs[2]):i>=200||i>=0&&i<175||i>=179&&i<=192?words(audioId(i)):'';
+ const wordsSafe=i=>i===194?L(...guardianDocs[2]):i>=200||i>=0&&i<175||i>=179&&i<=192?words(i>=500?i:audioId(i)):'';
  function stopVoice(){
   const v=voiceLine;voiceLine=null;
   if(v){v.onended=v.onerror=null;v.pause()}
@@ -222,7 +230,7 @@ globalThis.guardianChapter=(()=>{
  const span=(a,b)=>Array.from({length:b-a+1},(_,j)=>a+j);
  function play(first,end,done,kind='field'){show();take={first,end,kind,done,total:0};soundMix();cue(first)}
  function elStyle(i){
-  ui.el.dataset.scene=i>=118&&i<=121?'vision':i===178?'pass':i>=37&&i<=41?'return':i===-1?'hearth':i>=15&&i<=40||i>=131&&i<=150||i>=170&&i<=173?'room':i<=14||i>=165&&i<=168||i===176?'summit':'road';
+  ui.el.dataset.scene=i===14||i===167||i===168?'dungeon':i>=118&&i<=121?'vision':i===178?'pass':i>=37&&i<=41?'return':i===-1?'hearth':i>=15&&i<=40||i>=131&&i<=150||i>=170&&i<=173?'room':i<=14||i>=165&&i<=168||i===176?'summit':'road';
   ui.el.style.setProperty('--light','0');
  }
  function cue(i){
@@ -231,25 +239,32 @@ globalThis.guardianChapter=(()=>{
   if(i===42)ui.slug.style.opacity='0';
   ui.slate.hidden=i!==176&&i!==177&&i!==178;
   ui.slate.style.opacity='0';
-  ui.slate.innerHTML=({178:L('<span>The Adventures of</span> <strong>Ediseu</strong>','<span>ედისეუს</span> <strong lang="ka">თავგადასავალი</strong>'),176:L('Level 1 complete<small>The Last Guardian · Iron Seals 1/3 · Chains Broken 0/3</small><small>The first seal recovered · Badri’s trail rediscovered</small>','დონე 1 დასრულებულია<small>უკანასკნელი მცველი · ბეჭდები 1/3 · ჯაჭვები 0/3</small>'),177:L('Level 2<small>The Drowned Bell</small>','დონე 2<small>ჩაძირული ზარი</small>')})[i]||'';
-  if(i===15||i===0||i===94||i===193)a.total=0;
-  const title=i===0?[L('The Caucasus','კავკასია'),L('The First Fire','პირველი ცეცხლი')]:i>=15&&i<=17?[L('Twelve years earlier','თორმეტი წლის წინ'),L('Svaneti','სვანეთი')]:i>=42&&i<=43?[L('Level 1 · The Last Guardian','დონე 1 · უკანასკნელი მცველი'),L('Svaneti','სვანეთი')]:i===193?[L('Gonio Fortress','გონიოს ციხე'),L('Black Sea coast','შავი ზღვის სანაპირო')]:i===94?[L('The First Seal','პირველი ბეჭედი'),L('The Hollow of Bones','ძვლების ხეობა')]:null;
+  ui.slate.innerHTML=({178:L('<span>The Adventures of</span> <strong>Ediseu</strong>','<span>ედისეუს</span> <strong lang="ka">თავგადასავალი</strong>'),176:L('Level 1 complete<small>The Last Guardian · Iron Seals 1/3 · Chains Broken 0/3</small><small>The first seal recovered · Badri’s trail rediscovered</small>','დონე 1 დასრულებულია<small>უკანასკნელი მცველი · ბეჭდები 1/3 · ჯაჭვები 0/3</small>'),177:L('Level 2<small>The Price of a Crossing</small>','დონე 2<small>გადასასვლელის ფასი</small>')})[i]||'';
+  if([0,10,14,15,37,38,94,167,193].includes(i))a.total=0;
+  const title=i===0?[L('The Caucasus','კავკასია'),L('The First Fire','პირველი ცეცხლი')]:
+   i===10?[L('Twelve years ago','თორმეტი წლის წინ'),L('The northern pass','ჩრდილოეთის უღელტეხილი')]:
+   i===14?[L('The cliff prison','კლდეში ნაკვეთი საპყრობილე'),L('The lower dungeon','ქვედა დილეგი')]:
+   i===37?[L('Twelve years later','თორმეტი წლის შემდეგ'),L('Svaneti','სვანეთი')]:
+   i===38?[L('Wanted by order of the crown','მეფის ბრძანებით იძებნება'),L('Ediseu, son of Badri','ედისეუ, ბადრის ძე')]:
+   i>=15&&i<=17?[L('Before the journey','გამგზავრებამდე'),L('Svaneti','სვანეთი')]:i>=42&&i<=43?[L('Level 1 · The Last Guardian','დონე 1 · უკანასკნელი მცველი'),L('Svaneti','სვანეთი')]:i===193?[L('Gonio Fortress','გონიოს ციხე'),L('Black Sea coast','შავი ზღვის სანაპირო')]:i===94?[L('The First Seal','პირველი ბეჭედი'),L('The Hollow of Bones','ძვლების ხეობა')]:null;
   ui.slug.innerHTML=title?title[0]+'<strong>'+title[1]+'</strong>':'';
   ui.speech.textContent=wordsSafe(i)||'';
   elStyle(i);
-  a.transition=[0,1,4,10,15,36,37,38,41,42,59,193,111,131,151,165,169,170,176,177,178].includes(i);
+  a.transition=[0,1,4,10,15,36,37,38,41,42,59,193,111,131,151,165,167,169,170,176,177,178].includes(i);
   a.endFade=[-1,3,14,35,36,37,41,150,164,168,169,173,176,178].includes(i);
   a.language=opts.ka;
   a.dub=dub();
   a.reading=reading(i,a.dub===2?+!!opts.ka:a.dub);
   const clip=a.reading?.[0];
-  a.lead=i===111?3:i===174?2.6:0;a.pendingSpeech=a.lead>0;
-  const planned=({59:7,60:3,111:6.5,174:6,179:3.4,193:6.8,194:8,'-1':29,0:12,1:6,2:6,3:10,9:11,15:3.7,17:2.1,19:3.32,21:2.32,23:2.9,25:2.1,27:2.73,31:2.59,34:2.34,28:3.4,29:3.3,35:7,36:8,37:6,38:4.6,39:4.4,40:10,41:6,61:4,66:5.6,94:5,117:6,146:5,157:6,163:5.4,169:6,173:3,176:5,177:6.2,178:16.4})[i]||0;
+  // Give Saba time to land before answering. Streaming either dub must
+  // never suspend him in the air or skip the landing on audio catch-up.
+  a.lead=i===62?1.46:i===111?3:i===174?2.6:0;a.pendingSpeech=a.lead>0;
+  const planned=({59:7,60:3,111:6.5,174:6,179:3.4,193:6.8,194:8,'-1':29,0:12,1:6,2:6,3:10,9:11,10:4.6,11:5.35,12:3,13:11.8,14:13.2,32:2.16,167:4,15:3.7,17:2.1,19:3.32,21:2.32,23:2.9,25:2.1,27:2.73,31:2.59,34:2.34,28:3.4,29:3.3,35:7,36:8,37:6,38:4.6,39:4.4,40:10,41:6,61:4,66:5.6,94:5,117:2.25,136:3.2,146:5,157:6,163:5.4,169:6,173:3,176:5,177:6.2,178:16.4})[i]||0;
   // Keep the original Svaneti camera timing even when a translation is shorter.
   a.duration=a.kind==='ridge'?Math.max([3.45,3.86,4.66,2.45,5.678][i-42],(reading(i,0)?.[0]||0)+.18,(clip||0)+.18):Math.max(1.88,planned,(wordsSafe(i)||'').length/17+.69,(clip||0)+.4);
   if(i===118||i===120)a.duration=Math.max(i===118?3.12:3.74,(clip||1)+1.33);
   if(i===119)a.duration=Math.max(2.29,a.duration);
-  if([8,10,14].includes(i))a.duration=Math.max(a.duration,(clip||1)+1.45);
+  if(i===8)a.duration=Math.max(a.duration,(clip||1)+1.45);
   if(a.lead){a.duration=Math.max(a.duration,a.lead+(clip||2)+.4);ui.speech.textContent=''}
   if(a.seq){
    river.cue(a,ui);speak(i);guardianFilm.cue(a);
@@ -299,11 +314,18 @@ globalThis.guardianChapter=(()=>{
    else if((a.stalled+=dt)<(voiceLine.readyState<3?6:2.5))dt=0;
    else stopVoice()
   }
+  if(a.i===62&&a.pendingSpeech)dt=Math.min(dt,1/12);
   a.time+=dt;a.total+=dt;a.u=Math.min(1,a.time/a.duration);
   const i=a.i,t=a.time,el=ui.el.style;
   if(a.pendingSpeech&&t>=a.lead){a.pendingSpeech=false;ui.speech.textContent=wordsSafe(i);speak(i)}
+  if(i===13){
+   const foot=Math.floor(t*3.7);
+   if(t<10.27&&foot!==a.mark){a.mark=foot;track('sprint'+foot%2,'fx/hp-snow'+foot%4,.27,false,1.17+.08*(foot%3))}
+   if(t>=10.27&&a.mark<50){a.mark=50;track('stones','guardian/debris',.47);track('air','guardian/cloth',.47,false,.74)}
+  }
+  if(i===14&&t>=4.2&&!a.mark){a.mark=1;track('gate','guardian/chain',.64,false,.82);noise(.53,.22,93)}
   if(i===3)while((a.strike||0)<3&&t>6.9+(a.strike||0)*1.06){a.strike=(a.strike||0)+1;track('iron'+a.strike,'guardian/ravine-hammer',.11*a.strike,false,.75+.08*a.strike)}
-  if(a.language!==opts.ka){a.language=opts.ka;ui.speech.textContent=wordsSafe(i)||''}
+  if(a.language!==opts.ka){a.language=opts.ka;ui.speech.textContent=a.pendingSpeech?'':wordsSafe(i)||''}
   if(i>=0&&a.kind!=='ridge'){
    const fadeIn=a.transition?1-seaSmooth(Math.min(1,t/.46)):0;
    const fadeOut=i===178?seaSmooth((t-14.2)/1.7):a.endFade?1-seaSmooth(Math.min(1,Math.max(0,(a.duration-t)/.42))):0;
@@ -335,11 +357,11 @@ globalThis.guardianChapter=(()=>{
    ui.speech.textContent=parts[+(t>=a.duration*.43)]
   }
   if(a.seq&&river.frame(a,ui))return;
-  if(i===35&&t>2.1&&!voiceLine)ui.speech.textContent='';
+  if((i===35&&t>2.1||i===36&&t>2.93)&&!voiceLine)ui.speech.textContent='';
   if(i===163&&t>1.9&&!voiceLine)ui.speech.textContent='';
   if(i===9&&t>6.9&&!voiceLine)ui.speech.textContent='';
   const env=a.reading?.[1];
-  const clock=voiceLine?.currentTime??t,m=Math.floor(clock/.06),f=clock/.06-m;
+  const clock=voiceLine?.currentTime??(t-a.lead),m=Math.floor(clock/.06),f=clock/.06-m;
   a.mouth=a.pendingSpeech?0:env?(Number(env[m]||0)*(1-f)+Number(env[m+1]||0)*f)/9:wordsSafe(i)&&a.u<.83?.48+.4*sin(now*15):0;
   // Ease the jaw between audio samples without delaying the spoken line.
   a.mouth=a.envelope=(a.envelope??0)+(a.mouth-(a.envelope??0))*(1-Math.exp(-Math.min(dt,.1)*43));
@@ -380,7 +402,7 @@ globalThis.guardianChapter=(()=>{
   let text=L('Iron seals ','რკინის ბეჭდები ')+q.seals+'/3   ·   '+L('Chains broken ','გაწყვეტილი ჯაჭვები ')+q.chains+'/3\n'+L('Ram medallion · Family cloth','ვერძის მედალიონი · ოჯახის ქსოვილი')+(q.key?L(' · Bronze key',' · ბრინჯაოს გასაღები'):'')+(q.seals?L('\nFlesh · Mist arrows','\nხორცი · ნისლის ისრები'):'')+(q.ring?L(' · Badri’s ring',' · ბადრის ბეჭედი'):'');
   if(q.river)text+=river.journal();
   if(active())text=(q.step==='road'?L('In My Father’s Footsteps','მამის ნაკვალევზე')+'\n':'')+task()+'\n\n'+text;
-  page(q.river?L('The Riverfolk','მდინარელები'):L('The Last Guardian','უკანასკნელი მცველი'),text,ids.map(n=>[n===6?L('Badri’s letter','ბადრის წერილი'):L(...names[n]),()=>read(n)]).concat([[L('Return','დაბრუნება'),skip]]))
+  page(q.river?L('The Price of a Crossing','გადასასვლელის ფასი'):L('The Last Guardian','უკანასკნელი მცველი'),text,ids.map(n=>[n===6?L('Badri’s letter','ბადრის წერილი'):L(...names[n]),()=>read(n)]).concat([[L('Return','დაბრუნება'),skip]]))
  }
  const tasks={
   road:['Cross the old bridge · Follow Badri’s trail','გადაკვეთე ძველი ხიდი და გაჰყევი ბადრის კვალს'],cross:['Follow Badri’s trail','გაჰყევი ბადრის კვალს'],
@@ -408,8 +430,9 @@ globalThis.guardianChapter=(()=>{
  function reunion(){
   const mounted=player.mounted,hasHorse=!!(mounted||horseState&&distance(horseState,player)<14);
   park();player.speed=0;
-  filmRun([...span(59,80),84,81,82,83,...span(94,104)],'fork',()=>{
-   q.key=q.met=q.intro=true;
+  const reveal=typeof storyVisit!=='undefined'&&storyVisit==='saba';
+  filmRun([...span(reveal?61:59,80),84,81,82,83,...span(94,104)],'fork',()=>{
+   q.key=q.met=q.intro=true;q.forkOnFoot=!hasHorse;
    if(hasHorse&&horseState)Object.assign(horseState,shift(hollow,-3.94,-8.8),{state:'waiting',speed:0,angle:pi-.18});
    step('hollow');battle(true)
   },{mounted,hasHorse})
@@ -478,7 +501,7 @@ globalThis.guardianChapter=(()=>{
   const item=interact();if(!item)return false;item[1]();return true
  }
  function bar(){evening();play(131,150,()=>{
-  const t=player.tavern;t.focus=t.pour=0;t.served=true;q.ring=true;step('exit');announce(L('Badri’s ring','ბადრის ბეჭედი'))
+  const t=player.tavern;t.focus=t.pour=0;t.sip=null;t.empty=true;t.served=false;t.cleared=1;q.ring=true;step('exit');announce(L('Badri’s ring','ბადრის ბეჭედი'))
  },'pub')}
  function pubHint(t){
   if(q.step==='pub'||q.step==='exit'){$('task').textContent=task();if(q.step==='pub'&&atCounter(t))$('hint').textContent=(touch?'':'E   ')+L('Speak to Gates','დაელაპარაკე გეითსს')}
@@ -505,7 +528,7 @@ globalThis.guardianChapter=(()=>{
  }
  function fallen(){filmRun([...span(111,117),179,180],'field',()=>{q.fallen=false;checkpoint();aim()})}
  function fight(g,dt,contact){
-  if(g.bellBoss)return river.fight(g,dt,contact);
+  if(g.hound)return river.fight(g,dt,contact);
   if(!near(hollow,20)){
    queued=null;stopVoice();barkTime=0;$('bark').hidden=true;
    combat=false;enemies=[];guardianDevi.clear();soundMix();step('hollow');return
@@ -523,7 +546,6 @@ globalThis.guardianChapter=(()=>{
   if(q.fallen){fallen();return true}
   if(player.eagle||offshore||player.spirit||player.freshWater||player.tavern||voyage)return;
   if(player.s>35&&player.s<100){
-   wildBear(dt);
    if(!q.bridge&&near(bridge,13)){q.bridge=1;bark(57)}
    if(q.bridge===1&&player.s>60&&!voiceLine){q.bridge=2;bark(58)}
   }
@@ -547,29 +569,18 @@ globalThis.guardianChapter=(()=>{
   }
  }
 
- function wildBear(dt){
-  const b=bear??={...road(71),x:pathX(71)+3.3,life:3,start:71,angle:0,speed:0,step:0};
-  const d=distance(player,b);if(d<3&&player.attack>0)b.flee=true;
-  if(!b.awake&&(d<2.4||d<6&&player.speed>5)){b.awake=true;effect('bear-growl',.73)}
-  if(!b.awake||b.flee&&d>28)return;
-  if(Math.abs(b.s-71)>13||d>14)b.flee=true;
-  b.speed=b.flee?3.7:d<1.45?0:4.1;b.step+=dt*b.speed*2;
-  b.angle=b.flee?1.52:Math.atan2(player.x-b.x,player.s-b.s);
-  b.x+=sin(b.angle)*dt*b.speed;b.s+=cos(b.angle)*dt*b.speed;
-  if(d<2&&!b.flee&&player.immune<=0){player.immune=1.8;player.hurt=.39;player.hp=Math.max(0,player.hp-14);effect('bear-growl',.85);if(player.hp<=0)menu('dead')}
- }
  // Local solids leave the entire road open and the altar reachable from every side.
  function draw(dt){
   if(take?.kind==='coast'){guardianArt.field({...area,q},dt);return}
   if(q?.river&&!take&&!player.tavern&&!offshore&&!player.eagle){
-   if((!q.river.fitted&&near(bridge,60))||(q.body&&near(q.body,50)))guardianArt.field({...area,q},dt);
+   if((q.river.step==='bridge'&&near(bridge,60))||(q.body&&near(q.body,50)))guardianArt.field({...area,q},dt);
    return river.draw(dt)
   }
   if(!active()||player.eagle||offshore||player.tavern||take&&take.kind!=='ridge')return;
 
   if(player.s< -25||player.s>618||Math.abs(player.x)>110)return;
   if(player.flight&&player.mounted&&near(road(89),2)&&!q.jumped){q.jumped=true;bark(174)}
-  guardianArt.field({...area,giant:enemies.find(a=>a.keeper),bear,q},dt);
+  guardianArt.field({...area,giant:enemies.find(a=>a.keeper),q},dt);
   if(q.step==='fight')guardianDevi.draw()
  }
  function sequence(ids,done){
@@ -623,6 +634,6 @@ globalThis.guardianChapter=(()=>{
   characterPass([e,b,...cast],dt)
  }
 
- return {river,gateFrame,syncVoice,impact(name,gain=.56){track('impact','guardian/'+(name==='hammer'||name==='chain'?'ravine-':'')+name,gain)},get speaking(){return !!voiceLine},get cueIndex(){return take?.i??null},begin,reset,restore,loaded,action,goal,task,tick,hud,pubHint,draw,frame,advance,skip,pause,choose,keyboard,journal,won,fight,hit:(a,power)=>a.bellBoss?false:guardianDevi.hit(a,power),
+ return {river,gateFrame,syncVoice,impact(name,gain=.56){track('impact','guardian/'+(name==='hammer'||name==='chain'?'ravine-':'')+name,gain)},get speaking(){return !!voiceLine},get cueIndex(){return take?.i??null},begin,reset,restore,loaded,action,goal,task,tick,hud,pubHint,draw,frame,advance,skip,pause,choose,keyboard,journal,won,fight,hit:(a,power)=>a.hound?false:guardianDevi.hit(a,power),
   snapshot:()=>JSON.parse(JSON.stringify(q)),get active(){return active()},get friend(){return friend()},get busy(){return !!(take||card)},get fighting(){return active()&&(q.step==='fight'||river.inFight())},get inPub(){return active()&&!!player.tavern&&q.step==='pub'},get doorSave(){return doorSave}}
 })();

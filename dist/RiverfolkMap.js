@@ -120,7 +120,7 @@ const riverfolkMap=(()=>{
   const q=player?.hollow;
   c.save();
   const river=player?.guardian?.river;
-  if(river?.pin&&typeof riverTales!=='undefined'){
+  if(river?.metGoga&&typeof riverTales!=='undefined'){
    for(const a of riverTales.entries(river)){
     c.fillStyle=a.n?'#92f3ea':'#95d5d8';c.strokeStyle='#173030';c.lineWidth=2/zoom;
     const k=5/zoom;c.fillRect(a.p.x-k,a.p.s-k,2*k,2*k);c.strokeRect(a.p.x-k,a.p.s-k,2*k,2*k)

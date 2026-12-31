@@ -2,6 +2,7 @@
 let navRoute=[],navKey='',navCells=null;
 function navTarget(){return combat?objective():waypoint||objective()}
 function waypointName(w){
+ if(typeof kajiPass!=='undefined')for(const a of kajiPass.pins)if(distance(w,a)<3)return L(a.en,a.ka);
  if(typeof blackthorn!=='undefined')for(const a of blackthorn.pins)if(distance(w,a)<3)return L(a.en,a.ka);
  if(typeof kingPalace!=='undefined'&&Math.hypot(w.x-kingPalace.X,w.s-kingPalace.S-24)<3)return L('Throne Hall · Sector 3','ტახტის დარბაზი · სექტორი 3');
  if(typeof emerald!=='undefined')for(const a of emerald.pins)if(distance(w,a)<3)return L(a.en,a.ka);
@@ -12,6 +13,17 @@ function waypointName(w){
  if(typeof wildlands!=='undefined')for(const a of wildlands.passes)if(distance(a.pin,w)<3)return L(a.pin.en,a.pin.ka);
  const n=sector(w.x,w.s),a=isleAt(w.x,w.s);if(n)return L('Sector ','სექტორი ')+n;if(a)return L(a.en,a.ka);let match=landmarks.filter(a=>distance(a,w)<3).sort((a,b)=>distance(a,w)-distance(b,w))[0];return match?L(match.en,match.ka):L('Custom waypoint','მონიშნული ადგილი')}
 function pathRoute(from,to){
+ if(typeof pilgrimPin!=='undefined'&&distance(to,pilgrimPin)<2.3&&distance(from,to)>6){
+  const route=pilgrimWay.map(([x,s])=>({x,s}));
+  let at=0,best=Infinity;
+  for(let i=0;i<route.length;i++){
+   const d=distance(route[i],from);
+   if(d<best){at=i;best=d}
+  }
+  const join=route[at],leg=at<=5?route.slice(at+1,6):route.slice(5,at).reverse();
+  const start=best<18&&freeLine(from,join,.65)?[from,join]:pathRoute(from,join);
+  return [...start,...leg,to]
+ }
  if(typeof tsikhisdziri!=='undefined'){
   const path=tsikhisdziri.route(from,to);if(path)return path
  }

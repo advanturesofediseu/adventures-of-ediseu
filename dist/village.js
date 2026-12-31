@@ -618,12 +618,13 @@ function treeWind(o,m,t){
 }
 // The outlying groves use fixed placements. Keep their transforms separate
 // from the reusable model and from the inner valley's wind and root shader.
-function submitGrove(model,p){
+function submitGrove(model,p,fade=0,growth=1){
  if(!p.groveMatrix){
   const c=cos(p.rot)*p.h,s=sin(p.rot)*p.h;
   p.groveMatrix=new Float32Array([c,0,-s,0,0,p.h,0,0,s,0,c,0,p.x,p.y,-p.s,1])
  }
- gpu.plant(model,p.groveMatrix,0,true)
+ p.groveMatrix[5]=p.h*growth;
+ gpu.plant(model,p.groveMatrix,fade,true)
 }
 // Cache the blades with each mature tree. In dry and snowy areas use
 // shorter, paler blades. Keep the model independent of trunk animation.
@@ -1063,6 +1064,12 @@ const localCover=(()=>{
    }
   }else{
    const accent=paint(accents[region]);
+   if(region===0&&k===1){
+    for(let j=0;j<3;j++){
+     const a=j*2.18;
+     oval3(g,'Moss',mat,.25*cos(a),.014,.24*sin(a),.24,.063,.17,6,3)
+    }
+   }
    for(let j=0;j<(dry||cold?13:21);j++){
     const a=k*3+j*2.399,c=cos(a),s=sin(a),r=.21+.19*sin(j*3.94+k),h=.19+.15*(.5+.5*cos(j*7.31+k));
     const wide=.011+(k===1?.026:.008)*(.5+.5*sin(j*8));
@@ -1081,6 +1088,7 @@ const localCover=(()=>{
   models.set(id,mesh);return mesh
  }
  function biome(x,s){
+  if(typeof caverns!=='undefined'&&caverns.reserve(x,s))return -1;
   if(x< -450){
    const a=isleAt(x,s);
    return a&&reef(a,x,s)>15?4:-1
@@ -1088,12 +1096,14 @@ const localCover=(()=>{
   if(x<shoreX(s)+strandWidth(s)+2||gonioDeck(x,s)||polarPool(x,s))return -1;
   const n=sector(x,s);
   if(n===0){
+   if(s>812&&s<943&&x< -135&&(pilgrimDistance(x,s)<3.1||Math.hypot(x+185,s-911)<6))return -1;
    if(Math.abs(x-riverX(s))<10||roadDistance(x,s)<3.6||mireDepth(x,s)>0||s>910&&s<990&&x> -114&&x<53)return -1;
    if(s>213&&s<305&&x< -235)return -1;
   }
   if(n===1&&(wildlands.track(x,s)<3.4||Math.abs(x-528-34*sin(s*.014))<3.9||
     Math.abs(s-528)<13&&x<812||Math.abs(s-131)<15||Math.abs(x-748)<45&&Math.abs(s-786)<55))return -1;
   if(n===2&&(Math.abs(x-1220)<52&&Math.abs(s-512)<67||x<1224&&Math.abs(s-512-riverfolk.trail(x-1220))<4))return -1;
+  if(typeof husbandry!=='undefined'&&husbandry.contains(x,s,.36))return -1;
   if(n===3&&Math.abs(x-1872)<44&&Math.abs(s-592)<92)return -1;
   if(x>1160&&s>80&&s<1700&&typeof highroad!=='undefined'&&highroad.near(x,s,4.6))return -1;
   if(n===4&&typeof emerald!=='undefined'&&(Math.abs(x-emerald.river(s))<13||emerald.deck(x,s)!=null))return -1;
